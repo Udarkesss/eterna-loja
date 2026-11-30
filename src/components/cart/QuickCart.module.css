@@ -5,6 +5,27 @@
   inset: 0;
   z-index: 70;
   background: rgba(28, 25, 23, 0.4);
+  animation: cartFade var(--dur-ui) ease both;
+}
+
+@keyframes cartFade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* EN: Side panel slides in from the right; on phones the sheet rises from the bottom.
+   PT: O painel entra pela direita; no telemóvel a folha sobe de baixo. */
+@keyframes cartIn {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 .panel {
@@ -18,6 +39,7 @@
   flex-direction: column;
   overflow-y: auto;
   box-shadow: var(--shadow-lift);
+  animation: cartIn var(--dur-panel) var(--ease-drawer) both;
 }
 
 .head {
@@ -196,6 +218,7 @@
     width: 100%;
     max-height: 85vh;
     border-radius: 12px 12px 0 0;
+    animation-name: sheetIn;
   }
 
   .head,
@@ -203,5 +226,11 @@
   .others,
   .foot {
     padding-inline: var(--page-x);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation-name: cartFade;
   }
 }

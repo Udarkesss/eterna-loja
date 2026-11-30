@@ -21,6 +21,27 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
+  /* EN: Slides in from the menu button (left). PT: Entra a partir do botão do menu (esquerda). */
+  animation: menuIn var(--dur-panel) var(--ease-drawer) both;
+}
+
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation-name: menuFade;
+  }
+}
+
+@keyframes menuFade {
+  from {
+    opacity: 0;
+  }
 }
 
 .top {

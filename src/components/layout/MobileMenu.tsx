@@ -65,7 +65,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
         <IconSwap on={open} off="menu" onIcon="close" size={22} />
       </button>
       {open && (
-        <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label={dict.nav.main}>
+        <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label={dict.nav.main} data-overlay="">
           <div className={styles.top}>
             <button type="button" className={styles.trigger} aria-label={dict.common.close} onClick={() => setOpen(false)}>
               <IconSwap on={shown} off="menu" onIcon="close" size={22} />

@@ -246,3 +246,29 @@
     border-radius: 0;
   }
 }
+
+/* EN: The window grows out of the round button (bottom right). PT: A janela nasce do botão redondo (canto inferior direito). */
+.window {
+  transform-origin: bottom right;
+  animation: chatIn var(--dur-ui) var(--ease-out) both;
+}
+@keyframes chatIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    animation-name: chatFade;
+  }
+}
+@keyframes chatFade {
+  from {
+    opacity: 0;
+  }
+}
+/* EN: Hidden while the phone menu is open (it would sit on top of it). PT: Escondido com o menu do telemóvel aberto. */
+:global(body:has([data-overlay])) .fab {
+  display: none;
+}
