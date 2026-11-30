@@ -151,6 +151,7 @@
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .btn {
@@ -309,6 +310,16 @@
     line-height: 46px;
   }
 
+  /* EN: Buttons one per line, full width (the text no longer breaks). PT: Um botão por linha, a toda a largura. */
+  .buttons {
+    flex-direction: column;
+  }
+
+  .btn,
+  .btnOutline {
+    width: 100%;
+  }
+
   .head {
     margin: 20px 0 28px;
   }
@@ -334,7 +345,7 @@
   }
 
   .buttons a {
-    flex: 1;
+    flex: none;
   }
 
   .levels {
