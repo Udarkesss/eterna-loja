@@ -393,6 +393,29 @@
   color: var(--ink);
 }
 
+.panelWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--dur-ui) var(--ease-out), opacity var(--dur-fast) ease;
+}
+
+.panelOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panelWrap {
+    transition: none;
+  }
+}
+
+.panelInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .panelBody {
   padding-bottom: 16px;
   font-size: 14px;
@@ -531,4 +554,18 @@
 .reserve:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* EN: Phones: "Secure payment" on one line and the payment logos on one line below it (they used to break in two).
+   PT: Telemóvel: "Pagamento seguro" numa linha e os logótipos dos pagamentos numa linha por baixo (partiam-se em dois). */
+@media (max-width: 767px) {
+  .trustItem {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .trustItem > [role="list"] {
+    flex-basis: 100%;
+    padding-left: 30px;
+  }
 }

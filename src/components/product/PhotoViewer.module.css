@@ -9,7 +9,7 @@
   background: color-mix(in srgb, var(--ivory) 88%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  animation: viewerIn 0.3s ease both;
+  animation: viewerIn var(--dur-ui) var(--ease-out) both;
 }
 
 .viewer:not(:has(.thumbs)) {

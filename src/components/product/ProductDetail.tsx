@@ -295,7 +295,13 @@ export function ProductPanels({ panels }: { panels: { title: string; body: strin
             {panel.title}
             <IconSwap on={open === i} off="plus" onIcon="minus" size={16} />
           </button>
-          {open === i && <p className={styles.panelBody}>{panel.body}</p>}
+          {/* EN: Opens and closes smoothly (the text stays in the page, hidden from readers while closed).
+              PT: Abre e fecha suavemente (o texto fica na página, escondido dos leitores quando fechado). */}
+          <div className={`${styles.panelWrap} ${open === i ? styles.panelOpen : ""}`} aria-hidden={open !== i} inert={open !== i}>
+            <div className={styles.panelInner}>
+              <p className={styles.panelBody}>{panel.body}</p>
+            </div>
+          </div>
         </div>
       ))}
     </div>
