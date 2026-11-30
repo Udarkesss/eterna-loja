@@ -348,6 +348,26 @@
     flex: none;
   }
 
+  /* EN: Topics in one row that slides sideways, reaching the screen edge (they used to fill half a screen).
+     PT: Temas numa linha que desliza para o lado, até à beira do ecrã (antes ocupavam meio ecrã). */
+  .index {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--page-x));
+    padding-inline: var(--page-x);
+    scroll-padding-inline: var(--page-x);
+  }
+
+  .index::-webkit-scrollbar {
+    display: none;
+  }
+
+  .indexLink {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .levels {
     gap: 10px;
   }
