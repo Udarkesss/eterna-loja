@@ -85,6 +85,13 @@
 
 /* EN: Header height per breakpoint (Header.module.css): no menu row below 1024px, smaller bar below 768px.
    PT: Altura do cabeçalho por tamanho de ecrã: sem a linha do menu abaixo de 1024px, barra menor abaixo de 768px. */
+/* EN: Slimmer header on low laptop windows (Header.module.css). PT: Cabeçalho mais fino em janelas baixas de portátil. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  :root {
+    --header-h: 102px;
+  }
+}
+
 @media (max-width: 1023px) {
   :root {
     --header-h: 77px;

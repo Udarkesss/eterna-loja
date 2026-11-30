@@ -645,9 +645,11 @@
 }
 
 /* ── Collection page / Página da colecção (V3-Colecao) ── */
+/* EN: Never taller than the screen minus room for the title below (low laptop windows at 125% / 150%).
+   PT: Nunca mais alta do que o ecrã menos espaço para o título por baixo (janelas baixas de portátil a 125% / 150%). */
 .cover {
   position: relative;
-  height: clamp(280px, 43vw, 620px);
+  height: clamp(280px, min(43vw, calc(100svh - var(--header-h) - 140px)), 620px);
   background: var(--alt);
   overflow: hidden;
 }
