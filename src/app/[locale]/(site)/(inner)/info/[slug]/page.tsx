@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SizeTables } from "@/components/info/SizeTables";
 import { PageBody, PageHead } from "@/components/layout/PageHead";
 import { infoPages, legalPages } from "@/data/site";
 import { getDictionary } from "@/i18n";
@@ -43,6 +44,7 @@ export default async function InfoPage({ params }: Props) {
         {(content?.body ?? dict.pages.toWrite).split("\n\n").map((paragraph, i) => (
           <p key={i}>{paragraph}</p>
         ))}
+        {slug === "tamanhos" && <SizeTables locale={locale} />}
       </PageBody>
     </>
   );

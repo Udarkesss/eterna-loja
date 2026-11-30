@@ -24,17 +24,8 @@ export const infoSeeds: SectionSeed[] = [
           "Como medir: busto — contorne a parte mais proeminente do busto com a fita métrica, confortável, sem apertar; cintura — a parte mais estreita do tronco, logo acima do umbigo e abaixo das costelas; anca — a parte mais larga dos quadris e glúteos, com a fita paralela ao chão.",
           "How to measure: bust — around the fullest part of the bust, comfortable, not tight; waist — the narrowest part of the torso, just above the navel and below the ribs; hips — the widest part of the hips and seat, keeping the tape parallel to the floor.",
         ],
-        ["Tamanhos padrão (busto · cintura · anca, em cm):", "Standard sizes (bust · waist · hips, in cm):"],
-        ["XS · 2US (32–34EUR): 85–87 · 68–70 · 91–93", "XS · 2US (32–34EUR): 85–87 · 68–70 · 91–93"],
-        ["S · 4US–6US (36–38EUR): 88–91 · 71–75 · 94–98", "S · 4US–6US (36–38EUR): 88–91 · 71–75 · 94–98"],
-        ["M · 8US–10US (40–42EUR): 92–99 · 76–82 · 99–105", "M · 8US–10US (40–42EUR): 92–99 · 76–82 · 99–105"],
-        ["L · 12US–14US (44–46EUR): 100–106 · 83–90 · 106–113", "L · 12US–14US (44–46EUR): 100–106 · 83–90 · 106–113"],
-        ["XL · 16US–18US (48–50EUR): 107–114 · 91–97 · 114–119", "XL · 16US–18US (48–50EUR): 107–114 · 91–97 · 114–119"],
-        ["XXL · 20US (52EUR): 115 · 98", "XXL · 20US (52EUR): 115 · 98"],
-        [
-          "Sapatos (US · Europa · cm): 5 · 35 · 22 — 6 · 36 · 23 — 7 · 37,5 · 24 — 8 · 38,5 · 25 — 9 · 40 · 26 — 10 · 42 · 27 — 11 · 43 · 28. Recomendamos medir o comprimento do pé em centímetros para maior precisão.",
-          "Shoes (US · Europe · cm): 5 · 35 · 22 — 6 · 36 · 23 — 7 · 37.5 · 24 — 8 · 38.5 · 25 — 9 · 40 · 26 — 10 · 42 · 27 — 11 · 43 · 28. We recommend measuring your foot length in centimetres for accuracy.",
-        ],
+        // EN: The size tables come from src/lib/sizes.ts (SizeTables), so they match the sizes on the pieces.
+        // PT: As tabelas vêm de src/lib/sizes.ts (SizeTables), iguais aos tamanhos das peças.
       ),
     },
   },

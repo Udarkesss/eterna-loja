@@ -502,6 +502,22 @@ export const en: Dictionary = {
   pages: {
     toWrite: "[Text to be written by the Eterna team.]",
   },
+  sizeGuide: {
+    clothes: "Clothing",
+    clothesNote: "Body measurements, in centimetres. If you are between two sizes, choose the larger one.",
+    size: "Size",
+    us: "US",
+    eu: "Europe",
+    bust: "Bust",
+    waist: "Waist",
+    hips: "Hips",
+    trousers: "Trousers (W)",
+    trousersNote: "W is the waist measurement in inches.",
+    waistCm: "Waist (cm)",
+    shoes: "Shoes",
+    shoesNote: "Measure your foot from the heel to the tip of the longest toe, in centimetres.",
+    foot: "Foot (cm)",
+  },
   account: {
     title: "My *account*",
     imageAlt: "Bride in a tulle gown on a terrace",

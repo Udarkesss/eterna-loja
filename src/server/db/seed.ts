@@ -363,6 +363,20 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
         .where(eq(settings.key, "store.fixed"));
     },
   },
+  {
+    // EN: Size guide page: the sizes now come as tables from the code (src/lib/sizes.ts), so the old loose list (with XXL
+    //     as 20 US only) leaves the text; only "how to measure" stays. Untouched if the team already rewrote it.
+    // PT: Página Tamanhos: os tamanhos vêm agora em tabelas do código, por isso a lista antiga (com XXL só 20 US) sai do
+    //     texto; fica só o "como medir". Não mexe se a equipa já o reescreveu (dona 30-11-2026).
+    name: "tamanhos-tabelas",
+    run: async (db) => {
+      const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "info"), eq(contentSections.key, "tamanhos")));
+      const body = (row?.data as { body?: { pt?: string; en?: string } } | undefined)?.body;
+      if (!row || !body?.pt?.includes("Tamanhos padrão")) return;
+      const seed = infoSeeds.find((s) => s.key === "tamanhos");
+      if (seed) await db.update(contentSections).set({ data: seed.data, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

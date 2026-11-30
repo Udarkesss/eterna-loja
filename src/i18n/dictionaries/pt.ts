@@ -508,6 +508,22 @@ export const pt = {
   pages: {
     toWrite: "[Texto por escrever pela equipa Eterna.]",
   },
+  sizeGuide: {
+    clothes: "Roupa",
+    clothesNote: "Medidas do corpo, em centímetros. Se estiver entre dois tamanhos, escolha o maior.",
+    size: "Tamanho",
+    us: "US",
+    eu: "Europa",
+    bust: "Busto",
+    waist: "Cintura",
+    hips: "Anca",
+    trousers: "Calças (W)",
+    trousersNote: "O W é a medida da cintura em polegadas (W = waist).",
+    waistCm: "Cintura (cm)",
+    shoes: "Sapatos",
+    shoesNote: "Meça o comprimento do pé, do calcanhar à ponta do dedo maior, em centímetros.",
+    foot: "Pé (cm)",
+  },
   account: {
     title: "A minha *conta*",
     imageAlt: "Noiva com vestido de tule num terraço",

@@ -14,7 +14,7 @@ export interface SizeParts {
  * EN: Women's shoe sizes (US → EU, cm), from the Eterna size guide (Informações → Tamanhos); half sizes as usual.
  * PT: Tamanhos de sapatos de senhora (US → EU, cm), da tabela da Eterna (Informações → Tamanhos); meios números habituais.
  */
-const SHOES: Record<string, [eu: number, cm: number]> = {
+export const SHOES: Record<string, [eu: number, cm: number]> = {
   "5": [35, 22],
   "5.5": [35.5, 22.5],
   "6": [36, 23],
@@ -49,7 +49,7 @@ const LETTER_SIZES: Record<string, string> = {
  * EN: Trouser sizes "26W" = waist in inches (W = waist), not plus sizes: waist in cm and the usual EU size.
  * PT: Tamanhos de calças "26W" = cintura em polegadas (W = waist), não plus size: cintura em cm e o tamanho EU habitual.
  */
-const WAIST: Record<string, [cm: number, eu: number]> = {
+export const WAIST: Record<string, [cm: number, eu: number]> = {
   "24W": [61, 32],
   "25W": [64, 33],
   "26W": [66, 34],
@@ -65,6 +65,23 @@ const WAIST: Record<string, [cm: number, eu: number]> = {
   "38W": [97, 46],
   "40W": [102, 48],
 };
+
+/**
+ * EN: Body measurements per size (cm), for the size guide page (Informações → Tamanhos). XS–XL are Eterna's own table
+ *     (old eterna.co.mz); XXL (20–22 US) and XXXL (24 US) continue it with the same steps (owner 2026-11-30: "a tabela
+ *     certa"; the old text had XXL as 20 US only and no hips).
+ * PT: Medidas do corpo por tamanho (cm), para a página do guia (Informações → Tamanhos). XS–XL são da tabela da Eterna
+ *     (eterna.co.mz antigo); XXL (20–22 US) e XXXL (24 US) continuam-na com os mesmos passos (dona 30-11-2026).
+ */
+export const SIZE_CHART: { letter: string; us: string; eu: string; bust: string; waist: string; hips: string }[] = [
+  { letter: "XS", us: "2", eu: "32–34", bust: "85–87", waist: "68–70", hips: "91–93" },
+  { letter: "S", us: "4–6", eu: "36–38", bust: "88–91", waist: "71–75", hips: "94–98" },
+  { letter: "M", us: "8–10", eu: "40–42", bust: "92–99", waist: "76–82", hips: "99–105" },
+  { letter: "L", us: "12–14", eu: "44–46", bust: "100–106", waist: "83–90", hips: "106–113" },
+  { letter: "XL", us: "16–18", eu: "48–50", bust: "107–114", waist: "91–97", hips: "114–119" },
+  { letter: "XXL", us: "20–22", eu: "52–54", bust: "115–122", waist: "98–105", hips: "120–127" },
+  { letter: "XXXL", us: "24", eu: "56", bust: "123–130", waist: "106–113", hips: "128–135" },
+];
 
 export function sizeParts(size: string): SizeParts {
   const parts = size.split("/");
