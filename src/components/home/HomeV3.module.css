@@ -285,7 +285,7 @@
        qualquer ecrã (a faixa preta sai ao descer): sem faixa branca e com o título e o botão sempre à vista. */
 .hero {
   position: relative;
-  height: calc(100svh - var(--header-h));
+  height: calc(var(--screen-h) - var(--bar-h, 0px));
   min-height: 420px;
   overflow: hidden;
   background: var(--contrast);
@@ -465,7 +465,7 @@
        whole text and buttons on every laptop (owner 2026-11-10). PT: A capa e as duas linhas ocupam o ecrã abaixo do
        cabeçalho, para cada painel mostrar o texto e os botões inteiros em qualquer portátil (dona 10-11-2026). */
 .stage {
-  --coll-h: max(420px, calc(100svh - var(--header-h)));
+  --coll-h: max(420px, var(--screen-h));
   position: relative;
 }
 
@@ -799,7 +799,7 @@
    PT: Como o topo: todo o ecrã abaixo do cabeçalho fixo (portáteis 13"–16" a 100% / 125%, ecrãs grandes). */
 .band {
   position: relative;
-  height: calc(100svh - var(--header-h));
+  height: var(--screen-h);
   min-height: 300px;
   overflow: hidden;
   background: #2a2523;
@@ -1083,7 +1083,7 @@
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: calc(100svh - var(--header-h));
+  min-height: var(--screen-h);
 }
 
 .splitAlt {
@@ -1453,7 +1453,7 @@
   }
 
   .hero {
-    height: calc(100svh - var(--header-h));
+    height: calc(var(--screen-h) - var(--bar-h, 0px));
     min-height: 560px;
   }
 
@@ -1810,7 +1810,7 @@
 /* ── Hero · slides (V3 "Início — hero em slides") ── */
 .slides {
   position: relative;
-  height: calc(100svh - var(--header-h));
+  height: calc(var(--screen-h) - var(--bar-h, 0px));
   min-height: 460px;
   overflow: hidden;
   background: var(--alt);
@@ -1928,7 +1928,7 @@
 
 @media (max-width: 767px) {
   .slides {
-    height: calc(100svh - var(--header-h));
+    height: calc(var(--screen-h) - var(--bar-h, 0px));
     min-height: 560px;
   }
 

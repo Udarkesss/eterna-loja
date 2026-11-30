@@ -30,7 +30,9 @@ export async function AnnouncementBar({ locale }: { locale: Locale }) {
   const mode = data?.mode ?? "fixed";
   if (mode === "off") return null;
   const bar = await content(locale, data);
-  return bar && mode === "auto" ? <AutoHideBar>{bar}</AutoHideBar> : bar;
+  if (!bar) return null;
+  // EN: data-ann: measured by FrameSize (the hero fits the first screen with the bar). PT: Medida pelo FrameSize.
+  return mode === "auto" ? <AutoHideBar>{bar}</AutoHideBar> : <div data-ann="">{bar}</div>;
 }
 
 async function content(locale: Locale, data: AnnouncementData | null) {

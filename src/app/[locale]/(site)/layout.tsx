@@ -3,6 +3,7 @@ import { QuickCart } from "@/components/cart/QuickCart";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { BrandScrollbar } from "@/components/layout/Effects";
+import { FrameSize } from "@/components/layout/FrameSize";
 import { Header } from "@/components/layout/Header";
 import { resolveLocale } from "@/i18n/params";
 import { assistantSettings } from "@/server/assistant/engine";
@@ -25,6 +26,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <BrandScrollbar on={effects.scrollbar} />
       <AnnouncementBar locale={locale} />
       <Header locale={locale} />
+      <FrameSize />
       <main id="main">{children}</main>
       <QuickCart />
       {/* EN: Store assistant (Gestão → Assistente · Chat no site). PT: Assistente da loja. */}

@@ -37,7 +37,7 @@ export function AutoHideBar({ children }: { children: ReactNode }) {
   }, [shown]);
 
   return (
-    <div ref={ref} className={`${styles.auto} ${shown ? "" : styles.autoHidden}`}>
+    <div ref={ref} data-ann="" className={`${styles.auto} ${shown ? "" : styles.autoHidden}`}>
       {children}
     </div>
   );

@@ -63,7 +63,9 @@ export function useSectionNav() {
       // EN: The section's own scroll-margin-top (CSS) when it has one, so menu clicks and #links land at the same place.
       // PT: O scroll-margin-top da secção (CSS), para o clique no menu e os links com # pararem no mesmo sítio.
       const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) : 0;
-      const top = el ? pageTop(el) - (margin > 0 ? margin : headerHeight()) + 1 : 0;
+      // EN: Exactly below the header: one pixel more showed a strip of the next section at the bottom.
+      // PT: Exactamente abaixo do cabeçalho: um pixel a mais mostrava uma faixa da secção seguinte em baixo.
+      const top = el ? pageTop(el) - (margin > 0 ? margin : headerHeight()) : 0;
       window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       window.history.replaceState(null, "", id ? `#${id}` : window.location.pathname);
     },
