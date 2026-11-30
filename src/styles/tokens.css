@@ -60,6 +60,20 @@
   --radius-full: 999px;
   --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.08);
 
+  /* Motion / Movimento — EN: one set of curves for the whole store (Emil Kowalski's values): ease-out for things that
+     enter or react, ease-in-out for things that move on screen, the drawer curve for panels that slide in.
+     PT: Um só conjunto de curvas para a loja: ease-out para o que entra ou reage, ease-in-out para o que se move no
+     ecrã, a curva de gaveta para painéis que deslizam. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-photo: cubic-bezier(0.2, 0.7, 0.2, 1); /* EN: slow photo zoom / PT: zoom lento das fotos */
+  --dur-press: 160ms;
+  --dur-fast: 200ms;
+  --dur-ui: 260ms;
+  --dur-panel: 360ms;
+  --press-scale: 0.97;
+
   /* Layout — EN: design canvas is 1440px wide with 80px margins. PT: canvas de 1440px com margens de 80px. */
   --page-x: clamp(16px, 5.56vw, 80px);
   --section-y: clamp(64px, 6.67vw, 96px);

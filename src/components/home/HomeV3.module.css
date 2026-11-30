@@ -176,12 +176,14 @@
   color: var(--on-contrast);
   font-size: 12px;
   letter-spacing: 0.12em;
-  transition: background 0.3s, color 0.3s;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 
-.btnLine:hover {
-  background: var(--on-contrast);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .btnLine:hover {
+    background: var(--on-contrast);
+    color: var(--ink);
+  }
 }
 
 .scrim {
@@ -516,7 +518,7 @@
 }
 
 .photoLink img {
-  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.7s ease;
+  transition: transform 0.8s var(--ease-photo), opacity 0.7s ease;
 }
 
 .photoShade {
@@ -541,10 +543,16 @@
   background: linear-gradient(currentColor, currentColor) left bottom / 40% 1px no-repeat;
   opacity: 0;
   transform: translateY(20px);
-  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), background-size 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: opacity 0.4s ease, transform 0.5s var(--ease-out), background-size 0.5s var(--ease-out);
 }
 
-.photoLink:hover img,
+/* EN: Mouse only: on phones a tap would leave the photo zoomed. PT: Só com rato: no telemóvel o toque deixava a foto ampliada. */
+@media (hover: hover) and (pointer: fine) {
+  .photoLink:hover img {
+    transform: scale(1.05);
+  }
+}
+
 .photoLink:focus-visible img {
   transform: scale(1.05);
 }
@@ -604,8 +612,8 @@
   margin-top: -12px;
   opacity: 0;
   transform: translateY(24px);
-  transition: max-height 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), margin-top 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease,
-    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: max-height 0.5s var(--ease-out), margin-top 0.5s var(--ease-out), opacity 0.4s ease,
+    transform 0.5s var(--ease-out);
 }
 
 .duoPanel:hover .duoLinks,
@@ -642,11 +650,17 @@
 
 .occTile img {
   object-fit: cover;
-  transition: transform 0.6s ease;
+  transition: transform 0.8s var(--ease-photo);
 }
 
-.occTile:hover img {
-  transform: scale(1.03);
+@media (hover: hover) and (pointer: fine) {
+  .occTile:hover img {
+    transform: scale(1.04);
+  }
+}
+
+.occTile:focus-visible img {
+  transform: scale(1.04);
 }
 
 .occLarge {
@@ -686,7 +700,7 @@
   grid-template-rows: 0fr;
   opacity: 0;
   margin-top: 0;
-  transition: grid-template-rows 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.6s ease, margin-top 0.7s ease;
+  transition: grid-template-rows 0.5s var(--ease-out), opacity 0.4s ease, margin-top 0.5s var(--ease-out);
 }
 
 .occMore > * {
@@ -719,7 +733,7 @@
 }
 
 .vButton svg {
-  transition: transform 0.5s ease;
+  transition: transform 0.4s var(--ease-in-out);
 }
 
 /* ── Acabadas de chegar ── */
@@ -864,7 +878,7 @@
 
 .bridalImage img {
   object-fit: cover;
-  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: transform 0.8s var(--ease-photo);
 }
 
 /* EN: Texts over the photo's lower part, on a dark gradient: title, description and (on hover) the link. On hover
@@ -921,11 +935,16 @@
   background: linear-gradient(currentColor, currentColor) left bottom / 40% 1px no-repeat;
   opacity: 0;
   transform: translateY(20px);
-  transition: max-height 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), margin-top 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.4s ease,
-    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), background-size 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: max-height 0.5s var(--ease-out), margin-top 0.5s var(--ease-out), opacity 0.4s ease,
+    transform 0.5s var(--ease-out), background-size 0.5s var(--ease-out);
 }
 
-.bridalCard:hover .bridalImage img,
+@media (hover: hover) and (pointer: fine) {
+  .bridalCard:hover .bridalImage img {
+    transform: scale(1.05);
+  }
+}
+
 .bridalCard:focus-visible .bridalImage img {
   transform: scale(1.05);
 }
@@ -1136,17 +1155,18 @@
 }
 
 /* ── Sobre nós ── */
+/* EN: Tighter than the first version (owner 2026-11-30: shorter, nothing removed). PT: Mais compacta, sem tirar nada. */
 .sobre {
   display: flex;
   flex-direction: column;
-  gap: 88px;
+  gap: 64px;
 }
 
 .founder {
   display: grid;
-  grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
-  gap: 88px;
-  align-items: start;
+  grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+  gap: 72px;
+  align-items: center;
 }
 
 .founderFigure {
@@ -1158,7 +1178,8 @@
 
 .founderImage {
   position: relative;
-  height: 640px;
+  height: min(580px, calc(100svh - var(--header-h) - 80px));
+  min-height: 420px;
   overflow: hidden;
   background: var(--alt);
 }
@@ -1170,7 +1191,7 @@
 .founderText {
   display: flex;
   flex-direction: column;
-  gap: 26px;
+  gap: 22px;
 }
 
 .founderText .muted {
@@ -1219,7 +1240,7 @@
 
 .teamImage {
   position: relative;
-  height: 560px;
+  height: min(480px, 40vw);
   overflow: hidden;
   background: var(--alt);
 }
@@ -1696,16 +1717,41 @@
   }
 
   .sobre {
-    gap: 32px;
+    gap: 40px;
   }
 
   .founder {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 20px;
   }
 
   .founderImage {
-    height: 440px;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+  }
+
+  /* EN: Mission / vision / values: the icon beside the title, not above it. PT: O ícone ao lado do título, não por cima. */
+  .value {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 10px;
+    padding-top: 18px;
+  }
+
+  .value .iconCircle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .value > p {
+    grid-column: 1 / -1;
+  }
+
+  .ruleTop {
+    padding-top: 16px;
   }
 
   .quote {

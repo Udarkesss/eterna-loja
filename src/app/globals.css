@@ -75,8 +75,24 @@ main section[id] {
 
 .reveal-on [data-reveal][data-in] {
   transition:
-    opacity 0.8s ease,
-    transform 0.8s ease;
+    opacity 0.7s var(--ease-out),
+    transform 0.7s var(--ease-out);
+}
+
+/* EN: Press feedback on every button (owner 2026-11-30): it shrinks a little while pressed, like an app. `scale` is its
+       own property, so it adds to any transform the button already has. Photos that are buttons and full-width rows
+       opt out with data-press="off". Links that look like buttons match by their class name (…btn…, …button…).
+   PT: Resposta ao carregar em todos os botões: encolhe um pouco enquanto se carrega, como numa app. `scale` é uma
+       propriedade própria, por isso soma-se ao transform que o botão já tenha. Fotos que são botões e linhas a toda a
+       largura ficam de fora com data-press="off". Ligações com ar de botão contam pelo nome da classe. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], a[class*="btn"], a[class*="Btn"], a[class*="button"]) {
+    transition: scale var(--dur-press) var(--ease-out);
+  }
+
+  :where(button:not(:disabled), [role="button"], a[class*="btn"], a[class*="Btn"], a[class*="button"]):where(:active):not([data-press="off"]) {
+    scale: var(--press-scale);
+  }
 }
 
 body {

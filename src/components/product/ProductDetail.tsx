@@ -129,7 +129,7 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
         )}
         <div className={styles.main}>
           {main && (
-            <button type="button" className={styles.zoom} aria-label={dict.product.openPhoto} onClick={() => setViewer(Math.min(imageIndex, images.length - 1))}>
+            <button type="button" className={styles.zoom} data-press="off" aria-label={dict.product.openPhoto} onClick={() => setViewer(Math.min(imageIndex, images.length - 1))}>
               <Image src={main.url} alt={main.alt} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className={styles.coverTop} />
             </button>
           )}
@@ -140,7 +140,7 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
             fotos da cor; um toque abre-as em ecrã inteiro. */}
         <div className={styles.swipe}>
           {images.map((img, i) => (
-            <button key={img.url} type="button" className={styles.slide} aria-label={dict.product.openPhoto} onClick={() => setViewer(i)}>
+            <button key={img.url} type="button" className={styles.slide} data-press="off" aria-label={dict.product.openPhoto} onClick={() => setViewer(i)}>
               <Image src={img.url} alt={img.alt} fill priority={i === 0} sizes="100vw" className={styles.coverTop} />
             </button>
           ))}
@@ -291,7 +291,7 @@ export function ProductPanels({ panels }: { panels: { title: string; body: strin
     <div className={styles.panels}>
       {panels.map((panel, i) => (
         <div key={panel.title} className={styles.panel}>
-          <button type="button" className={styles.panelButton} aria-expanded={open === i} onClick={() => setOpen((o) => (o === i ? null : i))}>
+          <button type="button" className={styles.panelButton} data-press="off" aria-expanded={open === i} onClick={() => setOpen((o) => (o === i ? null : i))}>
             {panel.title}
             <IconSwap on={open === i} off="plus" onIcon="minus" size={16} />
           </button>
