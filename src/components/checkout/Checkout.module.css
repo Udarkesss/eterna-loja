@@ -75,14 +75,48 @@
   margin-left: 6px;
 }
 
+/* EN: Phones: the five steps on one line, joined by lines; only the current step shows its name (the others keep it
+       for screen readers). PT: Telemóvel: os cinco passos numa linha, ligados; só o passo actual mostra o nome (os
+       outros guardam-no para leitores de ecrã). */
 @media (max-width: 767px) {
-  .stepLine {
-    width: 12px;
+  .steps {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-block: 20px;
+    font-size: 11px;
   }
 
-  .steps {
+  .steps li {
     gap: 8px;
-    font-size: 10px;
+  }
+
+  .steps li:not(:last-child) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .steps li[aria-current] {
+    flex: 1 0 auto;
+  }
+
+  .dot {
+    flex-shrink: 0;
+  }
+
+  .steps li:not([aria-current]) .stepLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stepLine {
+    flex: 1;
+    width: auto;
+    min-width: 10px;
+    margin: 0 8px 0 0;
   }
 }
 

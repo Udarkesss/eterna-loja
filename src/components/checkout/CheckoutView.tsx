@@ -443,7 +443,7 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
             <span className={`${styles.dot} ${i < stepIndex ? styles.dotDone : i === stepIndex ? styles.dotCurrent : ""}`}>
               {i < stepIndex ? "✓" : i + 1}
             </span>
-            {label}
+            <span className={styles.stepLabel}>{label}</span>
             {i < c.steps.length - 1 && <span className={styles.stepLine} aria-hidden="true" />}
           </li>
         ))}

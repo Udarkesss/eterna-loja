@@ -104,7 +104,7 @@
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--dur-fast) ease, scale var(--dur-press) var(--ease-out);
 }
 
 .arrow:hover,

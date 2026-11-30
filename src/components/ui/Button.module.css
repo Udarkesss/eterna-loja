@@ -14,7 +14,7 @@
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--dur-fast) ease, scale var(--dur-press) var(--ease-out);
 }
 
 .button:hover:not(:disabled) {

@@ -86,7 +86,7 @@
   opacity: 0;
   transform: translateY(-50%);
   cursor: pointer;
-  transition: opacity var(--dur-fast) ease;
+  transition: opacity var(--dur-fast) ease, scale var(--dur-press) var(--ease-out);
 }
 
 .arrowPrev {
