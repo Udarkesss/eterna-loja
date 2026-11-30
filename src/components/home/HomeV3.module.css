@@ -788,8 +788,12 @@
   display: none;
 }
 
+/* EN: The whole card (3:5 photo + code, colour and size, ~184px) fits below the header on low laptop windows
+       (owner 2026-12-01, 1920×1080 at 150%); 232px as in the design on taller screens.
+   PT: O cartão inteiro (foto 3:5 + código, cor e tamanho, ~184px) cabe abaixo do cabeçalho em janelas baixas de
+       portátil; 232px como no design nos ecrãs mais altos. */
 .slideCard {
-  width: 232px;
+  width: min(232px, max(170px, calc((100svh - var(--header-h) - 184px) * 0.6)));
   flex-shrink: 0;
   scroll-snap-align: start;
 }
