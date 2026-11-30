@@ -60,11 +60,14 @@
 .image {
   object-fit: cover;
   object-position: center top;
-  transition: transform 0.6s ease;
+  transition: transform 0.8s var(--ease-photo);
 }
 
-.mediaWrap:hover .image {
-  transform: scale(1.02);
+/* EN: Mouse only (a tap on a phone would leave it zoomed). PT: Só com rato (no telemóvel o toque deixava-a ampliada). */
+@media (hover: hover) and (pointer: fine) {
+  .mediaWrap:hover .image {
+    transform: scale(1.03);
+  }
 }
 
 .arrow {
@@ -83,7 +86,7 @@
   opacity: 0;
   transform: translateY(-50%);
   cursor: pointer;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--dur-fast) ease;
 }
 
 .arrowPrev {
@@ -227,7 +230,7 @@
   flex-shrink: 0;
   border: 1px solid rgba(0, 0, 0, 0.18);
   border-radius: var(--radius-full);
-  transition: transform 0.2s ease;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 /* EN: The colour's name in a small label above the dot, on hover. PT: O nome da cor numa etiqueta por cima do ponto. */
@@ -246,17 +249,19 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
   z-index: 2;
 }
 
-.swatch:hover {
-  transform: scale(1.15);
-}
+@media (hover: hover) and (pointer: fine) {
+  .swatch:hover {
+    transform: scale(1.15);
+  }
 
-.swatch:hover::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
+  .swatch:hover::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .ring {
