@@ -53,7 +53,7 @@ const INFO: Record<string, { name: string; menu: string; desc: string }> = {
   announcement: { name: "Barra de anúncio", menu: "—", desc: "Mostra a campanha activa ou a mensagem normal" },
   hero: { name: "Hero · vídeo ou slides", menu: "— (logótipo)", desc: "Sempre no topo · vídeo inteiro, sem corte · etiqueta, frase e botão (ou só etiqueta)" },
   entrada: { name: "Entrada · frase", menu: "—", desc: "Frase fixa; a mensagem e o botão vêm da colecção activa" },
-  colecao: { name: "Colecção activa", menu: "(automático)", desc: "Capa de ponta a ponta que sobe e revela Festa / Executiva" },
+  colecao: { name: "Colecção activa", menu: "(automático)", desc: "Capa de ponta a ponta que sobe e revela Festa / Executiva (foto limpa + texto ao lado)" },
   ocasioes: { name: "Ocasiões", menu: "Ocasiões", desc: "Ocasiões em mosaico · por baixo, acabadas de chegar (automático)" },
   novidades: { name: "Acabadas de chegar", menu: "—", desc: "As últimas peças publicadas (automático)" },
   noivas: { name: "Noivas · Eterna Bridal", menu: "Noivas", desc: "Faixa (vídeo ou foto) · duas colecções · experiência · faixa escura com o único “Marcar prova”" },
@@ -521,7 +521,7 @@ export function HomeContentEditor(props: {
               {(
                 [
                   ["colecao", "Colecção activa · capa", "De ponta a ponta · ao clicar ou descer, sobe e revela Festa / Executiva", props.collection?.imageUrl ?? null, "cover"],
-                  ["colecao", "Roupa de Festa e Roupa Executiva · painéis revelados", "Metade do ecrã · mínimo 1600 × 1700 px · etiqueta, frase e dois botões editáveis", null, "cover"],
+                  ["colecao", "Roupa de Festa e Roupa Executiva · painéis revelados", "Foto vertical limpa (sem texto por cima) · mínimo 1200 × 2000 px · etiqueta, frase, texto curto e botão editáveis", null, "cover"],
                   ["noivas", "Eterna Bridal · faixa (vídeo ou foto)", "Faixa 1440 × 520 · só a etiqueta “Eterna Bridal · The White Collection”", str(sec("noivas")?.data.video) || null, "video"],
                   ["acessorios", "Acessórios · de festa / executivos", "Slides Festa e Executivos · trocam sozinhos · mínimo 1600 × 1600 px", null, "cover"],
                   ["modeladores", "Modeladores · imagem", "Faixa simples: texto e uma imagem", str(sec("modeladores")?.data.image) || null, "cover"],

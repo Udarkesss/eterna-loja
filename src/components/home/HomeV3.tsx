@@ -45,6 +45,8 @@ export function Entrada({ data, locale }: { data: { eyebrow: string; title: stri
 interface Line {
   eyebrow: string;
   title: string;
+  /** EN: Short text beside the photo, editable in Gestão (optional). PT: Texto curto ao lado da foto, editável na gestão. */
+  body?: string;
   image: string;
   position: string;
   links: Cta[];
@@ -280,17 +282,16 @@ function DuoPanel({ line, locale }: { line: Line; locale: Locale }) {
   const first = line.links[0];
   const inner = (
     <>
-      <Image src={line.image} alt={line.eyebrow} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: line.position }} />
-      <span className={styles.scrim} aria-hidden="true" />
-      <span className={styles.photoShade} aria-hidden="true" />
-      <span className={styles.duoText}>
-        <span className={styles.eyebrowLight}>{line.eyebrow}</span>
+      {/* EN: Clean photo, information beside / below it (owner 2026-12-09). PT: Foto limpa, informação ao lado / por baixo. */}
+      <span className={styles.duoPhoto}>
+        <Image src={line.image} alt={line.eyebrow} fill sizes="(min-width: 1200px) 22vw, (min-width: 768px) 50vw, 100vw" style={{ objectPosition: line.position }} />
+        <span className={`${styles.scrim} ${styles.duoScrim}`} aria-hidden="true" />
+      </span>
+      <span className={styles.duoInfo}>
+        <span className={`eyebrow ${styles.duoEyebrow}`}>{line.eyebrow}</span>
         <span className={styles.duoTitle}>{line.title}</span>
-        {first && (
-          <span className={styles.duoLinks}>
-            <span className={styles.btnLine}>{first.label}</span>
-          </span>
-        )}
+        {line.body && <span className={`${styles.muted} ${styles.duoBody}`}>{line.body}</span>}
+        {first && <span className={styles.ulink}>{first.label}</span>}
       </span>
     </>
   );
