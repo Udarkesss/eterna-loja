@@ -116,6 +116,12 @@ export function HomeContentEditor(props: {
     setSections((all) => all.map((x) => (x.key === key ? { ...x, data: { ...x.data, ...patch } } : x)));
     touch();
   };
+  // EN: The section editor sends the whole data (so a removed field really goes away). PT: Os dados inteiros, para um
+  //     campo retirado sair mesmo.
+  const replaceData = (key: string, data: Record<string, unknown>) => {
+    setSections((all) => all.map((x) => (x.key === key ? { ...x, data } : x)));
+    touch();
+  };
   const setVisible = (key: string, visible: boolean) => {
     setSections((all) => all.map((x) => (x.key === key ? { ...x, visible } : x)));
     touch();
@@ -779,7 +785,7 @@ export function HomeContentEditor(props: {
                   )}
                 </div>
               )}
-              <FieldEditor name="root" group={editSection.key} value={editSection.data} onChange={(v) => setData(editSection.key, v as Record<string, unknown>)} />
+              <FieldEditor name="root" group={editSection.key} value={editSection.data} onChange={(v) => replaceData(editSection.key, v as Record<string, unknown>)} />
               <span className={c.xsMuted}>Para pôr uma palavra em itálico dourado, escreva-a entre *asteriscos*. Uma linha em branco separa parágrafos. As alterações só aparecem no site depois de “Publicar alterações”.</span>
               <div className={c.end}>
                 <button type="button" className={`${c.btnPrimary} ${c.sm}`} onClick={() => setEditing(null)}>

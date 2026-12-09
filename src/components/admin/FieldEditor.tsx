@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { uploadContentFileAction } from "@/app/gestao/actions/content";
 import { getFrameAction, saveFrameAction } from "@/app/gestao/actions/framing";
@@ -203,14 +203,15 @@ export function MediaBlock({ name, value, phone, onChange, onPhoneChange }: { na
   const [open, setOpen] = useState<null | { url: string; device: "d" | "m"; title: string }>(null);
   const framable = (u: string) => !!u && u.startsWith("/");
   const load = useCallback(() => {
-    if (framable(value)) getFrameAction(value).then(setFrame);
-    if (phone && framable(phone)) getFrameAction(phone).then(setPhoneFrame);
+    // EN: Without framing rights the previews stay unframed. PT: Sem permissão de enquadrar, ficam sem enquadramento.
+    if (framable(value)) getFrameAction(value).then(setFrame, () => {});
+    if (phone && framable(phone)) getFrameAction(phone).then(setPhoneFrame, () => {});
   }, [value, phone]);
   useEffect(load, [load]);
 
   const ownFile = phone !== null;
   const ownFrame = !ownFile && !!frame.m;
-  const phoneLook = ownFile ? phoneFrame : frame.m ? { ...frame, ...frame.m } : frame;
+  const phoneLook = ownFile && phone !== value ? phoneFrame : frame.m ? { ...frame, ...frame.m } : frame;
   const preview = (url: string, f: Frame, ratio: string) => (
     <div style={{ position: "relative", aspectRatio: ratio, width: "100%", overflow: "hidden", background: "var(--blush-light)" }}>
       {url &&
@@ -268,7 +269,10 @@ export function MediaBlock({ name, value, phone, onChange, onPhoneChange }: { na
               <button
                 type="button"
                 className={`${s.btnOutline} ${s.small}`}
-                onClick={() => setOpen(ownFile ? { url: phone ?? "", device: "d", title: `${label(name)} · telemóvel` } : { url: value, device: "m", title: `${label(name)} · telemóvel` })}
+                onClick={() =>
+                  // EN: Own file still equal to the computer's: frame the phone side only. PT: Ainda o mesmo ficheiro: só o lado do telemóvel.
+                  setOpen(ownFile && phone !== value ? { url: phone ?? "", device: "d", title: `${label(name)} · telemóvel` } : { url: value, device: "m", title: `${label(name)} · telemóvel` })
+                }
               >
                 <Icon name="crop" size={13} />
                 Enquadrar
@@ -301,6 +305,40 @@ export function MediaBlock({ name, value, phone, onChange, onPhoneChange }: { na
           />,
           document.body,
         )}
+    </div>
+  );
+}
+
+/**
+ * EN: Groups that open one at a time (owner 2026-12-10: "while editing one part, the other closes").
+ * PT: Grupos que abrem um de cada vez (dona 10-12-2026: "se eu estiver a editar uma parte, a outra fecha").
+ */
+function Accordion({ items }: { items: { title: string; body: ReactNode }[] }) {
+  const [open, setOpen] = useState(0);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", border: "1px solid var(--line)" }}>
+      {items.map((it, i) => (
+        <section key={it.title} style={{ borderTop: i ? "1px solid var(--line)" : undefined }}>
+          <button
+            type="button"
+            aria-expanded={open === i}
+            onClick={() => setOpen(open === i ? -1 : i)}
+            style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "14px 16px", border: 0, background: open === i ? "var(--blush-light)" : "none", cursor: "pointer", textAlign: "left" }}
+          >
+            <span className={s.legend} style={{ padding: 0 }}>
+              {it.title}
+            </span>
+            <span aria-hidden="true" style={{ transform: open === i ? "rotate(180deg)" : undefined, transition: "transform var(--dur-ui) var(--ease-out)", display: "inline-flex" }}>
+              <Icon name="chevronDown" size={16} />
+            </span>
+          </button>
+          {open === i && (
+            <div className={s.fieldset} style={{ padding: "4px 16px 20px" }}>
+              {it.body}
+            </div>
+          )}
+        </section>
+      ))}
     </div>
   );
 }
@@ -431,7 +469,7 @@ export function FieldEditor({ name, value, onChange, group }: { name: string; va
     // EN: "<field>Phone" = the phone's own file, edited inside its field's block. Photos first, then texts.
     // PT: "<campo>Phone" = ficheiro próprio do telemóvel, editado no bloco do seu campo. Fotos primeiro, depois textos.
     const isPhone = (k: string) => k.endsWith("Phone") && k.slice(0, -5) in obj;
-    const media = (k: string) => typeof obj[k] === "string" && isMedia(k, obj[k]) && !/\.pdf$/i.test(obj[k] as string);
+    const media = (k: string) => k !== "signature" && typeof obj[k] === "string" && isMedia(k, obj[k]) && !/\.pdf$/i.test(obj[k] as string);
     const field = (k: string) =>
       HIDDEN.has(k) ? null : media(k) ? (
         <MediaBlock
@@ -455,20 +493,10 @@ export function FieldEditor({ name, value, onChange, group }: { name: string; va
     if (groups) {
       const used = new Set(groups.flatMap(([, ks]) => ks));
       const rest = keys.filter((k) => !used.has(k));
-      return (
-        <div className={s.fieldset} style={{ gap: 24 }}>
-          {[...groups, ...(rest.length ? ([["Outros", rest]] as [string, string[]][]) : [])].map(([title, ks]) => {
-            const present = ks.filter((k) => k in obj && !HIDDEN.has(k));
-            if (!present.length) return null;
-            return (
-              <fieldset key={title} className={s.fieldset} style={{ padding: 16, border: "1px solid var(--line)" }}>
-                <legend className={s.legend}>{title}</legend>
-                {present.map(field)}
-              </fieldset>
-            );
-          })}
-        </div>
-      );
+      const list = [...groups, ...(rest.length ? ([["Outros", rest]] as [string, string[]][]) : [])]
+        .map(([title, ks]) => [title, ks.filter((k) => k in obj && !HIDDEN.has(k))] as [string, string[]])
+        .filter(([, ks]) => ks.length);
+      return <Accordion items={list.map(([title, ks]) => ({ title, body: ks.map(field) }))} />;
     }
     const ordered = [...keys.filter(media), ...keys.filter((k) => !media(k))];
     return (
