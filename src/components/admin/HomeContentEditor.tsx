@@ -10,7 +10,7 @@ import c from "./AdminV3.module.css";
 import k from "./Collections.module.css";
 import d3 from "./Dashboard.module.css";
 import mob from "./Mobile.module.css";
-import { FieldEditor, MediaField, PhoneMedia } from "./FieldEditor";
+import { FieldEditor, MediaBlock, MediaField } from "./FieldEditor";
 import { FrameButton } from "./FrameDialog";
 import { SeasonsPanel } from "./SeasonsPanel";
 
@@ -63,7 +63,6 @@ const INFO: Record<string, { name: string; menu: string; desc: string }> = {
   sobre: { name: "Sobre nós", menu: "Sobre nós", desc: "Fundadora, números, missão, equipa, história, Instagram" },
   contactos: { name: "Contacte-nos", menu: "Contacte-nos", desc: "Lojas, contactos e rodapé" },
 };
-const POSITIONS = { "center 20%": "Topo", "center 35%": "Acima do centro", "center 50%": "Centro", "center 70%": "Abaixo do centro" } as const;
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 const loc = (v: unknown): Localized => (v && typeof v === "object" && "pt" in (v as object) ? (v as Localized) : { pt: str(v), en: str(v) });
 const newSlide = (): Slide => ({
@@ -350,24 +349,13 @@ export function HomeContentEditor(props: {
                   ))}
                   {slide && slideSel !== null && (
                     <div className={k.box}>
-                      <MediaField name="Imagem (16:9)" value={slide.image} onChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, image: v } : s)))} />
-                      <PhoneMedia
-                        name="image"
-                        main={slide.image}
-                        value={slide.imagePhone ?? null}
-                        onChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, imagePhone: v ?? undefined } : s)))}
+                      <MediaBlock
+                        name="Imagem do slide"
+                        value={slide.image}
+                        phone={slide.imagePhone ?? null}
+                        onChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, image: v } : s)))}
+                        onPhoneChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, imagePhone: v ?? undefined } : s)))}
                       />
-                      <label className={c.field}>
-                        <span className={c.lbl}>Enquadramento</span>
-                        <select className={c.select} value={slide.position} onChange={(e) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, position: e.target.value } : s)))}>
-                          {!(slide.position in POSITIONS) && <option value={slide.position}>Personalizado</option>}
-                          {Object.entries(POSITIONS).map(([pk, pv]) => (
-                            <option key={pk} value={pk}>
-                              {pv}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
                       {(
                         [
                           ["eyebrow", "Sobretítulo"],
@@ -669,9 +657,6 @@ export function HomeContentEditor(props: {
               <a href="/pt/fidelidade" target="_blank" rel="noopener noreferrer" className={c.small} style={{ textDecoration: "underline" }}>
                 Programa de fidelidade
               </a>
-              <button type="button" className={c.small} style={{ textDecoration: "underline", border: 0, background: "none", padding: 0, textAlign: "left", cursor: "pointer" }} onClick={() => setEditing("sobre")}>
-                Sobre nós (textos e fotos)
-              </button>
             </div>
           </section>
         </div>
@@ -794,7 +779,7 @@ export function HomeContentEditor(props: {
                   )}
                 </div>
               )}
-              <FieldEditor name="root" value={editSection.data} onChange={(v) => setData(editSection.key, v as Record<string, unknown>)} />
+              <FieldEditor name="root" group={editSection.key} value={editSection.data} onChange={(v) => setData(editSection.key, v as Record<string, unknown>)} />
               <span className={c.xsMuted}>Para pôr uma palavra em itálico dourado, escreva-a entre *asteriscos*. Uma linha em branco separa parágrafos. As alterações só aparecem no site depois de “Publicar alterações”.</span>
               <div className={c.end}>
                 <button type="button" className={`${c.btnPrimary} ${c.sm}`} onClick={() => setEditing(null)}>

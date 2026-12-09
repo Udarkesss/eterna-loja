@@ -386,14 +386,22 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
         </div>
       </div>
 
-      <div className={styles.three}>
-        {data.figures.map((f) => (
-          <div key={f.value} className={styles.ruleTop}>
-            <span className={styles.roman}>{f.value}</span>
-            <p className={styles.small}>{f.label}</p>
+      {/* EN: Order (owner 2026-12-10): founder, team, mission / vision / values, figures, social. PT: Ordem da dona. */}
+      {/* EN: Team: title above, text below it, then the photo inside the page margins (owner 2026-12-10).
+          PT: Equipa: título em cima, texto por baixo, depois a foto dentro das margens (dona 10-12-2026). */}
+      <figure className={styles.team}>
+        <figcaption className={styles.teamCaption}>
+          <h3 className={styles.teamTitle}>
+            <RichText text={data.teamTitle} />
+          </h3>
+          <span className={styles.muted}>{data.teamCaption}</span>
+        </figcaption>
+        <div className={styles.teamImage}>
+          <div className={styles.parallaxLayer} data-parallax="">
+            <SiteImage src={data.team} phone={data.teamPhone} alt={data.teamTitle.replace(/\*/g, "")} fill sizes="(min-width: 768px) 90vw, 100vw" style={{ objectPosition: "center 40%" }} />
           </div>
-        ))}
-      </div>
+        </div>
+      </figure>
 
       <div className={styles.three}>
         {data.values.map((v) => (
@@ -407,20 +415,14 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
         ))}
       </div>
 
-      <figure className={styles.team}>
-        <div className={styles.teamImage}>
-          <div className={styles.parallaxLayer} data-parallax="">
-            <SiteImage src={data.team} phone={data.teamPhone} alt={data.teamTitle} fill sizes="100vw" style={{ objectPosition: "center 40%" }} />
+      <div className={styles.three}>
+        {data.figures.map((f) => (
+          <div key={f.value} className={styles.ruleTop}>
+            <span className={styles.roman}>{f.value}</span>
+            <p className={styles.small}>{f.label}</p>
           </div>
-          <span className={`${styles.scrim} ${styles.teamScrim}`} aria-hidden="true" />
-        </div>
-        <figcaption className={styles.teamCaption}>
-          <span className={styles.teamTitle}>
-            <RichText text={data.teamTitle} />
-          </span>
-          <span className={styles.small}>{data.teamCaption}</span>
-        </figcaption>
-      </figure>
+        ))}
+      </div>
 
       <div>
         <div className={styles.sectionHead}>

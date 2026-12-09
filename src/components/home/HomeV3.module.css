@@ -1267,48 +1267,49 @@
   gap: 14px;
 }
 
-/* EN: Team photo fills the screen below the header, edge to edge, with its title and text inside the photo (title
-       above, text below, as elsewhere on the site), on every device; the parallax stays (owner 2026-12-10).
-   PT: A foto da equipa enche o ecrã abaixo do cabeçalho, de ponta a ponta, com o título e o texto dentro da foto
-       (título em cima, texto em baixo, como no resto do site), em todos os aparelhos; o parallax mantém-se
-       (dona 10-12-2026). */
+/* EN: Team: title above, its text below, then the photo inside the page margins; on computers the block fills the
+       screen below the header (owner 2026-12-10). The parallax stays.
+   PT: Equipa: título em cima, o texto por baixo, depois a foto dentro das margens; no computador o bloco enche o ecrã
+       abaixo do cabeçalho (dona 10-12-2026). O parallax mantém-se. */
 .team {
-  position: relative;
-  margin: 0 calc(-1 * var(--page-x));
+  margin: 0;
   height: var(--screen-h);
-  overflow: hidden;
-  background: var(--alt);
-}
-
-.teamImage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 32px 0 24px;
 }
 
 .teamCaption {
-  position: absolute;
-  left: var(--page-x);
-  right: var(--page-x);
-  bottom: 40px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  color: var(--on-contrast);
+  gap: 12px;
 }
 
 .teamTitle {
+  margin: 0;
   font-family: var(--font-serif);
-  font-size: 24px;
-  line-height: 30px;
-  color: var(--on-contrast);
+  font-weight: 300;
+  font-size: 60px;
+  line-height: 64px;
+  color: var(--ink);
 }
 
-.teamCaption .small {
-  max-width: 560px;
-  color: var(--on-contrast);
-  opacity: 0.88;
+.teamTitle em {
+  color: var(--accent-ink);
+}
+
+.teamCaption .muted {
+  max-width: 640px;
   text-wrap: pretty;
+}
+
+.teamImage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--alt);
 }
 
 .socialButtons {
@@ -1873,54 +1874,23 @@
     width: 180px;
   }
 
-  /* EN: Phone: the photo shrinks so the whole team shows (3:2), and the title is written large in the space left
-         below, styled like the home statement ("Onde o seu momento…"), with the text under it (owner 2026-12-10).
-     PT: Telemóvel: a foto encolhe para se ver a equipa toda (3:2) e o título fica grande no espaço que sobra por
-         baixo, estilizado como a frase do Início ("Onde o seu momento…"), com o texto por baixo (dona 10-12-2026). */
+  /* EN: Phone: the photo shrinks so the whole team shows (3:2), under the large title and its text.
+     PT: Telemóvel: a foto encolhe para se ver a equipa toda (3:2), por baixo do título grande e do texto. */
   .team {
-    display: flex;
-    flex-direction: column;
-    background: none;
+    height: auto;
+    gap: 20px;
+    padding: 8px 0 0;
   }
 
   .teamImage {
-    position: relative;
-    inset: auto;
     flex: none;
     aspect-ratio: 3 / 2;
-    background: var(--alt);
-  }
-
-  .teamScrim {
-    display: none;
-  }
-
-  .teamCaption {
-    position: static;
-    flex: 1;
-    justify-content: center;
-    gap: 16px;
-    padding: 24px var(--page-x);
-    color: var(--ink);
   }
 
   .teamTitle {
-    font-weight: 300;
     font-size: 48px;
     line-height: 52px;
     letter-spacing: -0.01em;
-    color: var(--ink);
-  }
-
-  .teamTitle em {
-    color: var(--accent-ink);
-  }
-
-  .teamCaption .small {
-    color: var(--muted);
-    opacity: 1;
-    font-size: 15px;
-    line-height: 24px;
   }
 
   .socialGrid {

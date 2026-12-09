@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { uploadContentFileAction } from "@/app/gestao/actions/content";
+import { getFrameAction, saveFrameAction } from "@/app/gestao/actions/framing";
 import { Icon } from "@/components/ui/Icon";
 import s from "./admin.module.css";
-import type { FrameKind } from "@/data/framing";
-import { FrameButton } from "./FrameDialog";
+import { FRAME_DEFAULT, type Frame, type FrameKind } from "@/data/framing";
+import { FrameButton, FrameDialog, look } from "./FrameDialog";
 
 /**
  * EN: Generic editor for a section's fields (stored as JSON). Texts { pt, en } get two boxes; image/video paths get
@@ -93,6 +95,8 @@ const LABELS: Record<string, string> = {
 
 // EN: Hero media, slides and effects are edited on their own page. PT: Media, slides e efeitos do topo têm página própria.
 const HIDDEN = new Set([
+  // EN: Old text framing ("center 22%"): replaced by "Enquadrar" per device. PT: Substituído por "Enquadrar".
+  "position",
   "media",
   "videoDesktop",
   "videoMobile",
@@ -183,26 +187,162 @@ export function MediaField({ name, value, onChange, frame }: { name: string; val
 }
 
 /**
- * EN: "Other photo / video on phones" (owner 2026-12-10): off = the same file everywhere (framed per device in
- *     "Enquadrar"); on = a file of its own for phones, with its own framing. Site content only, never products.
- * PT: "Outra foto / vídeo no telemóvel" (dona 10-12-2026): desligado = o mesmo ficheiro em todo o lado (enquadrado por
- *     aparelho em "Enquadrar"); ligado = um ficheiro próprio para o telemóvel, com o seu enquadramento. Só conteúdo do
- *     site, nunca produtos.
+ * EN: One block per photo / video of the site content (owner 2026-12-10): computer and phone side by side. The phone
+ *     uses the computer's file and framing until a box breaks the link: "Foto própria no telemóvel" (another file,
+ *     with its own framing) or "Enquadramento próprio no telemóvel" (same file, framed apart). Products never use it.
+ * PT: Um bloco por foto / vídeo do conteúdo do site (dona 10-12-2026): computador e telemóvel lado a lado. O telemóvel
+ *     usa o ficheiro e o enquadramento do computador até uma caixa cortar a ligação: "Foto própria no telemóvel"
+ *     (outro ficheiro, com o seu enquadramento) ou "Enquadramento próprio no telemóvel" (o mesmo ficheiro, enquadrado à
+ *     parte). Os produtos nunca o usam.
  */
-export function PhoneMedia({ name, main, value, onChange }: { name: string; main: string; value: string | null; onChange: (v: string | null) => void }) {
-  const video = /\.mp4$/i.test(main) || /video/i.test(name);
+export function MediaBlock({ name, value, phone, onChange, onPhoneChange }: { name: string; value: string; phone: string | null; onChange: (v: string) => void; onPhoneChange: (v: string | null) => void }) {
+  const video = /\.mp4$/i.test(value) || /video/i.test(name);
+  const kind: FrameKind = video ? "video" : "cover";
+  const [frame, setFrame] = useState<Frame>(FRAME_DEFAULT);
+  const [phoneFrame, setPhoneFrame] = useState<Frame>(FRAME_DEFAULT);
+  const [open, setOpen] = useState<null | { url: string; device: "d" | "m"; title: string }>(null);
+  const framable = (u: string) => !!u && u.startsWith("/");
+  const load = useCallback(() => {
+    if (framable(value)) getFrameAction(value).then(setFrame);
+    if (phone && framable(phone)) getFrameAction(phone).then(setPhoneFrame);
+  }, [value, phone]);
+  useEffect(load, [load]);
+
+  const ownFile = phone !== null;
+  const ownFrame = !ownFile && !!frame.m;
+  const phoneLook = ownFile ? phoneFrame : frame.m ? { ...frame, ...frame.m } : frame;
+  const preview = (url: string, f: Frame, ratio: string) => (
+    <div style={{ position: "relative", aspectRatio: ratio, width: "100%", overflow: "hidden", background: "var(--blush-light)" }}>
+      {url &&
+        (video ? (
+          <video src={url} muted preload="metadata" style={look(f)} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- EN: preview of any path. PT: pré-visualização.
+          <img src={url} alt="" style={look(f)} />
+        ))}
+    </div>
+  );
+  const what = video ? "vídeo" : "foto";
+
   return (
-    <div className={s.fieldset} style={{ paddingLeft: 12, borderLeft: "2px solid var(--line)" }}>
-      <label className={s.check}>
-        <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? main : null)} />
-        {video ? "Outro vídeo no telemóvel" : "Outra foto no telemóvel"} · {label(name).toLowerCase()}
-      </label>
-      {value !== null && <MediaField name={video ? "Vídeo no telemóvel" : "Foto no telemóvel"} value={value} onChange={(v) => onChange(v)} />}
+    <div className={s.fieldset} style={{ padding: 12, border: "1px solid var(--line)" }}>
+      <span className={s.label}>{label(name)}</span>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", gap: 16, alignItems: "start" }}>
+        <div className={s.fieldset}>
+          <span className={s.hint}>Computador</span>
+          {preview(value, frame, video ? "1440 / 520" : "16 / 9")}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Upload onDone={onChange} accept={video ? "video/mp4" : "image/jpeg,image/png,image/webp"} />
+            {framable(value) && (
+              <button type="button" className={`${s.btnOutline} ${s.small}`} onClick={() => setOpen({ url: value, device: "d", title: `${label(name)} · computador` })}>
+                <Icon name="crop" size={13} />
+                Enquadrar
+              </button>
+            )}
+          </div>
+        </div>
+        <div className={s.fieldset}>
+          <span className={s.hint}>Telemóvel</span>
+          <div style={{ width: "62%" }}>{preview(phone ?? value, phoneLook, video ? "390 / 300" : "4 / 5")}</div>
+          <label className={s.check}>
+            <input type="checkbox" checked={ownFile} onChange={(e) => onPhoneChange(e.target.checked ? value : null)} />
+            {video ? "Vídeo próprio" : "Foto própria"} no telemóvel
+          </label>
+          {!ownFile && framable(value) && (
+            <label className={s.check}>
+              <input
+                type="checkbox"
+                checked={ownFrame}
+                onChange={async (e) => {
+                  if (e.target.checked) return setOpen({ url: value, device: "m", title: `${label(name)} · telemóvel` });
+                  await saveFrameAction(value, { ...frame, m: undefined });
+                  load();
+                }}
+              />
+              Enquadramento próprio no telemóvel
+            </label>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {ownFile && <Upload onDone={(v) => onPhoneChange(v)} accept={video ? "video/mp4" : "image/jpeg,image/png,image/webp"} />}
+            {(ownFile ? framable(phone ?? "") : ownFrame) && (
+              <button
+                type="button"
+                className={`${s.btnOutline} ${s.small}`}
+                onClick={() => setOpen(ownFile ? { url: phone ?? "", device: "d", title: `${label(name)} · telemóvel` } : { url: value, device: "m", title: `${label(name)} · telemóvel` })}
+              >
+                <Icon name="crop" size={13} />
+                Enquadrar
+              </button>
+            )}
+          </div>
+          {!ownFile && !ownFrame && <span className={s.hint}>Igual ao computador (a mesma {what} e o mesmo enquadramento).</span>}
+        </div>
+      </div>
+      <details>
+        <summary className={s.hint} style={{ cursor: "pointer" }}>
+          Endereço do ficheiro
+        </summary>
+        <div className={s.fieldset} style={{ marginTop: 8 }}>
+          <input className={s.input} aria-label="Endereço · computador" value={value} onChange={(e) => onChange(e.target.value)} />
+          {ownFile && <input className={s.input} aria-label="Endereço · telemóvel" value={phone ?? ""} onChange={(e) => onPhoneChange(e.target.value)} />}
+        </div>
+      </details>
+      {open &&
+        createPortal(
+          <FrameDialog
+            url={open.url}
+            kind={kind}
+            title={open.title}
+            device={open.device}
+            onClose={() => {
+              setOpen(null);
+              load();
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
 
-export function FieldEditor({ name, value, onChange }: { name: string; value: Json; onChange: (v: Json) => void }) {
+/**
+ * EN: Fields of a section in the order of the page, in named groups (owner 2026-12-10: "organised logically").
+ * PT: Campos de uma secção pela ordem da página, em grupos com nome (dona 10-12-2026: "organizado de forma lógica").
+ */
+export const GROUPS: Record<string, [string, string[]][]> = {
+  colecao: [
+    ["Colecção", ["collection", "cue", "seconds"]],
+    ["Roupa de Festa e Roupa Executiva", ["lines"]],
+  ],
+  noivas: [
+    ["Faixa em vídeo", ["video", "poster", "videoLabel", "pill"]],
+    ["Título e texto", ["title", "body"]],
+    ["Cartões", ["cards"]],
+    ["A experiência Eterna", ["experience"]],
+    ["Faixa escura", ["band"]],
+  ],
+  acessorios: [
+    ["Título", ["eyebrow", "title", "seconds"]],
+    ["Separadores (Festa / Executivos)", ["tabs"]],
+  ],
+  modeladores: [
+    ["Imagem", ["image"]],
+    ["Texto e botão", ["eyebrow", "title", "body", "linkLabel", "href"]],
+  ],
+  sobre: [
+    ["1 · Fundadora", ["founder", "founderLabel", "founderCaption", "eyebrow", "title", "body", "quote", "signature"]],
+    ["2 · A nossa equipa", ["team", "teamTitle", "teamCaption"]],
+    ["3 · Missão, visão e valores", ["values"]],
+    ["4 · Números", ["figures"]],
+    ["5 · Redes sociais", ["socialEyebrow", "socialTitle", "socialImages"]],
+  ],
+  contactos: [
+    ["Título", ["eyebrow", "title", "mapsUrl"]],
+    ["Lojas", ["stores"]],
+  ],
+};
+
+export function FieldEditor({ name, value, onChange, group }: { name: string; value: Json; onChange: (v: Json) => void; group?: string }) {
   if (HIDDEN.has(name)) return null;
 
   if (isLocalized(value)) {
@@ -288,32 +428,53 @@ export function FieldEditor({ name, value, onChange }: { name: string; value: Js
 
   if (value && typeof value === "object") {
     const obj = value as Record<string, Json>;
-    // EN: "<field>Phone" = other photo / video on phones; shown under its field, not on its own.
-    // PT: "<campo>Phone" = outra foto / vídeo no telemóvel; aparece por baixo do seu campo, não sozinho.
-    const phoneOf = (k: string) => `${k}Phone`;
+    // EN: "<field>Phone" = the phone's own file, edited inside its field's block. Photos first, then texts.
+    // PT: "<campo>Phone" = ficheiro próprio do telemóvel, editado no bloco do seu campo. Fotos primeiro, depois textos.
+    const isPhone = (k: string) => k.endsWith("Phone") && k.slice(0, -5) in obj;
+    const media = (k: string) => typeof obj[k] === "string" && isMedia(k, obj[k]) && !/\.pdf$/i.test(obj[k] as string);
+    const field = (k: string) =>
+      HIDDEN.has(k) ? null : media(k) ? (
+        <MediaBlock
+          key={k}
+          name={k}
+          value={obj[k] as string}
+          phone={typeof obj[`${k}Phone`] === "string" ? (obj[`${k}Phone`] as string) : null}
+          onChange={(v) => onChange({ ...obj, [k]: v })}
+          onPhoneChange={(pv) => {
+            const next = { ...obj };
+            if (pv === null) delete next[`${k}Phone`];
+            else next[`${k}Phone`] = pv;
+            onChange(next);
+          }}
+        />
+      ) : (
+        <FieldEditor key={k} name={k} value={obj[k]} onChange={(nv) => onChange({ ...obj, [k]: nv })} />
+      );
+    const keys = Object.keys(obj).filter((k) => !isPhone(k));
+    const groups = name === "root" && group ? GROUPS[group] : undefined;
+    if (groups) {
+      const used = new Set(groups.flatMap(([, ks]) => ks));
+      const rest = keys.filter((k) => !used.has(k));
+      return (
+        <div className={s.fieldset} style={{ gap: 24 }}>
+          {[...groups, ...(rest.length ? ([["Outros", rest]] as [string, string[]][]) : [])].map(([title, ks]) => {
+            const present = ks.filter((k) => k in obj && !HIDDEN.has(k));
+            if (!present.length) return null;
+            return (
+              <fieldset key={title} className={s.fieldset} style={{ padding: 16, border: "1px solid var(--line)" }}>
+                <legend className={s.legend}>{title}</legend>
+                {present.map(field)}
+              </fieldset>
+            );
+          })}
+        </div>
+      );
+    }
+    const ordered = [...keys.filter(media), ...keys.filter((k) => !media(k))];
     return (
       <fieldset className={s.fieldset}>
         {name !== "root" && <legend className={s.legend}>{label(name)}</legend>}
-        {Object.entries(obj)
-          .filter(([k]) => !(k.endsWith("Phone") && k.slice(0, -5) in obj))
-          .map(([k, v]) => (
-            <div key={k} style={{ display: "contents" }}>
-              <FieldEditor name={k} value={v} onChange={(nv) => onChange({ ...obj, [k]: nv })} />
-              {!HIDDEN.has(k) && typeof v === "string" && isMedia(k, v) && !/\.pdf$/i.test(v) && (
-                <PhoneMedia
-                  name={k}
-                  main={v}
-                  value={typeof obj[phoneOf(k)] === "string" ? (obj[phoneOf(k)] as string) : null}
-                  onChange={(pv) => {
-                    const next = { ...obj };
-                    if (pv === null) delete next[phoneOf(k)];
-                    else next[phoneOf(k)] = pv;
-                    onChange(next);
-                  }}
-                />
-              )}
-            </div>
-          ))}
+        {ordered.map(field)}
       </fieldset>
     );
   }

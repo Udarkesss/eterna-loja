@@ -64,12 +64,16 @@ const SPEC: Record<FrameKind, { stage: number; min: [number, number]; text: stri
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
-function look(f: Frame): CSSProperties {
+export function look(f: Frame): CSSProperties {
   const pos = `${f.x}% ${f.y}%`;
   return { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: pos, transform: f.zoom > 1 ? `scale(${f.zoom})` : undefined, transformOrigin: pos, pointerEvents: "none", userSelect: "none" };
 }
 
-export function FrameDialog({ url, kind, title, label, onClose }: { url: string; kind: FrameKind; title: string; label?: string; onClose: () => void }) {
+/**
+ * EN: device: opened from a media block for one device ("d" computer, "m" phone): only that framing is shown and edited.
+ * PT: device: aberto a partir de um bloco de foto para um aparelho ("d" computador, "m" telemóvel): só esse enquadramento.
+ */
+export function FrameDialog({ url, kind, title, label, device, onClose }: { url: string; kind: FrameKind; title: string; label?: string; device?: "d" | "m"; onClose: () => void }) {
   const spec = SPEC[kind];
   const [f, setF] = useState<Frame | null>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
@@ -82,18 +86,19 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
   const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
   // EN: Site content (covers, videos) may have its own framing on phones; products keep one framing (owner 2026-12-10).
   // PT: O conteúdo do site (capas, vídeos) pode ter enquadramento próprio no telemóvel; os produtos mantêm um só.
-  const perDevice = kind === "cover" || kind === "video";
-  const [dev, setDev] = useState<"d" | "m">("d");
+  const perDevice = !device && (kind === "cover" || kind === "video");
+  const [dev, setDev] = useState<"d" | "m">(device ?? "d");
   const phone = (x: Frame): Frame => (x.m ? { ...x, ...x.m } : x);
   const g = f && dev === "m" && f.m ? phone(f) : f;
   const setG = (n: Frame) => (f && dev === "m" && f.m ? setF({ ...f, m: { x: n.x, y: n.y, zoom: n.zoom } }) : setF(n));
 
   useEffect(() => {
     getFrameAction(url).then((v) => {
-      setF(v);
+      // EN: Phone framing starts from the computer one. PT: O enquadramento do telemóvel parte do do computador.
+      setF(device === "m" && !v.m ? { ...v, m: { x: v.x, y: v.y, zoom: v.zoom } } : v);
       if (v.time) setTime(v.time);
     });
-  }, [url]);
+  }, [url, device]);
 
   /** EN: Overflow of the file inside the frame, in px (to turn a drag into %). PT: Sobra do ficheiro dentro da moldura. */
   const overflow = () => {
@@ -333,7 +338,7 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
                         background: "#2a2523",
                       }}
                     >
-                      {media(look(i === 1 && perDevice ? phone(f) : f))}
+                      {media(look(i === 1 && (perDevice || device) ? phone(f) : f))}
                     </div>
                     {kind === "circle" && label && <span className={c.small}>{label}</span>}
                   </div>
