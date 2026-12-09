@@ -1267,42 +1267,45 @@
   gap: 14px;
 }
 
-/* EN: Team photo + its text fill the screen below the header, edge to edge, on every device (owner 2026-12-09).
-   PT: A foto da equipa e o seu texto enchem o ecrã abaixo do cabeçalho, de ponta a ponta, em todos os aparelhos
-       (dona 09-12-2026). */
+/* EN: Team photo fills the screen below the header, edge to edge, with its title and text inside the photo (title
+       above, text below, as elsewhere on the site), on every device; the parallax stays (owner 2026-12-10).
+   PT: A foto da equipa enche o ecrã abaixo do cabeçalho, de ponta a ponta, com o título e o texto dentro da foto
+       (título em cima, texto em baixo, como no resto do site), em todos os aparelhos; o parallax mantém-se
+       (dona 10-12-2026). */
 .team {
+  position: relative;
   margin: 0 calc(-1 * var(--page-x));
   height: var(--screen-h);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.teamImage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
   overflow: hidden;
   background: var(--alt);
 }
 
-.teamCaption {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 24px;
-  padding: 0 var(--page-x) 20px;
+.teamImage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
-/* EN: The text keeps to one line when there is room and wraps evenly when not (no lone short last line).
-   PT: O texto fica numa linha quando cabe e, se não, parte em linhas iguais (sem uma última linha curta solta). */
-.teamCaption > :first-child {
-  flex-shrink: 0;
+.teamCaption {
+  position: absolute;
+  left: var(--page-x);
+  right: var(--page-x);
+  bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--on-contrast);
+}
+
+.teamCaption .subtitle {
+  color: var(--on-contrast);
 }
 
 .teamCaption .small {
-  text-align: right;
-  text-wrap: balance;
+  max-width: 560px;
+  color: var(--on-contrast);
+  opacity: 0.88;
+  text-wrap: pretty;
 }
 
 .socialButtons {
@@ -1868,12 +1871,8 @@
   }
 
   .teamCaption {
-    flex-direction: column;
+    bottom: 32px;
     gap: 6px;
-  }
-
-  .teamCaption .small {
-    text-align: left;
   }
 
   .socialGrid {

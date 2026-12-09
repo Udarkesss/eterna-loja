@@ -407,6 +407,7 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
           <div className={styles.parallaxLayer} data-parallax="">
             <Image src={data.team} alt={data.teamTitle} fill sizes="100vw" style={{ objectPosition: "center 40%" }} />
           </div>
+          <span className={styles.scrim} aria-hidden="true" />
         </div>
         <figcaption className={styles.teamCaption}>
           <span className={styles.subtitle}>{data.teamTitle}</span>
