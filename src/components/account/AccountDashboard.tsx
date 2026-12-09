@@ -22,6 +22,7 @@ import type { CustomerDTO, CustomerVoucherDTO, FittingPublicDTO, IdentityProvide
 import styles from "./Account.module.css";
 import { useCustomer } from "./CustomerProvider";
 import { accountError } from "./errors";
+import { herePath, startSocial, takeSocialStatus } from "./social";
 
 /**
  * EN: Customer area of design V3 ("Loja · Conta"): side menu with the level badge — O meu nível · As minhas reservas ·
@@ -530,6 +531,11 @@ function WaysPanel({ customer, onChange }: { customer: CustomerDTO; onChange: (c
   const [pw, setPw] = useState({ current: "", next: "" });
   const linked = (p: IdentityProvider) => customer.identities.find((i) => i.provider === p);
   const count = customer.identities.length;
+  // EN: Back from linking Google / Facebook. PT: De volta de ligar o Google / Facebook.
+  useEffect(() => {
+    const s = takeSocialStatus(dict);
+    if (s) setNotice(s);
+  }, [dict]);
 
   async function unlink(p: IdentityProvider) {
     try {
@@ -576,7 +582,11 @@ function WaysPanel({ customer, onChange }: { customer: CustomerDTO; onChange: (c
                 <button
                   type="button"
                   className={styles.wayBtn}
-                  onClick={() => setNotice({ ok: true, text: t(a.socialSoon, { provider: a.wayTitles[p] }) })}
+                  onClick={() =>
+                    p === "google" || p === "facebook"
+                      ? startSocial(p, herePath(), herePath())
+                      : setNotice({ ok: true, text: t(a.socialSoon, { provider: a.wayTitles[p] }) })
+                  }
                   aria-label={`${a.link} ${a.wayTitles[p]}`}
                 >
                   {a.link}

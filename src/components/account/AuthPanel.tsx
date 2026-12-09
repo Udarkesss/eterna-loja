@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { WayIcon } from "@/components/ui/WayIcon";
 import { Icon } from "@/components/ui/Icon";
@@ -12,13 +12,14 @@ import { api } from "@/lib/api-client";
 import type { CustomerDTO } from "@/types";
 import { useCustomer } from "./CustomerProvider";
 import { accountError } from "./errors";
+import { herePath, startSocial, takeSocialStatus } from "./social";
 
 /**
  * EN: "Conta · Entrar ou criar conta" from the design: sign in (e-mail or WhatsApp number + password),
  *     forgot password (6-digit code), and sign up with e-mail or WhatsApp (number → code → password).
- *     Google / Facebook buttons are in place; they work once Eterna creates the developer apps.
+ *     Google / Facebook sign in with the keys saved in Gestão → Definições (src/server/auth/social.ts).
  * PT: "Conta · Entrar ou criar conta" do design: entrar, recuperar palavra-passe e criar conta com e-mail ou
- *     WhatsApp (número → código → palavra-passe). Google / Facebook ficam prontos para quando a Eterna os ligar.
+ *     WhatsApp (número → código → palavra-passe). Google / Facebook usam as chaves guardadas em Gestão → Definições.
  */
 
 type Tab = "login" | "register";
@@ -112,9 +113,17 @@ export function AuthPanel({ next }: { next: string }) {
     });
   };
 
+  // EN: Coming back from Google / Facebook with a notice or a failure. PT: De volta do Google / Facebook com um aviso.
+  useEffect(() => {
+    const s = takeSocialStatus(dict);
+    if (s?.ok) setNotice(s.text);
+    else if (s) setError(s.text);
+  }, [dict]);
+
   const social = (provider: "Google" | "Facebook") => {
     setError("");
-    setNotice(t(a.socialSoon, { provider }));
+    setNotice("");
+    startSocial(provider === "Google" ? "google" : "facebook", next, herePath());
   };
 
   return (

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { savePaymentsPage, type PaymentsSave } from "@/server/admin/settings";
 import { saveSystemSettings, type SystemSettings } from "@/server/admin/system";
+import { saveSocial, type SocialSave } from "@/server/auth/social";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 
@@ -31,4 +32,10 @@ export async function savePaymentsAction(input: PaymentsSave) {
 export async function saveSystemAction(input: SystemSettings) {
   const staff = await requireStaffAction("system");
   return run(() => saveSystemSettings(staff, input));
+}
+
+/** EN: Google / Facebook sign-in keys (Superadministrador). PT: Chaves do Google / Facebook (Superadministrador). */
+export async function saveSocialAction(input: SocialSave) {
+  const staff = await requireStaffAction("system");
+  return run(() => saveSocial(staff, input));
 }

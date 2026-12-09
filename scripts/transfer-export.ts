@@ -17,9 +17,11 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
-// EN: Settings that belong to this computer or to payments (owner: payments are changed in the online back-office).
-// PT: Definições deste computador ou dos pagamentos (a dona muda os pagamentos na gestão online).
-const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*)$/;
+// EN: Settings that belong to this computer, payments, or the Google / Facebook keys (set in the online back-office;
+//     secrets never travel in the file).
+// PT: Definições deste computador, dos pagamentos ou as chaves do Google / Facebook (definem-se na gestão online; os
+//     segredos nunca viajam no ficheiro).
+const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*|auth\.social)$/;
 
 async function main() {
   if (process.env.DATABASE_URL) throw new Error("DATABASE_URL is set: this script only reads the local database.");
