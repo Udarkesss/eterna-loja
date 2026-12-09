@@ -241,6 +241,19 @@ export function SeasonsPanel({ seasons, onChange }: { seasons: Season[]; onChang
                     )}
                   </div>
                 ))}
+                {s.media === "slides" && (
+                  <label className={c.field} style={{ maxWidth: 220 }}>
+                    <span className={c.lbl}>Segundos entre fotos (3 a 30)</span>
+                    <input
+                      className={c.input}
+                      type="number"
+                      min={3}
+                      max={30}
+                      value={s.seconds ?? 6}
+                      onChange={(e) => patch(sel, { seconds: Math.min(30, Math.max(3, Math.round(Number(e.target.value) || 6))) })}
+                    />
+                  </label>
+                )}
                 {s.media === "slides" && s.images.length < 8 && (
                   <button type="button" className={`${c.btn} ${c.xs}`} style={{ alignSelf: "flex-start" }} onClick={() => patch(sel, { images: [...s.images, s.images[0] ?? ""] })}>
                     <Icon name="plus" size={13} />

@@ -17,6 +17,7 @@ export interface SeasonView {
   textSide: Season["textSide"];
   media: Season["media"];
   images: string[];
+  seconds: number;
   video: string;
   badge: string;
   title: string;
@@ -43,6 +44,7 @@ export async function activeSeason(locale: Locale): Promise<SeasonView | null> {
     textSide: s.textSide,
     media: s.media,
     images: s.images,
+    seconds: s.seconds ?? 6,
     video: s.video,
     badge: t(s.badge),
     title: t(s.title),

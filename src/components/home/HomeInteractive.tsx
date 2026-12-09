@@ -109,17 +109,16 @@ export interface HeroSlide {
   on: boolean;
 }
 
-const SLIDE_SECONDS = 7;
 
 /**
  * EN: Hero in "Slides" mode (design V3, chosen in Gestão): photos that fade into each other, each with overline,
  *     title, line and button. Computer: "01 / 03", dashes and arrows bottom-right; phone: dashes across the bottom.
- *     With "Avançar sozinho" on, it moves every 7 s and shows a pause button; never with "reduce motion".
+ *     With "Avançar sozinho" on, it moves every N seconds (Gestão, default 7) and shows a pause button; never with "reduce motion".
  * PT: Topo em modo "Slides" (V3, escolhido na gestão): fotografias que se fundem, cada uma com sobretítulo, título,
  *     frase e botão. Computador: "01 / 03", traços e setas em baixo à direita; telemóvel: traços em toda a largura.
- *     Com "Avançar sozinho" ligado, muda a cada 7 s e mostra pausa; nunca com "reduzir movimento".
+ *     Com "Avançar sozinho" ligado, muda a cada N segundos (gestão, por omissão 7) e mostra pausa; nunca com "reduzir movimento".
  */
-export function HeroSlides({ slides, auto }: { slides: HeroSlide[]; auto: boolean }) {
+export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; auto: boolean; seconds: number }) {
   const { dict, locale } = useI18n();
   const h = dict.home;
   const [current, setCurrent] = useState(0);
@@ -132,9 +131,9 @@ export function HeroSlides({ slides, auto }: { slides: HeroSlide[]; auto: boolea
   }, []);
   useEffect(() => {
     if (!playing || count < 2) return;
-    const timer = setInterval(() => setCurrent((c) => (c + 1) % count), SLIDE_SECONDS * 1000);
+    const timer = setInterval(() => setCurrent((c) => (c + 1) % count), Math.max(3, seconds) * 1000);
     return () => clearInterval(timer);
-  }, [playing, count, current]);
+  }, [playing, count, current, seconds]);
 
   return (
     <section className={styles.slides} aria-roledescription={h.carousel} aria-label={h.highlights}>
@@ -345,9 +344,22 @@ export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: st
  * PT: As duas linhas da colecção activa. Lado a lado no computador e tablet; no telemóvel um carrossel de deslizar com
  *     pontos (dona 09-12-2026). O deslizar é o scroll nativo com encaixe.
  */
-export function DuoCarousel({ labels, children }: { labels: string[]; children: ReactNode }) {
+export function DuoCarousel({ labels, seconds, children }: { labels: string[]; seconds: number; children: ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  // EN: Phone carousel moves on by itself every N seconds (Gestão); a swipe or a dot restarts the count. Never with
+  //     "reduce motion", nor where the two lines sit side by side (computer, tablet).
+  // PT: O carrossel do telemóvel avança sozinho a cada N segundos (gestão); deslizar ou um ponto recomeça a contagem.
+  //     Nunca com "reduzir movimento", nem onde as linhas ficam lado a lado (computador, tablet).
+  useEffect(() => {
+    const el = track.current;
+    if (!el || labels.length < 2 || seconds <= 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setTimeout(() => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      el.scrollTo({ left: ((current + 1) % labels.length) * el.clientWidth, behavior: "smooth" });
+    }, Math.max(3, seconds) * 1000);
+    return () => window.clearTimeout(id);
+  }, [current, labels.length, seconds]);
   const onScroll = () => {
     const el = track.current;
     if (el && el.clientWidth) setCurrent(Math.round(el.scrollLeft / el.clientWidth));

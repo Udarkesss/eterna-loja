@@ -466,21 +466,7 @@
        cabeçalho, para cada painel mostrar o texto e os botões inteiros em qualquer portátil (dona 10-11-2026). */
 .stage {
   --coll-h: max(420px, var(--screen-h));
-  /* EN: Height of the two line photos; taller than the screen on computers (below). PT: Altura das fotos das linhas. */
-  --duo-h: var(--coll-h);
   position: relative;
-}
-
-/* EN: Computer and tablet: the Party / Business photos are portraits, so at screen height they showed only faces on
-       low laptops. Each half is now as tall as a 4:5 portrait (up to 1.6 screens): the cover slides up, the lines stay
-       pinned, then the page carries on down the photos to their text (owner 2026-12-09).
-   PT: Computador e tablet: as fotos de Festa / Executivo são verticais e, à altura do ecrã, mostravam só as caras nos
-       portáteis baixos. Cada metade tem agora a altura de um retrato 4:5 (até 1,6 ecrãs): a capa sobe, as linhas ficam
-       presas e depois a página continua pelas fotos até ao texto (dona 09-12-2026). */
-@media (min-width: 768px) {
-  .stage {
-    --duo-h: max(var(--coll-h), min(62.5vw, calc(var(--coll-h) * 1.6)));
-  }
 }
 
 .stageMark {
@@ -493,7 +479,7 @@
 /* EN: Phones too (owner 2026-12-09): the cover slides up and reveals the lines underneath, as on the computer.
    PT: Também no telemóvel (dona 09-12-2026): a capa sobe e revela as linhas por baixo, como no computador. */
 .stage {
-  height: calc(var(--coll-h) + var(--duo-h));
+  height: calc(2 * var(--coll-h));
 }
 
 .stage > .cover {
@@ -518,7 +504,7 @@
 
 .duoPanel {
   position: relative;
-  height: var(--duo-h);
+  height: var(--coll-h);
   overflow: hidden;
   background: var(--alt);
 }

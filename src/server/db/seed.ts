@@ -388,6 +388,17 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       await db.update(contentSections).set({ data: { ...data, videoMobile: "/videos/hero-principal-mobile.mp4" }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
     },
   },
+  {
+    // EN: The phone carousel of the collection lines changes by itself every 5 s, editable in Gestão.
+    // PT: O carrossel do telemóvel das linhas da colecção muda sozinho a cada 5 s, editável na gestão.
+    name: "colecao-carrossel-segundos",
+    run: async (db) => {
+      const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "home"), eq(contentSections.key, "colecao")));
+      const data = row?.data as { seconds?: number } | undefined;
+      if (!row || typeof data?.seconds === "number") return;
+      await db.update(contentSections).set({ data: { ...data, seconds: 5 }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

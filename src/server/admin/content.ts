@@ -158,6 +158,7 @@ const heroPatchSchema = z
     reveal: z.boolean(),
     scrollbar: z.boolean(),
     slidesAuto: z.boolean(),
+    slidesSeconds: z.number().int().min(3, "Mínimo 3 segundos.").max(30, "Máximo 30 segundos."),
     slides: z
       .array(
         z.object({
@@ -207,6 +208,7 @@ const seasonSchema = z.object({
   textSide: z.enum(["right", "left", "top", "bottom"]),
   media: z.enum(["photo", "slides", "video"]),
   images: z.array(path).max(8),
+  seconds: z.number().int().min(3).max(30).optional(),
   video: path,
   badge: text(80),
   title: text(120),

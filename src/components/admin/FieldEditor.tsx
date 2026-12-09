@@ -64,7 +64,7 @@ const LABELS: Record<string, string> = {
   step: "Passo",
   tabs: "Separadores",
   tab: "Separador",
-  seconds: "Segundos entre Festa e Executivos",
+  seconds: "Segundos até mudar sozinho (carrossel)",
   quote: "Citação",
   values: "Valores",
   value: "Valor",

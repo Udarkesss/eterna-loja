@@ -6,13 +6,13 @@ import { Icon } from "@/components/ui/Icon";
 import styles from "./Season.module.css";
 
 /** EN: "Slides" image of a time of the year: photos that pass by themselves, with arrows. PT: Fotos que passam sozinhas, com setas. */
-export function SeasonSlides({ images }: { images: string[] }) {
+export function SeasonSlides({ images, seconds }: { images: string[]; seconds: number }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (images.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setInterval(() => setI((x) => (x + 1) % images.length), 6000);
+    const id = setInterval(() => setI((x) => (x + 1) % images.length), Math.max(3, seconds) * 1000);
     return () => clearInterval(id);
-  }, [images.length]);
+  }, [images.length, seconds, i]);
   return (
     <>
       {images.map((src, n) => (

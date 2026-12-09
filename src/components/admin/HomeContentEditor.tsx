@@ -151,6 +151,7 @@ export function HomeContentEditor(props: {
         media: h.media === "slides" ? "slides" : "video",
         slides,
         slidesAuto: h.slidesAuto === true,
+        slidesSeconds: typeof h.slidesSeconds === "number" ? h.slidesSeconds : 7,
         videoDesktop: str(h.videoDesktop),
         videoMobile: str(h.videoMobile),
         poster: str(h.poster),
@@ -417,7 +418,20 @@ export function HomeContentEditor(props: {
                       Cada slide: imagem 16:9 · mínimo 2400 × 1350 px (computador) e 4:5 · 1080 × 1350 px (telemóvel) · JPG ou WebP · até 2 MB. Sobretítulo, título, frase, texto do botão e ligação.
                     </span>
                   </div>
-                  <Toggle on={hero.slidesAuto === true} onChange={(v) => setData("hero", { slidesAuto: v })} label="Avançar sozinho a cada 7 s (com botão de pausa)" />
+                  <Toggle on={hero.slidesAuto === true} onChange={(v) => setData("hero", { slidesAuto: v })} label="Avançar sozinho (com botão de pausa)" />
+                  {hero.slidesAuto === true && (
+                    <label className={c.field} style={{ maxWidth: 220 }}>
+                      <span className={c.lbl}>Segundos entre slides (3 a 30)</span>
+                      <input
+                        className={c.input}
+                        type="number"
+                        min={3}
+                        max={30}
+                        value={typeof hero.slidesSeconds === "number" ? hero.slidesSeconds : 7}
+                        onChange={(e) => setData("hero", { slidesSeconds: Math.min(30, Math.max(3, Math.round(Number(e.target.value) || 7))) })}
+                      />
+                    </label>
+                  )}
                 </>
               ) : (
                 <>

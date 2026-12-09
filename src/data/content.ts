@@ -123,6 +123,7 @@ export const homeSections: SectionSeed[] = [
     data: {
       collection: "essenza",
       cue: L("Descobrir a colecção", "Discover the collection"),
+      seconds: 5,
       lines: [
         {
           eyebrow: L("Roupa de Festa", "Party Wear"),

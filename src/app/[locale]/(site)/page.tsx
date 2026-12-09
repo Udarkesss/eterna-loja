@@ -70,9 +70,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   };
   const hero = data("hero") as (HeroV3Data & { parallax?: boolean; parallaxIntensity?: number; progress?: boolean; reveal?: boolean }) | undefined;
   // EN: "Slides" or "Vídeo", chosen in Gestão; slides switched off are left out. PT: Slides desligados ficam de fora.
-  const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean }) => {
+  const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean; slidesSeconds?: number }) => {
     const slides = (d.slides ?? []).filter((s) => s.on && s.image);
-    return d.media === "slides" && slides.length ? <HeroSlides slides={slides} auto={!!d.slidesAuto} /> : <HeroV3 data={d} />;
+    return d.media === "slides" && slides.length ? <HeroSlides slides={slides} auto={!!d.slidesAuto} seconds={d.slidesSeconds ?? 7} /> : <HeroV3 data={d} />;
   };
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */

@@ -30,6 +30,8 @@ export interface Season {
   textSide: "right" | "left" | "top" | "bottom";
   media: "photo" | "slides" | "video";
   images: string[];
+  /** EN: Seconds between slides (media "slides"); default 6. PT: Segundos entre slides; por omissão 6. */
+  seconds?: number;
   video: string;
   badge: Localized;
   title: Localized; // EN: *word* = accent italic. PT: *palavra* = itálico de destaque.

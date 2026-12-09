@@ -49,7 +49,7 @@ interface Line {
   position: string;
   links: Cta[];
 }
-export function Colecao({ data, collection, locale }: { data: { cue: string; lines: Line[] }; collection: CategoryDTO | null; locale: Locale }) {
+export function Colecao({ data, collection, locale }: { data: { cue: string; seconds?: number; lines: Line[] }; collection: CategoryDTO | null; locale: Locale }) {
   if (!collection) return null;
   return (
     <section id="colecao" className={styles.colecao}>
@@ -76,7 +76,7 @@ export function Colecao({ data, collection, locale }: { data: { cue: string; lin
         </a>
       )}
       <div className={styles.duoSticky}>
-      <DuoCarousel labels={data.lines.map((l) => l.eyebrow)}>
+      <DuoCarousel labels={data.lines.map((l) => l.eyebrow)} seconds={data.seconds ?? 5}>
         {data.lines.map((line) => (
           // EN: The whole panel opens the line (owner 2026-11-22), like the Bridal cards: one button only, the first link
           //     of the line in Gestão → Conteúdo → Colecção activa (owner 2026-11-13).

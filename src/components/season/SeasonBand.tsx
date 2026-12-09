@@ -38,7 +38,7 @@ export function SeasonBand({ season, products, showPrice, locale }: { season: Se
           {season.media === "video" && season.video ? (
             <video src={season.video} poster={season.images[0]} autoPlay muted loop playsInline className={styles.video} />
           ) : season.media === "slides" ? (
-            <SeasonSlides images={season.images} />
+            <SeasonSlides images={season.images} seconds={season.seconds} />
           ) : season.images[0] ? (
             <Image src={season.images[0]} alt="" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectFit: "cover", objectPosition: "center 30%" }} />
           ) : null}
