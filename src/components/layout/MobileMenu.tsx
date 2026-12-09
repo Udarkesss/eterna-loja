@@ -9,6 +9,7 @@ import { IconSwap } from "@/components/ui/IconSwap";
 import { navFor, storeSeeds, whatsappLink } from "@/data/site";
 import { useI18n } from "@/i18n/I18nProvider";
 import { resolveHref } from "@/lib/links";
+import { useBackToClose } from "@/lib/useBackToClose";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useSectionNav } from "./useSectionNav";
 import styles from "./MobileMenu.module.css";
@@ -29,6 +30,8 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
   const { go } = useSectionNav();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // EN: Phone "back" closes the menu first. PT: O "voltar" do telemóvel fecha primeiro o menu.
+  const dismiss = useBackToClose(open, () => setOpen(false));
 
   // EN: Close when the page changes. PT: Fechar quando a página muda.
   useEffect(() => setOpen(false), [pathname]);
@@ -45,7 +48,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
     document.body.style.overflow = "hidden";
     panel.current?.querySelector<HTMLElement>("a, button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") dismiss();
     };
     document.addEventListener("keydown", onKey);
     const trigger = button.current;
@@ -54,7 +57,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
       document.removeEventListener("keydown", onKey);
       trigger?.focus();
     };
-  }, [open]);
+  }, [open, dismiss]);
 
   const phone = (phoneProp ?? storeSeeds[0].phone).replace(/\s/g, "");
 
@@ -67,7 +70,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
       {open && (
         <div ref={panel} className={styles.panel} role="dialog" aria-modal="true" aria-label={dict.nav.main} data-overlay="">
           <div className={styles.top}>
-            <button type="button" className={styles.trigger} aria-label={dict.common.close} onClick={() => setOpen(false)}>
+            <button type="button" className={styles.trigger} aria-label={dict.common.close} onClick={dismiss}>
               <IconSwap on={shown} off="menu" onIcon="close" size={22} />
             </button>
             <Link href={href("/")} aria-label={dict.nav.home} className={styles.logo}>
@@ -84,9 +87,9 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
                     className={styles.item}
                     onClick={(e) => {
                       e.preventDefault();
-                      setOpen(false);
-                      // EN: After the drawer closes (page scroll unlocked). PT: Depois de fechar a gaveta.
-                      window.setTimeout(() => go(item.href.replace(/^#/, "")), 50);
+                      dismiss();
+                      // EN: After the drawer closes (page scroll unlocked, "back" done). PT: Depois de fechar a gaveta.
+                      window.setTimeout(() => go(item.href.replace(/^#/, "")), 80);
                     }}
                   >
                     <span>{item.href === "#colecao" && collection ? collection : item.label[locale]}</span>

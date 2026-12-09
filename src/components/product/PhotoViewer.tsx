@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { useBackToClose } from "@/lib/useBackToClose";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
 import { t } from "@/i18n";
@@ -21,6 +22,8 @@ export function PhotoViewer({ images, start, onClose }: { images: { url: string;
   const close = useRef<HTMLButtonElement>(null);
   const current = useRef(start);
   current.current = index;
+  // EN: Phone "back" closes the viewer first. PT: O "voltar" do telemóvel fecha primeiro as fotos.
+  const dismiss = useBackToClose(true, () => onClose(current.current));
 
   const go = (i: number, smooth = true) => {
     const n = (i + images.length) % images.length;
@@ -37,7 +40,7 @@ export function PhotoViewer({ images, start, onClose }: { images: { url: string;
     const el = track.current;
     if (el) el.scrollLeft = start * el.clientWidth;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose(current.current);
+      if (e.key === "Escape") dismiss();
       else if (e.key === "ArrowRight") go(current.current + 1);
       else if (e.key === "ArrowLeft") go(current.current - 1);
     };
@@ -60,7 +63,7 @@ export function PhotoViewer({ images, start, onClose }: { images: { url: string;
   };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={dict.product.openPhoto} className={styles.viewer} onClick={(e) => e.target === e.currentTarget && onClose(index)}>
+    <div role="dialog" aria-modal="true" aria-label={dict.product.openPhoto} className={styles.viewer} onClick={(e) => e.target === e.currentTarget && dismiss()}>
       {images.length > 1 && (
         <div className={styles.thumbs}>
           {images.map((img, i) => (
@@ -70,9 +73,9 @@ export function PhotoViewer({ images, start, onClose }: { images: { url: string;
           ))}
         </div>
       )}
-      <div ref={track} className={styles.track} onScroll={onScroll} onClick={(e) => e.target === e.currentTarget && onClose(index)}>
+      <div ref={track} className={styles.track} onScroll={onScroll} onClick={(e) => e.target === e.currentTarget && dismiss()}>
         {images.map((img, i) => (
-          <div key={img.url} className={styles.slide} onClick={(e) => e.target === e.currentTarget && onClose(index)}>
+          <div key={img.url} className={styles.slide} onClick={(e) => e.target === e.currentTarget && dismiss()}>
             <div className={styles.frame}>
               <Image src={img.url} alt={img.alt} fill sizes="100vw" priority={i === start} className={styles.photo} />
             </div>
@@ -90,7 +93,7 @@ export function PhotoViewer({ images, start, onClose }: { images: { url: string;
           <span className={styles.count}>{t(dict.product.photoCount, { n: index + 1, total: images.length })}</span>
         </>
       )}
-      <button ref={close} type="button" className={styles.close} aria-label={dict.common.close} onClick={() => onClose(index)}>
+      <button ref={close} type="button" className={styles.close} aria-label={dict.common.close} onClick={dismiss}>
         <Icon name="close" size={22} />
       </button>
     </div>,

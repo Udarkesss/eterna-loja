@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBackToClose } from "@/lib/useBackToClose";
 import { Icon } from "@/components/ui/Icon";
 import { whatsappLink } from "@/data/site";
 import { PRICE_RANGES, SIZE_LETTERS, type PriceRange } from "@/lib/filters";
@@ -44,6 +45,8 @@ export function CategoryToolbar({ total, types = [] }: { total: number; types?: 
   const { dict } = useI18n();
   const { values, update, toggle, params } = useFilterParams();
   const [open, setOpen] = useState(false);
+  // EN: Phone "back" closes the filters first. PT: O "voltar" do telemóvel fecha primeiro os filtros.
+  const dismiss = useBackToClose(open, () => setOpen(false));
   const sizes = values("size");
   const colors = values("color") as ColorFamily[];
   const prices = values("price") as PriceRange[];
@@ -61,13 +64,13 @@ export function CategoryToolbar({ total, types = [] }: { total: number; types?: 
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, dismiss]);
 
   const sort = (
     <select
@@ -134,7 +137,7 @@ export function CategoryToolbar({ total, types = [] }: { total: number; types?: 
         <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={dict.catalog.filters}>
           <div className={styles.sheetTop}>
             <span className={styles.label}>{dict.catalog.filters}</span>
-            <button type="button" className={styles.sheetClose} aria-label={dict.common.close} onClick={() => setOpen(false)}>
+            <button type="button" className={styles.sheetClose} aria-label={dict.common.close} onClick={dismiss}>
               <Icon name="close" size={22} />
             </button>
           </div>
@@ -143,7 +146,7 @@ export function CategoryToolbar({ total, types = [] }: { total: number; types?: 
             <button type="button" className={styles.clear} onClick={() => update(CLEAR)}>
               {dict.catalog.clearAll}
             </button>
-            <button type="button" className={styles.sheetApply} onClick={() => setOpen(false)}>
+            <button type="button" className={styles.sheetApply} onClick={dismiss}>
               {plural(dict.catalog.seeResults, total)}
             </button>
           </div>

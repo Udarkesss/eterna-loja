@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBackToClose } from "@/lib/useBackToClose";
 import { Icon } from "@/components/ui/Icon";
 import { useI18n } from "@/i18n/I18nProvider";
 import styles from "./ChatWidget.module.css";
@@ -23,6 +24,8 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
   const { dict, locale } = useI18n();
   const t = dict.chat;
   const [open, setOpen] = useState(false);
+  // EN: Phone "back" closes the chat first. PT: O "voltar" do telemóvel fecha primeiro o chat.
+  const dismiss = useBackToClose(open, () => setOpen(false));
   const [token, setToken] = useState<string | null>(null);
   const [log, setLog] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
@@ -79,13 +82,13 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpen(false);
+        dismiss();
         fab.current?.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, dismiss]);
 
   const ask = async (text: string) => {
     const q = text.trim();
@@ -177,7 +180,7 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           className={styles.close}
           aria-label={t.close}
           onClick={() => {
-            setOpen(false);
+            dismiss();
             setTimeout(() => fab.current?.focus(), 0);
           }}
         >

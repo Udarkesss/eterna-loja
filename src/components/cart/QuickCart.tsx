@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useBackToClose } from "@/lib/useBackToClose";
 import { useCustomer } from "@/components/account/CustomerProvider";
 import { Icon } from "@/components/ui/Icon";
 import { plural, t } from "@/i18n";
@@ -31,6 +32,8 @@ export function QuickCart() {
   // EN: "Com o nome do nível" (Gestão · Descontos): the note names the level. PT: A nota diz o nome do nível.
   const [named, setNamed] = useState<string | null>(null);
   const open = !!justAdded;
+  // EN: Phone "back" closes the sheet first. PT: O "voltar" do telemóvel fecha primeiro o painel.
+  const dismiss = useBackToClose(open, closeQuick);
   useEffect(() => {
     if (!open || !customer) return;
     api
@@ -43,13 +46,13 @@ export function QuickCart() {
     if (!justAdded) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeQuick();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
     };
-  }, [justAdded, closeQuick]);
+  }, [justAdded, dismiss]);
 
   if (!justAdded) return null;
   const priceOf = (slug: string) => {
@@ -60,14 +63,14 @@ export function QuickCart() {
   const count = lines.reduce((n, l) => n + l.quantity, 0);
 
   return (
-    <div className={styles.backdrop} onClick={closeQuick}>
+    <div className={styles.backdrop} onClick={dismiss}>
       <aside role="dialog" aria-modal="true" aria-label={c.added} className={styles.panel} onClick={(e) => e.stopPropagation()}>
         <div className={styles.head}>
           <span className={styles.added}>
             <Icon name="check" size={18} />
             {c.added}
           </span>
-          <button type="button" className={styles.close} aria-label={dict.common.close} onClick={closeQuick} autoFocus>
+          <button type="button" className={styles.close} aria-label={dict.common.close} onClick={dismiss} autoFocus>
             <Icon name="close" size={22} />
           </button>
         </div>

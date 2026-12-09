@@ -1724,20 +1724,25 @@
     align-self: stretch;
   }
 
+  /* EN: Phone: each half-and-half section (Modeladores, Acessórios) fills the screen below the header, so the next
+         one doesn't peek in (owner 2026-12-09). The photo takes the room the text leaves.
+     PT: Telemóvel: cada secção de foto + texto (Modeladores, Acessórios) ocupa o ecrã abaixo do cabeçalho, para a
+         seguinte não espreitar (dona 09-12-2026). A foto fica com o espaço que o texto deixa. */
   .split,
   .splitAlt {
     grid-template-columns: 1fr;
-    min-height: 0;
+    grid-template-rows: minmax(260px, 1fr) auto;
+    min-height: var(--screen-h);
   }
 
   .splitImage {
-    height: 340px;
+    height: auto;
     min-height: 0;
   }
 
   .splitAlt .splitImage {
     order: -1;
-    height: 300px;
+    height: auto;
   }
 
   .splitText {
