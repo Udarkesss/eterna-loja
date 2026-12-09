@@ -388,19 +388,6 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       await db.update(contentSections).set({ data: { ...data, videoMobile: "/videos/hero-principal-mobile.mp4" }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
     },
   },
-  {
-    // EN: Collection lines get a short text beside the clean photo (editable in Gestão); texts already written stay.
-    // PT: As linhas da colecção ganham um texto curto ao lado da foto limpa (editável na gestão); o que já existe fica.
-    name: "colecao-linhas-texto",
-    run: async (db) => {
-      const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "home"), eq(contentSections.key, "colecao")));
-      const data = row?.data as { lines?: Record<string, unknown>[] } | undefined;
-      const seed = homeSections.find((x) => x.key === "colecao")?.data as { lines?: { body?: unknown }[] } | undefined;
-      if (!row || !data?.lines || !seed?.lines) return;
-      const lines = data.lines.map((line, i) => (line.body || !seed.lines?.[i]?.body ? line : { ...line, body: seed.lines[i].body }));
-      await db.update(contentSections).set({ data: { ...data, lines }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
-    },
-  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

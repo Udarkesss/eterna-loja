@@ -127,10 +127,6 @@ export const homeSections: SectionSeed[] = [
         {
           eyebrow: L("Roupa de Festa", "Party Wear"),
           title: L("Brilho para a noite, do cocktail à gala.", "Sparkle for the evening, from cocktail to gala."),
-          body: L(
-            "Vestidos e conjuntos para as noites que merecem brilho: casamentos, cocktails e galas.",
-            "Dresses and sets for the nights that deserve to shine: weddings, cocktails and galas.",
-          ),
           image: V3("s-festa"),
           position: "center 22%",
           links: [
@@ -141,10 +137,6 @@ export const homeSections: SectionSeed[] = [
         {
           eyebrow: L("Roupa Executiva", "Business Wear"),
           title: L("Corte impecável, do escritório à reunião.", "Impeccable tailoring, from the office to the meeting."),
-          body: L(
-            "Fatos, blazers e vestidos de corte limpo para o dia-a-dia de trabalho e as reuniões que contam.",
-            "Suits, blazers and clean-cut dresses for the working day and the meetings that matter.",
-          ),
           image: V3("t-blazers"),
           position: "center 0%",
           links: [
