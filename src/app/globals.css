@@ -310,3 +310,17 @@ em {
 .skip-link:focus {
   top: var(--space-4);
 }
+
+/* EN: Site content with a different photo / video for phones (SiteImage, Gestão). PT: Conteúdo com outra foto no
+       telemóvel (SiteImage, gestão). Same breakpoint as the framing (767 px). */
+@media (max-width: 767px) {
+  .only-desktop {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .only-phone {
+    display: none !important;
+  }
+}

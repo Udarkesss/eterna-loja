@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SiteImage } from "@/components/ui/SiteImage";
 import { Icon } from "@/components/ui/Icon";
 import { RichText } from "@/components/ui/RichText";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -100,6 +101,7 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
 
 export interface HeroSlide {
   image: string;
+  imagePhone?: string;
   position: string;
   eyebrow: string;
   title: string;
@@ -139,7 +141,7 @@ export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; aut
     <section className={styles.slides} aria-roledescription={h.carousel} aria-label={h.highlights}>
       {slides.map((s, i) => (
         <div key={i} className={styles.slide} aria-hidden={i !== current} data-on={i === current} inert={i !== current}>
-          <Image src={s.image} alt="" fill priority={i === 0} sizes="100vw" style={{ objectPosition: s.position }} />
+          <SiteImage src={s.image} phone={s.imagePhone} alt="" fill priority={i === 0} sizes="100vw" style={{ objectPosition: s.position }} />
           <span className={styles.slideScrim} aria-hidden="true" />
           <div className={styles.slideText}>
             {s.eyebrow && <span className={styles.eyebrowLight}>{s.eyebrow}</span>}
@@ -196,13 +198,15 @@ export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; aut
 }
 
 /** EN: Bridal video band (parallax), pill and pause. PT: Faixa em vídeo da Bridal, cápsula e pausa. */
-export function VideoBand({ src, poster, label, pill }: { src: string; poster: string; label: string; pill: string }) {
+export function VideoBand({ src, srcPhone, poster, label, pill }: { src: string; srcPhone?: string; poster: string; label: string; pill: string }) {
   const { dict } = useI18n();
   const { video, playing, setPlaying } = useAutoplay(true);
   return (
     <div className={styles.band}>
       <div className={styles.parallaxLayer} data-parallax="">
         <video ref={video} muted loop playsInline preload="metadata" poster={poster} aria-label={label}>
+          {/* EN: Optional other video on phones (Gestão). PT: Outro vídeo opcional no telemóvel (gestão). */}
+          {srcPhone && srcPhone !== src && <source src={srcPhone} type="video/mp4" media="(max-width: 767px)" />}
           <source src={src} type="video/mp4" />
         </video>
       </div>
@@ -264,6 +268,7 @@ export interface AccessoryTab {
   linkLabel: string;
   href: string;
   image: string;
+  imagePhone?: string;
   contain?: boolean;
 }
 
@@ -289,9 +294,10 @@ export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: st
           separador, com o efeito das Noivas (dona 22-11-2026). */}
       <Link href={resolveHref(tab.href, locale)} className={`${styles.splitImage} ${styles.photoLink}`} tabIndex={-1} aria-hidden="true">
         {tabs.map((t, i) => (
-          <Image
+          <SiteImage
             key={t.image}
             src={t.image}
+            phone={t.imagePhone}
             alt=""
             fill
             sizes="(min-width: 768px) 50vw, 100vw"

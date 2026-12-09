@@ -84,6 +84,11 @@ const LABELS: Record<string, string> = {
   action: "Texto do botão",
   description: "Descrição",
   mapsUrl: "Ligação do mapa (Google Maps)",
+  team: "Foto da equipa",
+  founder: "Foto da fundadora",
+  signature: "Assinatura",
+  video: "Vídeo",
+  poster: "Imagem de capa do vídeo",
 };
 
 // EN: Hero media, slides and effects are edited on their own page. PT: Media, slides e efeitos do topo têm página própria.
@@ -177,6 +182,26 @@ export function MediaField({ name, value, onChange, frame }: { name: string; val
   );
 }
 
+/**
+ * EN: "Other photo / video on phones" (owner 2026-12-10): off = the same file everywhere (framed per device in
+ *     "Enquadrar"); on = a file of its own for phones, with its own framing. Site content only, never products.
+ * PT: "Outra foto / vídeo no telemóvel" (dona 10-12-2026): desligado = o mesmo ficheiro em todo o lado (enquadrado por
+ *     aparelho em "Enquadrar"); ligado = um ficheiro próprio para o telemóvel, com o seu enquadramento. Só conteúdo do
+ *     site, nunca produtos.
+ */
+export function PhoneMedia({ name, main, value, onChange }: { name: string; main: string; value: string | null; onChange: (v: string | null) => void }) {
+  const video = /\.mp4$/i.test(main) || /video/i.test(name);
+  return (
+    <div className={s.fieldset} style={{ paddingLeft: 12, borderLeft: "2px solid var(--line)" }}>
+      <label className={s.check}>
+        <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? main : null)} />
+        {video ? "Outro vídeo no telemóvel" : "Outra foto no telemóvel"} · {label(name).toLowerCase()}
+      </label>
+      {value !== null && <MediaField name={video ? "Vídeo no telemóvel" : "Foto no telemóvel"} value={value} onChange={(v) => onChange(v)} />}
+    </div>
+  );
+}
+
 export function FieldEditor({ name, value, onChange }: { name: string; value: Json; onChange: (v: Json) => void }) {
   if (HIDDEN.has(name)) return null;
 
@@ -263,12 +288,32 @@ export function FieldEditor({ name, value, onChange }: { name: string; value: Js
 
   if (value && typeof value === "object") {
     const obj = value as Record<string, Json>;
+    // EN: "<field>Phone" = other photo / video on phones; shown under its field, not on its own.
+    // PT: "<campo>Phone" = outra foto / vídeo no telemóvel; aparece por baixo do seu campo, não sozinho.
+    const phoneOf = (k: string) => `${k}Phone`;
     return (
       <fieldset className={s.fieldset}>
         {name !== "root" && <legend className={s.legend}>{label(name)}</legend>}
-        {Object.entries(obj).map(([k, v]) => (
-          <FieldEditor key={k} name={k} value={v} onChange={(nv) => onChange({ ...obj, [k]: nv })} />
-        ))}
+        {Object.entries(obj)
+          .filter(([k]) => !(k.endsWith("Phone") && k.slice(0, -5) in obj))
+          .map(([k, v]) => (
+            <div key={k} style={{ display: "contents" }}>
+              <FieldEditor name={k} value={v} onChange={(nv) => onChange({ ...obj, [k]: nv })} />
+              {!HIDDEN.has(k) && typeof v === "string" && isMedia(k, v) && !/\.pdf$/i.test(v) && (
+                <PhoneMedia
+                  name={k}
+                  main={v}
+                  value={typeof obj[phoneOf(k)] === "string" ? (obj[phoneOf(k)] as string) : null}
+                  onChange={(pv) => {
+                    const next = { ...obj };
+                    if (pv === null) delete next[phoneOf(k)];
+                    else next[phoneOf(k)] = pv;
+                    onChange(next);
+                  }}
+                />
+              )}
+            </div>
+          ))}
       </fieldset>
     );
   }

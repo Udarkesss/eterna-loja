@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { RichText } from "@/components/ui/RichText";
+import { SiteImage } from "@/components/ui/SiteImage";
 import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
@@ -46,6 +47,7 @@ interface Line {
   eyebrow: string;
   title: string;
   image: string;
+  imagePhone?: string;
   position: string;
   links: Cta[];
 }
@@ -189,12 +191,13 @@ export function Novidades({
 // ── Noivas ────────────────────────────────────────────────────────────
 interface BridalData {
   video: string;
+  videoPhone?: string;
   poster: string;
   videoLabel: string;
   pill: string;
   title: string;
   body: string;
-  cards: { eyebrow: string; title: string; image: string; position: string; cta: string; href: string }[];
+  cards: { eyebrow: string; title: string; image: string; imagePhone?: string; position: string; cta: string; href: string }[];
   experience: { eyebrow: string; title: string; body: string; steps: { title: string; body: string }[] };
   band: { eyebrow: string; title: string; body: string; note: string };
 }
@@ -204,7 +207,7 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
   const dict = getDictionary(locale);
   return (
     <section id="noivas">
-      <VideoBand src={data.video} poster={data.poster} label={data.videoLabel} pill={data.pill} />
+      <VideoBand src={data.video} srcPhone={data.videoPhone} poster={data.poster} label={data.videoLabel} pill={data.pill} />
       <div data-theme="bridal" className={`page-x ${styles.bridal}`}>
         <div className={styles.bridalHead}>
           <Image src="/images/brand/eterna-bridal-logo.svg" alt="Eterna Bridal" width={160} height={60} unoptimized className={styles.bridalLogo} />
@@ -218,7 +221,7 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
             <Link key={c.title} href={resolveHref(c.href, locale)} className={styles.bridalCard}>
               {/* EN: Texts over the lower part of the photo (owner 2026-11-13). PT: Textos sobre a parte de baixo da foto. */}
               <span className={styles.bridalImage}>
-                <Image src={c.image} alt={c.title} fill sizes="(min-width: 1024px) 33vw, 260px" style={{ objectPosition: c.position }} />
+                <SiteImage src={c.image} phone={c.imagePhone} alt={c.title} fill sizes="(min-width: 1024px) 33vw, 260px" style={{ objectPosition: c.position }} />
                 <span className={styles.bridalScrim} aria-hidden="true" />
                 <span className={styles.bridalText}>
                   <span className={styles.bridalTitle}>{c.title}</span>
@@ -280,7 +283,7 @@ function DuoPanel({ line, locale }: { line: Line; locale: Locale }) {
   const first = line.links[0];
   const inner = (
     <>
-      <Image src={line.image} alt={line.eyebrow} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: line.position }} />
+      <SiteImage src={line.image} phone={line.imagePhone} alt={line.eyebrow} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: line.position }} />
       <span className={styles.scrim} aria-hidden="true" />
       <span className={styles.photoShade} aria-hidden="true" />
       <span className={styles.duoText}>
@@ -308,7 +311,7 @@ export function Acessorios({ data }: { data: { eyebrow: string; title: string; s
   return <AccessoriesTabs eyebrow={data.eyebrow} title={data.title} tabs={data.tabs} seconds={data.seconds ?? 10} />;
 }
 
-export function Modeladores({ data, locale }: { data: { eyebrow: string; title: string; body: string; linkLabel: string; href: string; image: string }; locale: Locale }) {
+export function Modeladores({ data, locale }: { data: { eyebrow: string; title: string; body: string; linkLabel: string; href: string; image: string; imagePhone?: string }; locale: Locale }) {
   return (
     <section id="modeladores" className={`${styles.split} ${styles.splitAlt}`}>
       <div className={styles.splitText}>
@@ -325,7 +328,7 @@ export function Modeladores({ data, locale }: { data: { eyebrow: string; title: 
           o efeito das Noivas (dona 22-11-2026). */}
       <Link href={resolveHref(data.href, locale)} className={`${styles.splitImage} ${styles.photoLink}`} tabIndex={-1} aria-hidden="true">
         <span className={styles.parallaxLayer} data-parallax="">
-          <Image src={data.image} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: "center 30%" }} />
+          <SiteImage src={data.image} phone={data.imagePhone} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: "center 30%" }} />
         </span>
         <span className={styles.photoShade} />
         <span className={styles.photoCta}>{data.linkLabel}</span>
@@ -341,12 +344,14 @@ interface AboutData {
   body: string;
   quote: string;
   founder: string;
+  founderPhone?: string;
   founderCaption: string;
   founderLabel: string;
   signature: string;
   figures: { value: string; label: string }[];
   values: { icon: IconName; title: string; body: string }[];
   team: string;
+  teamPhone?: string;
   teamTitle: string;
   teamCaption: string;
   socialEyebrow: string;
@@ -361,7 +366,7 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
       <div className={styles.founder}>
         <figure className={styles.founderFigure}>
           <div className={styles.founderImage}>
-            <Image src={data.founder} alt={data.founderLabel} fill sizes="(min-width: 1024px) 500px, 100vw" style={{ objectPosition: "center 12%" }} />
+            <SiteImage src={data.founder} phone={data.founderPhone} alt={data.founderLabel} fill sizes="(min-width: 1024px) 500px, 100vw" style={{ objectPosition: "center 12%" }} />
           </div>
           <figcaption className={styles.small}>{data.founderCaption}</figcaption>
         </figure>
@@ -405,12 +410,14 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
       <figure className={styles.team}>
         <div className={styles.teamImage}>
           <div className={styles.parallaxLayer} data-parallax="">
-            <Image src={data.team} alt={data.teamTitle} fill sizes="100vw" style={{ objectPosition: "center 40%" }} />
+            <SiteImage src={data.team} phone={data.teamPhone} alt={data.teamTitle} fill sizes="100vw" style={{ objectPosition: "center 40%" }} />
           </div>
-          <span className={styles.scrim} aria-hidden="true" />
+          <span className={`${styles.scrim} ${styles.teamScrim}`} aria-hidden="true" />
         </div>
         <figcaption className={styles.teamCaption}>
-          <span className={styles.subtitle}>{data.teamTitle}</span>
+          <span className={styles.teamTitle}>
+            <RichText text={data.teamTitle} />
+          </span>
           <span className={styles.small}>{data.teamCaption}</span>
         </figcaption>
       </figure>
@@ -448,7 +455,7 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
 interface ContactData {
   eyebrow: string;
   title: string;
-  stores: { code: string; image: string; eyebrow: string; name: string; description: string; action: "whatsapp" | "call" | "fitting"; showHours?: boolean; mapsUrl?: string }[];
+  stores: { code: string; image: string; imagePhone?: string; eyebrow: string; name: string; description: string; action: "whatsapp" | "call" | "fitting"; showHours?: boolean; mapsUrl?: string }[];
   mapsUrl: string;
 }
 
@@ -496,7 +503,7 @@ export function Contactos({ data, stores, contacts, locale }: { data: ContactDat
           return (
             <article key={card.code} className={styles.storeCard}>
               <div className={styles.storeImage}>
-                <Image src={card.image} alt={card.name} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: "center top" }} />
+                <SiteImage src={card.image} phone={card.imagePhone} alt={card.name} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: "center top" }} />
               </div>
               <div className={styles.storeBody}>
                 <span className="eyebrow">{card.eyebrow}</span>

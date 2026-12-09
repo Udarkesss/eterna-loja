@@ -163,6 +163,7 @@ const heroPatchSchema = z
       .array(
         z.object({
           image: path.min(1, "Cada slide precisa de uma imagem."),
+          imagePhone: path.optional(),
           position: z.string().trim().max(40),
           eyebrow: text(60),
           title: text(60),

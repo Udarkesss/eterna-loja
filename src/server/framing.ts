@@ -20,6 +20,7 @@ const frameSchema = z.object({
   zoom: z.number().min(1).max(4),
   poster: z.string().trim().max(500).optional(),
   time: z.number().min(0).max(36000).optional(),
+  m: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), zoom: z.number().min(1).max(4) }).optional(),
 });
 
 export async function saveFrame(url: string, input: unknown, staffId: string) {
@@ -28,7 +29,7 @@ export async function saveFrame(url: string, input: unknown, staffId: string) {
   const map = await getFraming();
   const f = parsed.data;
   // EN: Back to the default (and no cover): the entry goes away. PT: De volta ao normal (sem capa): a entrada sai.
-  if (f.x === 50 && f.y === 50 && f.zoom === 1 && !f.poster) delete map[url];
+  if (f.x === 50 && f.y === 50 && f.zoom === 1 && !f.poster && !f.m) delete map[url];
   else map[url] = f;
   await setSetting("framing", map, staffId);
 }

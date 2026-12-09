@@ -80,6 +80,13 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
   const stage = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+  // EN: Site content (covers, videos) may have its own framing on phones; products keep one framing (owner 2026-12-10).
+  // PT: O conteúdo do site (capas, vídeos) pode ter enquadramento próprio no telemóvel; os produtos mantêm um só.
+  const perDevice = kind === "cover" || kind === "video";
+  const [dev, setDev] = useState<"d" | "m">("d");
+  const phone = (x: Frame): Frame => (x.m ? { ...x, ...x.m } : x);
+  const g = f && dev === "m" && f.m ? phone(f) : f;
+  const setG = (n: Frame) => (f && dev === "m" && f.m ? setF({ ...f, m: { x: n.x, y: n.y, zoom: n.zoom } }) : setF(n));
 
   useEffect(() => {
     getFrameAction(url).then((v) => {
@@ -92,42 +99,42 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
   const overflow = () => {
     const box = stage.current?.getBoundingClientRect();
     if (!box || !size) return null;
-    const scale = Math.max(box.width / size[0], box.height / size[1]) * (f?.zoom ?? 1);
+    const scale = Math.max(box.width / size[0], box.height / size[1]) * (g?.zoom ?? 1);
     return { box, w: size[0] * scale, h: size[1] * scale };
   };
 
   const down = (e: ReactPointerEvent) => {
-    if (!f) return;
+    if (!g) return;
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    drag.current = { px: e.clientX, py: e.clientY, x: f.x, y: f.y, moved: false };
+    drag.current = { px: e.clientX, py: e.clientY, x: g.x, y: g.y, moved: false };
   };
   const move = (e: ReactPointerEvent) => {
     const d = drag.current;
     const o = overflow();
-    if (!d || !o || !f) return;
+    if (!d || !o || !g) return;
     const dx = e.clientX - d.px;
     const dy = e.clientY - d.py;
     if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
     if (!d.moved) return;
     const ex = o.w - o.box.width;
     const ey = o.h - o.box.height;
-    setF({
-      ...f,
-      x: kind === "video" || ex <= 0.5 ? f.x : clamp(d.x - (dx / ex) * 100),
-      y: ey <= 0.5 ? f.y : clamp(d.y - (dy / ey) * 100),
+    setG({
+      ...g,
+      x: kind === "video" || ex <= 0.5 ? g.x : clamp(d.x - (dx / ex) * 100),
+      y: ey <= 0.5 ? g.y : clamp(d.y - (dy / ey) * 100),
     });
   };
   const up = (e: ReactPointerEvent) => {
     const d = drag.current;
     drag.current = null;
     const o = overflow();
-    if (!d || d.moved || !o || !f || kind === "video" || kind === "circle") return;
+    if (!d || d.moved || !o || !g || kind === "video" || kind === "circle") return;
     // EN: A click marks the focus: the point of the photo under the pointer. PT: Um clique marca o foco.
     const fx = (e.clientX - o.box.left) / o.box.width;
     const fy = (e.clientY - o.box.top) / o.box.height;
-    const offX = ((o.w - o.box.width) * f.x) / 100;
-    const offY = ((o.h - o.box.height) * f.y) / 100;
-    setF({ ...f, x: clamp(((fx * o.box.width + offX) / o.w) * 100), y: clamp(((fy * o.box.height + offY) / o.h) * 100) });
+    const offX = ((o.w - o.box.width) * g.x) / 100;
+    const offY = ((o.h - o.box.height) * g.y) / 100;
+    setG({ ...g, x: clamp(((fx * o.box.width + offX) / o.w) * 100), y: clamp(((fy * o.box.height + offY) / o.h) * 100) });
   };
 
   const takePoster = async () => {
@@ -156,7 +163,8 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
   const save = async () => {
     if (!f) return;
     setBusy(true);
-    const r = await saveFrameAction(url, { ...f, x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, zoom: Math.round(f.zoom * 100) / 100 });
+    const round = (v: { x: number; y: number; zoom: number }) => ({ x: Math.round(v.x * 10) / 10, y: Math.round(v.y * 10) / 10, zoom: Math.round(v.zoom * 100) / 100 });
+    const r = await saveFrameAction(url, { ...f, ...round(f), m: f.m ? round(f.m) : undefined });
     setBusy(false);
     if (r.ok) onClose();
     else setMsg({ ok: false, text: r.message ?? "Erro" });
@@ -204,17 +212,51 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
           <div className={c.panelB}>
             <div className={mob.mStack} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 260px", gap: 24, alignItems: "start" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {perDevice && (
+                  <div className={c.row} style={{ gap: 12, flexWrap: "wrap" }}>
+                    <label className={c.row} style={{ gap: 8 }}>
+                      <input
+                        type="checkbox"
+                        checked={!!f.m}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setF({ ...f, m: { x: f.x, y: f.y, zoom: f.zoom } });
+                            setDev("m");
+                          } else {
+                            setF({ ...f, m: undefined });
+                            setDev("d");
+                          }
+                        }}
+                      />
+                      <span className={c.small}>Enquadramento diferente no telemóvel</span>
+                    </label>
+                    {f.m && (
+                      <span className={c.row} style={{ gap: 6 }}>
+                        {(
+                          [
+                            ["d", "Computador"],
+                            ["m", "Telemóvel"],
+                          ] as const
+                        ).map(([v, name]) => (
+                          <button key={v} type="button" className={dev === v ? `${c.btnPrimary} ${c.sm}` : `${c.btn} ${c.sm}`} aria-pressed={dev === v} onClick={() => setDev(v)}>
+                            {name}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div
                   ref={stage}
                   onPointerDown={down}
                   onPointerMove={move}
                   onPointerUp={up}
-                  style={{ position: "relative", aspectRatio: String(spec.stage), maxHeight: 460, margin: "0 auto", width: kind === "photo" || kind === "circle" ? "min(100%, 360px)" : "100%", overflow: "hidden", background: "#2a2523", cursor: "grab", touchAction: "none" }}
+                  style={{ position: "relative", aspectRatio: String(dev === "m" && f.m ? spec.previews[1][1] : spec.stage), maxHeight: 460, margin: "0 auto", width: kind === "photo" || kind === "circle" ? "min(100%, 360px)" : "100%", overflow: "hidden", background: "#2a2523", cursor: "grab", touchAction: "none" }}
                 >
-                  {media(look(f), true)}
+                  {media(look(g ?? f), true)}
                   {kind === "circle" && <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "radial-gradient(circle closest-side, transparent calc(100% - 2px), #faf7f2 calc(100% - 2px), #faf7f2 100%, rgba(28,25,23,0.55) 100%)", pointerEvents: "none" }} />}
                   {(kind === "cover" || kind === "photo") && (
-                    <span aria-hidden="true" style={{ position: "absolute", left: `${f.x}%`, top: `${f.y}%`, width: 22, height: 22, marginLeft: -11, marginTop: -11, borderRadius: "50%", border: "2px solid #faf7f2", boxShadow: "0 0 0 1px rgba(0,0,0,.35)" }} />
+                    <span aria-hidden="true" style={{ position: "absolute", left: `${(g ?? f).x}%`, top: `${(g ?? f).y}%`, width: 22, height: 22, marginLeft: -11, marginTop: -11, borderRadius: "50%", border: "2px solid #faf7f2", boxShadow: "0 0 0 1px rgba(0,0,0,.35)" }} />
                   )}
                 </div>
                 {kind === "video" ? (
@@ -247,17 +289,17 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
                       aria-label="Zoom"
                       min={100}
                       max={300}
-                      value={Math.round(f.zoom * 100)}
-                      onChange={(e) => setF({ ...f, zoom: Number(e.target.value) / 100 })}
+                      value={Math.round((g ?? f).zoom * 100)}
+                      onChange={(e) => setG({ ...(g ?? f), zoom: Number(e.target.value) / 100 })}
                       style={{ flex: 1, accentColor: "var(--contrast)" }}
                     />
                     <span className={c.xsMuted} style={{ width: 40 }}>
-                      {Math.round(f.zoom * 100)}%
+                      {Math.round((g ?? f).zoom * 100)}%
                     </span>
-                    <button type="button" className={`${c.btn} ${c.sm}`} onClick={() => setF({ ...f, x: 50, y: 50 })}>
+                    <button type="button" className={`${c.btn} ${c.sm}`} onClick={() => setG({ ...(g ?? f), x: 50, y: 50 })}>
                       Centrar
                     </button>
-                    <button type="button" className={`${c.btn} ${c.sm}`} onClick={() => setF({ ...FRAME_DEFAULT, poster: f.poster, time: f.time })}>
+                    <button type="button" className={`${c.btn} ${c.sm}`} onClick={() => (dev === "m" && f.m ? setG({ ...f, ...FRAME_DEFAULT }) : setF({ ...FRAME_DEFAULT, poster: f.poster, time: f.time, m: f.m }))}>
                       Repor
                     </button>
                   </div>
@@ -291,7 +333,7 @@ export function FrameDialog({ url, kind, title, label, onClose }: { url: string;
                         background: "#2a2523",
                       }}
                     >
-                      {media(look(f))}
+                      {media(look(i === 1 && perDevice ? phone(f) : f))}
                     </div>
                     {kind === "circle" && label && <span className={c.small}>{label}</span>}
                   </div>

@@ -399,6 +399,18 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       await db.update(contentSections).set({ data: { ...data, seconds: 5 }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
     },
   },
+  {
+    // EN: "A nossa equipa" gets its accent word (*equipa*), only while the title is still the original one.
+    // PT: "A nossa equipa" ganha a palavra em destaque (*equipa*), só se o título ainda for o original.
+    name: "equipa-titulo-destaque",
+    run: async (db) => {
+      const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "home"), eq(contentSections.key, "sobre")));
+      const data = row?.data as { teamTitle?: { pt?: string; en?: string } } | undefined;
+      if (!row || data?.teamTitle?.pt !== "A nossa equipa") return;
+      const en = data.teamTitle.en === "Our team" ? "Our *team*" : data.teamTitle.en;
+      await db.update(contentSections).set({ data: { ...data, teamTitle: { pt: "A nossa *equipa*", en } }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

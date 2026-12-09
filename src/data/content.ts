@@ -301,7 +301,7 @@ export const homeSections: SectionSeed[] = [
         },
       ],
       team: V3("s-equipa"),
-      teamTitle: L("A nossa equipa", "Our team"),
+      teamTitle: L("A nossa *equipa*", "Our *team*"),
       teamCaption: L(
         "Feita por mulheres, para mulheres: sensibilidade estética, profissionalismo e dedicação, do primeiro olhar ao grande dia.",
         "Made by women, for women: an eye for beauty, professionalism and dedication, from the first look to the big day.",

@@ -1297,7 +1297,10 @@
   color: var(--on-contrast);
 }
 
-.teamCaption .subtitle {
+.teamTitle {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 30px;
   color: var(--on-contrast);
 }
 
@@ -1870,9 +1873,54 @@
     width: 180px;
   }
 
+  /* EN: Phone: the photo shrinks so the whole team shows (3:2), and the title is written large in the space left
+         below, styled like the home statement ("Onde o seu momento…"), with the text under it (owner 2026-12-10).
+     PT: Telemóvel: a foto encolhe para se ver a equipa toda (3:2) e o título fica grande no espaço que sobra por
+         baixo, estilizado como a frase do Início ("Onde o seu momento…"), com o texto por baixo (dona 10-12-2026). */
+  .team {
+    display: flex;
+    flex-direction: column;
+    background: none;
+  }
+
+  .teamImage {
+    position: relative;
+    inset: auto;
+    flex: none;
+    aspect-ratio: 3 / 2;
+    background: var(--alt);
+  }
+
+  .teamScrim {
+    display: none;
+  }
+
   .teamCaption {
-    bottom: 32px;
-    gap: 6px;
+    position: static;
+    flex: 1;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px var(--page-x);
+    color: var(--ink);
+  }
+
+  .teamTitle {
+    font-weight: 300;
+    font-size: 48px;
+    line-height: 52px;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .teamTitle em {
+    color: var(--accent-ink);
+  }
+
+  .teamCaption .small {
+    color: var(--muted);
+    opacity: 1;
+    font-size: 15px;
+    line-height: 24px;
   }
 
   .socialGrid {

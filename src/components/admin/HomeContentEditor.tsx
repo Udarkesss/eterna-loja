@@ -10,7 +10,7 @@ import c from "./AdminV3.module.css";
 import k from "./Collections.module.css";
 import d3 from "./Dashboard.module.css";
 import mob from "./Mobile.module.css";
-import { FieldEditor, MediaField } from "./FieldEditor";
+import { FieldEditor, MediaField, PhoneMedia } from "./FieldEditor";
 import { FrameButton } from "./FrameDialog";
 import { SeasonsPanel } from "./SeasonsPanel";
 
@@ -30,6 +30,7 @@ export interface HomeSection {
 }
 interface Slide {
   image: string;
+  imagePhone?: string;
   position: string;
   eyebrow: Localized;
   title: Localized;
@@ -350,6 +351,12 @@ export function HomeContentEditor(props: {
                   {slide && slideSel !== null && (
                     <div className={k.box}>
                       <MediaField name="Imagem (16:9)" value={slide.image} onChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, image: v } : s)))} />
+                      <PhoneMedia
+                        name="image"
+                        main={slide.image}
+                        value={slide.imagePhone ?? null}
+                        onChange={(v) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, imagePhone: v ?? undefined } : s)))}
+                      />
                       <label className={c.field}>
                         <span className={c.lbl}>Enquadramento</span>
                         <select className={c.select} value={slide.position} onChange={(e) => setSlides(slides.map((s, j) => (j === slideSel ? { ...s, position: e.target.value } : s)))}>
@@ -539,6 +546,7 @@ export function HomeContentEditor(props: {
                   ["noivas", "Eterna Bridal · faixa (vídeo ou foto)", "Faixa 1440 × 520 · só a etiqueta “Eterna Bridal · The White Collection”", str(sec("noivas")?.data.video) || null, "video"],
                   ["acessorios", "Acessórios · de festa / executivos", "Slides Festa e Executivos · trocam sozinhos · mínimo 1600 × 1600 px", null, "cover"],
                   ["modeladores", "Modeladores · imagem", "Faixa simples: texto e uma imagem", str(sec("modeladores")?.data.image) || null, "cover"],
+                  ["sobre", "Sobre nós · a nossa equipa", "Foto de ecrã inteiro · título e frase em “Editar” (outra foto no telemóvel opcional)", str(sec("sobre")?.data.team) || null, "cover"],
                 ] as const
               ).map(([key, title, note, image, kind], i) => (
                 <div key={i} className={c.row} style={{ gap: 14, padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
