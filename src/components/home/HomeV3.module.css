@@ -460,7 +460,7 @@
   gap: 4px;
 }
 
-/* ── Colecção · revelar (computador e tablet) ── */
+/* ── Colecção · revelar (computador, tablet e telemóvel) ── */
 /* EN: The cover and the two lines (Party / Business wear) fill the screen below the header, so each panel shows its
        whole text and buttons on every laptop (owner 2026-11-10). PT: A capa e as duas linhas ocupam o ecrã abaixo do
        cabeçalho, para cada painel mostrar o texto e os botões inteiros em qualquer portátil (dona 10-11-2026). */
@@ -476,24 +476,30 @@
   scroll-margin-top: var(--header-h);
 }
 
-@media (min-width: 768px) {
-  .stage {
-    height: calc(2 * var(--coll-h));
-  }
+/* EN: Phones too (owner 2026-12-09): the cover slides up and reveals the lines underneath, as on the computer.
+   PT: Também no telemóvel (dona 09-12-2026): a capa sobe e revela as linhas por baixo, como no computador. */
+.stage {
+  height: calc(2 * var(--coll-h));
+}
 
-  .stage > .cover {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 2;
-  }
+.stage > .cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
 
-  .duoSticky {
-    position: sticky;
-    top: var(--header-h);
-    z-index: 1;
-  }
+.duoSticky {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 1;
+}
+
+/* EN: Dots of the phone carousel (Festa / Executivo); hidden where both lines sit side by side.
+   PT: Pontos do carrossel do telemóvel (Festa / Executivo); escondidos onde as duas linhas ficam lado a lado. */
+.duoDots {
+  display: none;
 }
 
 .duoPanel {
@@ -1547,31 +1553,77 @@
     align-self: stretch;
   }
 
-  .cover {
-    height: 560px;
+  /* EN: Phone: the cover and each line fill the screen below the header; the lines are a carousel (swipe sideways)
+         with dots, revealed under the cover as it slides up (owner 2026-12-09).
+     PT: Telemóvel: a capa e cada linha ocupam o ecrã abaixo do cabeçalho; as linhas são um carrossel (deslizar para o
+         lado) com pontos, reveladas por baixo da capa quando esta sobe (dona 09-12-2026). */
+  .stage {
+    --coll-h: var(--screen-h);
   }
 
   .coverText {
-    bottom: 24px;
+    bottom: 32px;
   }
 
   .duo {
-    grid-template-columns: 1fr;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
   }
 
-  .duoSticky {
-    margin-top: 4px;
+  .duo::-webkit-scrollbar {
+    display: none;
   }
 
   .duoPanel {
-    height: 480px;
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 
   .duoText {
     left: 16px;
     right: 16px;
-    bottom: 24px;
+    bottom: 56px;
     gap: 8px;
+  }
+
+  .duoDots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 20px;
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .duoDots button {
+    pointer-events: auto;
+    width: 32px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: grid;
+    place-items: center;
+  }
+
+  .duoDots button::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: rgba(250, 247, 242, 0.45);
+    transition: background var(--dur-fast) ease, width var(--dur-ui) var(--ease-out);
+  }
+
+  .duoDots button[aria-current="true"]::before {
+    width: 28px;
+    background: var(--on-contrast);
   }
 
   .duoTitle {

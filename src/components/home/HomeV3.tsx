@@ -7,7 +7,7 @@ import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
 import type { CardPrice, CategoryDTO, Locale, OccasionTileDTO, ProductDTO, StoreDTO } from "@/types";
-import { AccessoriesTabs, Carousel, MoreOccasions, VideoBand, type AccessoryTab } from "./HomeInteractive";
+import { AccessoriesTabs, Carousel, DuoCarousel, MoreOccasions, VideoBand, type AccessoryTab } from "./HomeInteractive";
 import styles from "./HomeV3.module.css";
 import type { ContactsView, SocialLink } from "@/data/contacts";
 import { SocialIcon } from "@/components/ui/SocialIcon";
@@ -76,14 +76,14 @@ export function Colecao({ data, collection, locale }: { data: { cue: string; lin
         </a>
       )}
       <div className={styles.duoSticky}>
-      <div className={styles.duo}>
+      <DuoCarousel labels={data.lines.map((l) => l.eyebrow)}>
         {data.lines.map((line) => (
           // EN: The whole panel opens the line (owner 2026-11-22), like the Bridal cards: one button only, the first link
           //     of the line in Gestão → Conteúdo → Colecção activa (owner 2026-11-13).
           // PT: O painel inteiro abre a linha (dona 22-11-2026), como nas Noivas: só um botão, a primeira ligação da linha.
           <DuoPanel key={line.eyebrow} line={line} locale={locale} />
         ))}
-      </div>
+      </DuoCarousel>
       </div>
       <span id="colecao-linhas" className={styles.stageMark} aria-hidden="true" />
       </div>

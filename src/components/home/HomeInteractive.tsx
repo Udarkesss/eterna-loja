@@ -338,3 +338,38 @@ export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: st
     </section>
   );
 }
+
+/**
+ * EN: The two lines of the active collection (Festa / Executivo). Side by side on computer and tablet; on phones a
+ *     swipe carousel with dots (owner 2026-12-09). Native scroll-snap does the swiping.
+ * PT: As duas linhas da colecção activa. Lado a lado no computador e tablet; no telemóvel um carrossel de deslizar com
+ *     pontos (dona 09-12-2026). O deslizar é o scroll nativo com encaixe.
+ */
+export function DuoCarousel({ labels, children }: { labels: string[]; children: ReactNode }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth) setCurrent(Math.round(el.scrollLeft / el.clientWidth));
+  };
+  const go = (i: number) => {
+    const el = track.current;
+    if (!el) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? "smooth" : "auto" });
+  };
+  return (
+    <>
+      <div ref={track} className={styles.duo} onScroll={onScroll}>
+        {children}
+      </div>
+      {labels.length > 1 && (
+        <div className={styles.duoDots}>
+          {labels.map((label, i) => (
+            <button key={label} type="button" aria-label={label} aria-current={i === current} data-press="off" onClick={() => go(i)} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
