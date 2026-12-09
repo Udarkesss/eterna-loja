@@ -457,7 +457,8 @@
 .duo {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  /* EN: No gap between Party and Business wear (owner 2026-12-10). PT: Sem espaço entre Festa e Executiva. */
+  gap: 0;
 }
 
 /* ── Colecção · revelar (computador, tablet e telemóvel) ── */
@@ -1288,13 +1289,20 @@
 .teamCaption {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 24px;
   padding: 0 var(--page-x) 20px;
 }
 
+/* EN: The text keeps to one line when there is room and wraps evenly when not (no lone short last line).
+   PT: O texto fica numa linha quando cabe e, se não, parte em linhas iguais (sem uma última linha curta solta). */
+.teamCaption > :first-child {
+  flex-shrink: 0;
+}
+
 .teamCaption .small {
-  max-width: 560px;
   text-align: right;
+  text-wrap: balance;
 }
 
 .socialButtons {
@@ -2207,5 +2215,28 @@
 
   .signatureImage {
     width: 190px;
+  }
+}
+
+/* ── Ecrã inteiro: parar certo no início de cada secção ── */
+/* EN: Full-screen blocks of the home page come to rest exactly below the header when the visitor stops scrolling near
+       them, so no strip of the block above is left on screen (owner 2026-12-10). "proximity": only when stopping
+       close to one; long sections still scroll freely. Not with "reduce motion".
+   PT: Os blocos de ecrã inteiro do Início param certos por baixo do cabeçalho quando a visitante pára de descer perto
+       deles, para não ficar no ecrã um restinho do bloco de cima (dona 10-12-2026). "proximity": só quando pára perto
+       de um; as secções longas continuam a deslizar livremente. Nunca com "reduzir movimento". */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.stage) {
+    scroll-snap-type: y proximity;
+  }
+
+  .stage,
+  .stageMark,
+  .band,
+  .split,
+  .splitAlt,
+  .team {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--header-h);
   }
 }
