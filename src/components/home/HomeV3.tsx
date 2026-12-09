@@ -405,7 +405,7 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
 
       <div className={styles.three}>
         {data.values.map((v) => (
-          <div key={v.title} className={`${styles.ruleTop} ${styles.value}`}>
+          <div key={v.title} className={styles.value}>
             <span className={styles.iconCircle}>
               <Icon name={v.icon} size={20} />
             </span>
@@ -417,7 +417,7 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
 
       <div className={styles.three}>
         {data.figures.map((f) => (
-          <div key={f.value} className={styles.ruleTop}>
+          <div key={f.value} className={styles.figure}>
             <span className={styles.roman}>{f.value}</span>
             <p className={styles.small}>{f.label}</p>
           </div>

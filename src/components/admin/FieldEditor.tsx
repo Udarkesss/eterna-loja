@@ -313,12 +313,12 @@ export function MediaBlock({ name, value, phone, onChange, onPhoneChange }: { na
  * EN: Groups that open one at a time (owner 2026-12-10: "while editing one part, the other closes").
  * PT: Grupos que abrem um de cada vez (dona 10-12-2026: "se eu estiver a editar uma parte, a outra fecha").
  */
-function Accordion({ items }: { items: { title: string; body: ReactNode }[] }) {
-  const [open, setOpen] = useState(0);
+function Accordion({ items, initial = 0 }: { items: { title: string; body: ReactNode }[]; initial?: number }) {
+  const [open, setOpen] = useState(initial);
   return (
     <div style={{ display: "flex", flexDirection: "column", border: "1px solid var(--line)" }}>
       {items.map((it, i) => (
-        <section key={it.title} style={{ borderTop: i ? "1px solid var(--line)" : undefined }}>
+        <section key={i} style={{ borderTop: i ? "1px solid var(--line)" : undefined }}>
           <button
             type="button"
             aria-expanded={open === i}
@@ -443,6 +443,46 @@ export function FieldEditor({ name, value, onChange, group }: { name: string; va
   if (Array.isArray(value)) {
     const blank = (sample: Json): Json =>
       isLocalized(sample) ? { pt: "", en: "" } : typeof sample === "string" ? "" : sample && typeof sample === "object" ? Object.fromEntries(Object.entries(sample).map(([k, v]) => [k, blank(v)])) : sample;
+    const add =
+      value.length > 0 ? (
+        <button type="button" className={`${s.btnOutline} ${s.small}`} style={{ alignSelf: "flex-start" }} onClick={() => onChange([...value, blank(value[value.length - 1])])}>
+          <Icon name="plus" size={14} />
+          Adicionar
+        </button>
+      ) : null;
+    // EN: Lists of cards (Party / Business wear, Bridal cards, stores, tabs, values, figures): one item open at a time,
+    //     each named by its own title (owner 2026-12-10). PT: Listas de cartões: um de cada vez, com o seu título.
+    if (value.length && value.every((x) => x && typeof x === "object" && !Array.isArray(x) && !isLocalized(x))) {
+      const titleOf = (item: Json, i: number) => {
+        const o = item as Record<string, Json>;
+        for (const k of ["eyebrow", "title", "name", "label", "value", "code"]) {
+          const v = o[k];
+          const t = isLocalized(v) ? v.pt : typeof v === "string" ? v : "";
+          if (t.trim()) return t.replace(/\*/g, "").slice(0, 60);
+        }
+        return `${label(name.replace(/s$/, ""))} ${i + 1}`;
+      };
+      return (
+        <div className={s.fieldset}>
+          <span className={s.label}>{label(name)}</span>
+          <Accordion
+            initial={-1}
+            items={value.map((item, i) => ({
+              title: titleOf(item, i),
+              body: (
+                <>
+                  <FieldEditor name={name.replace(/s$/, "")} value={item} onChange={(v) => onChange(value.map((x, j) => (j === i ? v : x)))} />
+                  <button type="button" className={s.linkBtn} style={{ alignSelf: "flex-start", color: "var(--danger)" }} onClick={() => onChange(value.filter((_, j) => j !== i))}>
+                    Remover
+                  </button>
+                </>
+              ),
+            }))}
+          />
+          {add}
+        </div>
+      );
+    }
     return (
       <fieldset className={s.fieldset} style={{ padding: 12, border: "1px solid var(--line)" }}>
         <legend className={s.legend}>{label(name)}</legend>
@@ -454,12 +494,7 @@ export function FieldEditor({ name, value, onChange, group }: { name: string; va
             </button>
           </div>
         ))}
-        {value.length > 0 && (
-          <button type="button" className={`${s.btnOutline} ${s.small}`} style={{ alignSelf: "flex-start" }} onClick={() => onChange([...value, blank(value[value.length - 1])])}>
-            <Icon name="plus" size={14} />
-            Adicionar
-          </button>
-        )}
+        {add}
       </fieldset>
     );
   }

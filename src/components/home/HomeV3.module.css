@@ -245,11 +245,6 @@
   gap: 32px;
 }
 
-.ruleTop {
-  border-top: 1px solid var(--ink);
-  padding-top: 22px;
-}
-
 .roman {
   font-family: var(--font-serif);
   font-style: italic;
@@ -1261,10 +1256,23 @@
   height: auto;
 }
 
-.value {
+/* EN: Mission / vision / values and the figures: centred, without the rules above (owner 2026-12-10).
+   PT: Missão / visão / valores e os números: centrados, sem as linhas por cima (dona 10-12-2026). */
+.value,
+.figure {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 14px;
+}
+
+.figure {
+  gap: 6px;
+}
+
+.value .muted {
+  max-width: 44ch;
 }
 
 /* EN: Team: title above, its text below, then the photo inside the page margins; on computers the block fills the
@@ -1838,27 +1846,14 @@
     aspect-ratio: 4 / 5;
   }
 
-  /* EN: Mission / vision / values: the icon beside the title, not above it. PT: O ícone ao lado do título, não por cima. */
+  /* EN: Mission / vision / values centred as on the computer, a little tighter. PT: Centrados como no computador. */
   .value {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 14px;
-    row-gap: 10px;
-    padding-top: 18px;
+    gap: 10px;
   }
 
   .value .iconCircle {
     width: 40px;
     height: 40px;
-  }
-
-  .value > p {
-    grid-column: 1 / -1;
-  }
-
-  .ruleTop {
-    padding-top: 16px;
   }
 
   .quote {
