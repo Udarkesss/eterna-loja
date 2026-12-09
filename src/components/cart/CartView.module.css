@@ -132,8 +132,10 @@
   text-underline-offset: 3px;
 }
 
-.actions button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .actions button:hover {
+    color: var(--ink);
+  }
 }
 
 .reserveLink {

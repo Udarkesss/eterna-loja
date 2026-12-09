@@ -38,7 +38,7 @@ export function PaymentLogos({ label, small }: { label: string; small?: boolean 
         <span key={key} role="listitem" className={styles.item}>
           <span className={`${cls} ${styles[key]}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- EN: tiny static logos. PT: logótipos pequenos. */}
-            <img src={`/images/payments/${key}-logo.png`} alt={alt} className={styles.img} />
+            <img src={`/images/payments/${key}-logo.png`} alt={alt} className={styles.img} loading="lazy" decoding="async" />
           </span>
         </span>
       ))}

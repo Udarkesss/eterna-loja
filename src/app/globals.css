@@ -14,6 +14,39 @@ body {
 
 html {
   scroll-behavior: smooth;
+  /* EN: Phones: no grey flash on tap (buttons have their own press feedback) and no font inflation in landscape.
+     PT: Telemóvel: sem clarão cinzento ao tocar (os botões têm o seu próprio clique) e sem letra aumentada ao deitar. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* EN: Controls answer the tap at once (no double-tap-zoom wait) and a long press doesn't select their label.
+   PT: Os controlos respondem logo ao toque (sem a espera do duplo toque) e carregar muito não selecciona o texto. */
+button,
+a,
+[role="button"],
+label,
+summary {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"],
+[role="tab"],
+summary {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* EN: iPhone zooms into fields with text under 16px and doesn't zoom back; touch screens get 16px.
+   PT: O iPhone aumenta a página em campos com letra abaixo de 16px e não volta; nos ecrãs de toque ficam com 16px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -103,6 +136,10 @@ body {
   /* EN: Lining figures everywhere, as in design V3 (codes like 7G187 in Cormorant keep the same height).
      PT: Algarismos alinhados em todo o lado, como no V3 (códigos como 7G187 em Cormorant ficam da mesma altura). */
   font-variant-numeric: lining-nums;
+  /* EN: Phone on its side: content stays clear of the notch (viewport-fit=cover in [locale]/layout.tsx).
+     PT: Telemóvel deitado: o conteúdo fica fora do recorte do ecrã (viewport-fit=cover no layout). */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 h1,
@@ -210,8 +247,10 @@ em {
   padding-bottom: 4px;
 }
 
-.link-line:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .link-line:hover {
+    color: var(--ink);
+  }
 }
 
 .underline {

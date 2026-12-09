@@ -505,6 +505,7 @@
 .sheetBody {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
@@ -513,7 +514,7 @@
 
 .sheetBottom {
   flex-shrink: 0;
-  padding: 12px 16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;

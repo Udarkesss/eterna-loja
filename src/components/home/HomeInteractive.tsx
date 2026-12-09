@@ -33,6 +33,8 @@ function useAutoplay(initial: boolean) {
 
 export interface HeroV3Data {
   videoDesktop: string;
+  /** EN: Lighter copy for phones (optional). PT: Cópia mais leve para o telemóvel (opcional). */
+  videoMobile?: string;
   poster: string;
   videoLabel: string;
   videoBadge: string;
@@ -65,6 +67,10 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
         poster={data.poster}
         aria-label={data.videoLabel}
       >
+        {/* EN: Phones download the lighter copy when there is one. PT: O telemóvel descarrega a cópia leve, se houver. */}
+        {data.videoMobile && data.videoMobile !== data.videoDesktop && (
+          <source src={data.videoMobile} type="video/mp4" media="(max-width: 767px)" />
+        )}
         <source src={data.videoDesktop} type="video/mp4" />
       </video>
       {data.showTitle !== false && data.title ? (

@@ -87,7 +87,7 @@ export const homeSections: SectionSeed[] = [
     data: {
       media: "video",
       videoDesktop: "/videos/hero-principal.mp4",
-      videoMobile: "/videos/hero-principal.mp4",
+      videoMobile: "/videos/hero-principal-mobile.mp4",
       poster: V3("hero-principal-poster"),
       posterMobile: V3("hero-principal-poster"),
       image: V3("s-festa"),

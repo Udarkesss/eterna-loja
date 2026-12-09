@@ -97,9 +97,14 @@
   right: 10px;
 }
 
-.mediaWrap:hover .arrow,
 .arrow:focus-visible {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mediaWrap:hover .arrow {
+    opacity: 1;
+  }
 }
 
 .dots {

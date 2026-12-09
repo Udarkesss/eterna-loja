@@ -246,7 +246,7 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           void ask(draft);
         }}
       >
-        <input ref={input} placeholder={t.placeholder} aria-label={t.ask} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} />
+        <input ref={input} enterKeyHint="send" placeholder={t.placeholder} aria-label={t.ask} value={draft} maxLength={500} onChange={(e) => setDraft(e.target.value)} />
         <button type="submit" className={styles.send} aria-label={t.send} disabled={busy || !draft.trim()}>
           <Icon name="arrowUp" size={18} />
         </button>

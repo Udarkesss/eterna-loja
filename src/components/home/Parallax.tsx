@@ -19,15 +19,18 @@ export function Parallax({ enabled = true, intensity = 0.25 }: { enabled?: boole
     const update = () => {
       ticking = false;
       const on = enabled && !reduce;
-      document.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
+      // EN: Read every position first, then write: one layout per frame instead of one per photo.
+      // PT: Primeiro lê todas as posições, depois escreve: um só cálculo da página por imagem do ecrã, não um por foto.
+      const vh = window.innerHeight;
+      const moves = Array.from(document.querySelectorAll<HTMLElement>("[data-parallax]")).flatMap((el) => {
         const parent = el.parentElement;
-        if (!parent) return;
+        if (!parent) return [];
         const box = parent.getBoundingClientRect();
         const room = (el.offsetHeight - box.height) / 2;
-        const offset = box.top + box.height / 2 - window.innerHeight / 2;
-        const y = Math.max(-room, Math.min(room, -offset * k));
-        el.style.transform = on ? `translate3d(0, ${y.toFixed(1)}px, 0)` : "none";
+        const offset = box.top + box.height / 2 - vh / 2;
+        return [{ el, y: Math.max(-room, Math.min(room, -offset * k)) }];
       });
+      for (const { el, y } of moves) el.style.transform = on ? `translate3d(0, ${y.toFixed(1)}px, 0)` : "none";
     };
     const onScroll = () => {
       if (!ticking) {

@@ -746,8 +746,10 @@
   text-transform: uppercase;
 }
 
-.pay:hover:not(:disabled) {
-  opacity: 0.86;
+@media (hover: hover) and (pointer: fine) {
+  .pay:hover:not(:disabled) {
+    opacity: 0.86;
+  }
 }
 
 .pay:disabled {

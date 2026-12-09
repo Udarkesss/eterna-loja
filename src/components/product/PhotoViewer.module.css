@@ -29,6 +29,7 @@
   gap: 10px;
   padding: 24px 0 24px 32px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 
@@ -46,9 +47,14 @@
   transition: opacity 0.2s ease;
 }
 
-.thumb:hover,
 .thumb[aria-pressed="true"] {
   opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .thumb:hover {
+    opacity: 1;
+  }
 }
 
 .thumb[aria-pressed="true"] {
@@ -107,9 +113,11 @@
   transition: border-color var(--dur-fast) ease, scale var(--dur-press) var(--ease-out);
 }
 
-.arrow:hover,
-.close:hover {
-  border-color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .arrow:hover,
+  .close:hover {
+    border-color: var(--ink);
+  }
 }
 
 .arrow {

@@ -377,6 +377,17 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       if (seed) await db.update(contentSections).set({ data: seed.data, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
     },
   },
+  {
+    // EN: Phones get a lighter copy of the home video (11.5 MB → 3.4 MB, same picture) while the hero still uses it.
+    // PT: O telemóvel recebe uma cópia leve do vídeo do topo (11,5 MB → 3,4 MB, a mesma imagem) se o topo ainda o usar.
+    name: "hero-video-telemovel",
+    run: async (db) => {
+      const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "home"), eq(contentSections.key, "hero")));
+      const data = row?.data as { videoDesktop?: string; videoMobile?: string } | undefined;
+      if (!row || data?.videoDesktop !== "/videos/hero-principal.mp4" || (data.videoMobile && data.videoMobile !== data.videoDesktop)) return;
+      await db.update(contentSections).set({ data: { ...data, videoMobile: "/videos/hero-principal-mobile.mp4" }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

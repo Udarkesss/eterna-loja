@@ -421,12 +421,16 @@ export function HomeContentEditor(props: {
                 </>
               ) : (
                 <>
-                  <MediaField name="Vídeo (computador)" value={str(hero.videoDesktop)} onChange={(v) => setData("hero", { videoDesktop: v })} />
+                  <MediaField name="Vídeo (computador)" value={str(hero.videoDesktop)} onChange={(v) => setData("hero", { videoDesktop: v, videoMobile: "" })} />
                   <div className={c.note}>
                     <Icon name="info" size={16} />
                     <span className={c.small}>Computador: o hero tem a proporção do vídeo (16:9), por isso não corta nem estica. MP4 (H.264) · até 12 MB · toca sem som.</span>
                   </div>
-                  <MediaField name="Telemóvel · versão vertical (1080 × 1920, opcional)" value={str(hero.videoMobile)} onChange={(v) => setData("hero", { videoMobile: v })} />
+                  <MediaField name="Telemóvel · cópia leve do mesmo vídeo (opcional)" value={str(hero.videoMobile)} onChange={(v) => setData("hero", { videoMobile: v })} />
+                  <div className={c.note}>
+                    <Icon name="info" size={16} />
+                    <span className={c.small}>O telemóvel mostra o vídeo inteiro (16:9) com 375 px de largura: uma cópia de 854 × 480 a 30 imagens/s poupa dados. Ao trocar o vídeo do computador este campo fica vazio e o telemóvel usa o mesmo.</span>
+                  </div>
                   <MediaField name="Imagem de capa (enquanto o vídeo carrega)" value={str(hero.poster)} onChange={(v) => setData("hero", { poster: v, posterMobile: v })} />
                   <div className={k.box}>
                     <span className={c.lbl}>Texto sobre o vídeo</span>

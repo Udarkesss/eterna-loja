@@ -33,7 +33,9 @@ type Props = { children: ReactNode; params: Promise<{ locale: string }> };
 // PT: As páginas lêem stock, preços e conteúdo da base de dados em cada pedido.
 export const dynamic = "force-dynamic";
 
-export const viewport: Viewport = { themeColor: "#FAF7F2" };
+// EN: viewportFit "cover" lets sheets pad themselves above the iPhone home bar (env(safe-area-inset-*)).
+// PT: viewportFit "cover" deixa os painéis de baixo afastarem-se da barra do iPhone (env(safe-area-inset-*)).
+export const viewport: Viewport = { themeColor: "#FAF7F2", viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;

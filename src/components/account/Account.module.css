@@ -362,8 +362,10 @@
   color: var(--ink);
 }
 
-.row:hover {
-  border-color: var(--border);
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    border-color: var(--border);
+  }
 }
 
 .rowMain {
