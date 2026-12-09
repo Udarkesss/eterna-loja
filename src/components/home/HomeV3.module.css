@@ -1266,8 +1266,12 @@
   gap: 14px;
 }
 
+/* EN: Team photo + its text fill the screen below the header, edge to edge, on every device (owner 2026-12-09).
+   PT: A foto da equipa e o seu texto enchem o ecrã abaixo do cabeçalho, de ponta a ponta, em todos os aparelhos
+       (dona 09-12-2026). */
 .team {
-  margin: 0;
+  margin: 0 calc(-1 * var(--page-x));
+  height: var(--screen-h);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1275,7 +1279,8 @@
 
 .teamImage {
   position: relative;
-  height: min(480px, 40vw);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
   background: var(--alt);
 }
@@ -1284,6 +1289,7 @@
   display: flex;
   justify-content: space-between;
   gap: 24px;
+  padding: 0 var(--page-x) 20px;
 }
 
 .teamCaption .small {
@@ -1851,10 +1857,6 @@
 
   .signatureImage {
     width: 180px;
-  }
-
-  .teamImage {
-    height: 300px;
   }
 
   .teamCaption {
