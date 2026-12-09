@@ -1106,6 +1106,31 @@
   transition: opacity 0.7s ease;
 }
 
+/* EN: The tab's text arrives with its photo (Acessórios). PT: O texto do separador chega com a foto (Acessórios). */
+.accPanel {
+  animation: accIn 0.5s var(--ease-out) both;
+}
+
+@keyframes accIn {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accPanel {
+    animation-name: noticeIn;
+    animation-duration: var(--dur-fast);
+  }
+}
+
+@keyframes noticeIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .contain {
   object-fit: contain;
   padding: 14%;

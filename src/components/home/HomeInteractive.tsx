@@ -326,7 +326,9 @@ export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: st
           ))}
           {auto && tabs.length > 1 && <span className={styles.accTimer}>{dict.home.changesEvery.replace("{s}", String(seconds))}</span>}
         </div>
-        <div role="tabpanel">
+        {/* EN: Re-mounted per tab so the text fades in with the photo instead of jumping. PT: Volta a montar em cada
+            separador para o texto aparecer com a foto em vez de saltar. */}
+        <div role="tabpanel" key={current} className={styles.accPanel}>
           <p className={styles.muted}>{tab.body}</p>
           <Link href={resolveHref(tab.href, locale)} className={styles.ulink}>
             {tab.linkLabel}

@@ -18,6 +18,9 @@ const legacyRedirects = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // EN: Phones on the same Wi-Fi may open the dev server by the computer's IP (only affects `next dev`).
+  // PT: Telemóveis na mesma rede Wi-Fi podem abrir o servidor local pelo IP do computador (só afecta o `next dev`).
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   images: {
     formats: ["image/avif", "image/webp"],
     // EN: Photos uploaded online live in Vercel Blob. PT: As fotos carregadas online ficam no Vercel Blob.
