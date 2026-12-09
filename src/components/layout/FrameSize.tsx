@@ -22,7 +22,12 @@ export function FrameSize() {
     const bar = document.querySelector<HTMLElement>("[data-ann]");
     const update = () => {
       root.style.setProperty("--header-h", `${header.offsetHeight}px`);
-      root.style.setProperty("--bar-h", `${bar?.offsetHeight ?? 0}px`);
+      // EN: Only a bar in the page flow ("fixa") pushes the hero down. The "auto" bar floats over the page and moves the
+      //     header over the hero instead, so the hero keeps the full screen (else a strip of the next section showed).
+      // PT: Só a faixa no fluxo da página ("fixa") empurra o topo. A faixa "auto" flutua por cima e desce o cabeçalho
+      //     sobre o topo, por isso o topo fica com o ecrã inteiro (senão via-se uma faixa da secção seguinte).
+      const inFlow = bar && getComputedStyle(bar).position !== "fixed";
+      root.style.setProperty("--bar-h", `${inFlow ? bar.offsetHeight : 0}px`);
     };
     update();
     const observer = new ResizeObserver(update);

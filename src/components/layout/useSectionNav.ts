@@ -16,6 +16,41 @@ function pageTop(el: HTMLElement): number {
   return y;
 }
 
+const smooth = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+/** EN: Scroll target of a home section (or the top). PT: Destino do scroll de uma secção do Início (ou o topo). */
+function sectionTop(id: string): number {
+  const el = id ? document.getElementById(id) : null;
+  // EN: The section's own scroll-margin-top (CSS) when it has one, so menu clicks and #links land at the same place.
+  // PT: O scroll-margin-top da secção (CSS), para o clique no menu e os links com # pararem no mesmo sítio.
+  const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) : 0;
+  // EN: Exactly below the header: one pixel more showed a strip of the next section at the bottom.
+  // PT: Exactamente abaixo do cabeçalho: um pixel a mais mostrava uma faixa da secção seguinte em baixo.
+  return el ? pageTop(el) - (margin > 0 ? margin : headerHeight()) : 0;
+}
+
+/**
+ * EN: "Back" after jumping to a section from the menu returns to where the visitor was (the top of the home page
+ *     first), instead of leaving the site (owner 2026-12-09). The first jump adds one history entry; further jumps
+ *     replace it. One listener for the whole page, however many menus use the hook.
+ * PT: O "voltar" depois de saltar para uma secção pelo menu regressa onde a visitante estava (primeiro o topo do
+ *     Início) em vez de sair do site (dona 09-12-2026). O primeiro salto junta uma entrada ao histórico; os seguintes
+ *     substituem-na. Um só ouvinte para a página, por muitos menus que usem o hook.
+ */
+type NavState = { __section?: boolean } | null;
+let onSectionEntry = false;
+let users = 0;
+function onPop(e: PopStateEvent) {
+  const was = onSectionEntry;
+  onSectionEntry = !!(e.state as NavState)?.__section;
+  if (!was && !onSectionEntry) return;
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  window.scrollTo({ top: sectionTop(id), behavior: smooth() });
+  // EN: Back on the page's own entry: the browser may restore scroll again for later visits. PT: O browser volta a
+  //     poder repor o scroll nas visitas seguintes.
+  if (!onSectionEntry) window.history.scrollRestoration = "auto";
+}
+
 /**
  * EN: Menu behaviour of design V3: on the home page each item scrolls smoothly to its section (below the sticky header)
  *     and the section in view is marked; on other pages it opens the home page at that section. From the section the
@@ -30,6 +65,16 @@ export function useSectionNav() {
   const router = useRouter();
   const onHome = pathname === `/${locale}` || pathname === `/${locale}/`;
   const [active, setActive] = useState("");
+
+  useEffect(() => {
+    if (users++ === 0) {
+      onSectionEntry = !!(window.history.state as NavState)?.__section;
+      window.addEventListener("popstate", onPop);
+    }
+    return () => {
+      if (--users === 0) window.removeEventListener("popstate", onPop);
+    };
+  }, []);
 
   useEffect(() => {
     if (!onHome) return setActive("");
@@ -60,14 +105,19 @@ export function useSectionNav() {
       const el = id ? document.getElementById(id) : null;
       const wrapper = el?.closest<HTMLElement>("[data-reveal]");
       if (wrapper) wrapper.dataset.in = "";
-      // EN: The section's own scroll-margin-top (CSS) when it has one, so menu clicks and #links land at the same place.
-      // PT: O scroll-margin-top da secção (CSS), para o clique no menu e os links com # pararem no mesmo sítio.
-      const margin = el ? parseFloat(getComputedStyle(el).scrollMarginTop) : 0;
-      // EN: Exactly below the header: one pixel more showed a strip of the next section at the bottom.
-      // PT: Exactamente abaixo do cabeçalho: um pixel a mais mostrava uma faixa da secção seguinte em baixo.
-      const top = el ? pageTop(el) - (margin > 0 ? margin : headerHeight()) : 0;
-      window.scrollTo({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      window.history.replaceState(null, "", id ? `#${id}` : window.location.pathname);
+      const state = (window.history.state ?? {}) as Record<string, unknown>;
+      // EN: Logo from a section: the same as "back" (the listener scrolls to the top). PT: Logótipo numa secção = "voltar".
+      if (!id && state.__section) return window.history.back();
+      // EN: Next.js's own state is kept in the entry. Scroll restoration off, so "back" lands where onPop scrolls
+      //     (the browser would otherwise put back a half-way position).
+      // PT: O estado do Next.js fica na entrada. Sem reposição automática do scroll, para o "voltar" parar onde o onPop
+      //     manda (senão o browser repunha uma posição a meio caminho).
+      if (id && !state.__section) {
+        window.history.scrollRestoration = "manual";
+        window.history.pushState({ ...state, __section: true }, "", `#${id}`);
+      } else window.history.replaceState(state, "", id ? `#${id}` : window.location.pathname);
+      window.scrollTo({ top: sectionTop(id), behavior: smooth() });
+      onSectionEntry = !!id || !!state.__section;
     },
     [onHome, locale, router],
   );
