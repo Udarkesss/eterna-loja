@@ -1,13 +1,13 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { COLOR_FAMILIES } from "@/types";
 import sharp from "sharp";
 import { z } from "zod";
 import { audit } from "../audit";
 import { getDb } from "../db";
-import { categories, orderLines, productCategories, productImages, productVariants, products, reservations, stores } from "../db/schema";
+import { categories, productCategories, productImages, productVariants, products, stores } from "../db/schema";
 import { AppError } from "../errors";
-import { accessOf, can, type StaffContext } from "../staff/access";
+import { can, type StaffContext } from "../staff/access";
 import { deletePublicFile, savePublicBuffer } from "../uploads";
 import { readZip } from "../xlsx";
 
@@ -15,9 +15,11 @@ import { readZip } from "../xlsx";
  * EN: "Produtos → Importar → Fotos de uma pasta". The browser reads Eterna's photo folder (Imagens/Editadas and
  *     Imagens/Não Editadas, file names = product code), shrinks each photo and sends it one by one; nothing of the
  *     original folder is changed. Rules agreed with the owner (2026-11-06):
- *     - Shopify (the store's reality) decides which products exist: photos go to the product with the same code
+ *     - The Word "Stock Total" decides which products exist (Importar → Stock Total, owner 2026-12-12); here photos only
+ *       go to the product with the same code, drafts included
  *       (exact code first, then the code without the last letters: "11291B" → "11291", other angles of the piece).
- *     - Edited photos replace the product's photos; when a product has no edited photo, the unedited ones are used.
+ *     - Edited photos win over unedited ones. Mode (owner 2026-12-12): only products without photos (default),
+ *       replace the current photos, or add after them. A photo may also be named by the model ("Alexandra-1.jpg").
  *     - Edited photos of a code that is not in the store create that product as a draft ("no armazém": price, texts
  *       and stock to fill in the back-office). Unedited photos never create products.
  *     - The Word tables in "Tabelas" (REF · MARCA/DESCRIÇÃO · TAM · COR · PREÇO) give new products their name, colour,
@@ -25,9 +27,11 @@ import { readZip } from "../xlsx";
  *     - Imported photos are marked (sourceUrl "pasta:…") so a later Shopify import keeps them.
  * PT: "Produtos → Importar → Fotos de uma pasta". O browser lê a pasta de fotos da Eterna (nome do ficheiro = código),
  *     reduz cada foto e envia uma a uma; a pasta original não muda. Regras combinadas com a dona (06-11-2026):
- *     - O Shopify (a realidade da loja) decide que produtos existem: as fotos vão para o produto com o mesmo código
+ *     - O Word "Stock Total" decide que produtos existem (Importar → Stock Total, dona 12-12-2026); aqui as fotos só
+ *       vão para o produto com o mesmo código, rascunhos incluídos
  *       (primeiro o código exacto, depois sem as últimas letras: "11291B" → "11291", outros ângulos da peça).
- *     - As fotos editadas substituem as do produto; sem editada, usam-se as não editadas.
+ *     - As editadas ganham às não editadas. Modo (dona 12-12-2026): só produtos sem foto (de início), substituir as
+ *       actuais, ou juntar depois delas. A foto também pode ter o nome do modelo ("Alexandra-1.jpg").
  *     - As editadas de um código que não está na loja criam o produto em rascunho ("no armazém": preço, textos e
  *       stock a preencher na gestão). As não editadas nunca criam produtos.
  *     - As tabelas Word em "Tabelas" dão aos produtos novos o nome, a cor, os tamanhos (uma linha = uma peça) e o preço;
@@ -47,8 +51,6 @@ const groupSchema = z.object({
 });
 export const planInputSchema = z.object({
   groups: z.array(groupSchema).max(12_000),
-  // EN: Codes of the Word tables ("lista de produtos"). PT: Códigos das tabelas Word.
-  tableCodes: z.array(z.string().trim().toUpperCase().regex(CODE)).max(20_000),
 });
 export type PhotoGroup = z.infer<typeof groupSchema>;
 
@@ -61,11 +63,6 @@ export interface PhotoPlan {
   folders: Record<string, { typeId: string | null; typeSlug: string | null; typeName: string | null; store: string }>;
   /** EN: Store products that keep their photos (no file in the folder). PT: Produtos da loja sem nenhum ficheiro na pasta. */
   untouched: string[];
-  /**
-   * EN: Products that are not in Shopify, nor in the edited photos, nor in the tables (to remove, owner 2026-11-06).
-   * PT: Produtos que não estão no Shopify, nem nas fotos editadas, nem nas tabelas (a retirar, dona 06-11-2026).
-   */
-  orphans: { id: string; code: string; name: string; history: boolean }[];
 }
 
 const norm = (s: string) =>
@@ -83,7 +80,7 @@ export function baseCode(code: string): string {
   return b.length >= 3 && b !== code && /\d$/.test(b) ? b : code;
 }
 
-export async function planPhotoImport({ groups, tableCodes }: z.infer<typeof planInputSchema>): Promise<PhotoPlan> {
+export async function planPhotoImport({ groups }: z.infer<typeof planInputSchema>): Promise<PhotoPlan> {
   const db = await getDb();
   const rows = await db.select({ id: products.id, code: products.code, name: products.name, typeId: products.typeId, sourceId: products.sourceId, status: products.status }).from(products);
   const byCode = new Map(rows.map((r) => [r.code.toUpperCase(), r]));
@@ -128,20 +125,7 @@ export async function planPhotoImport({ groups, tableCodes }: z.infer<typeof pla
   const touched = new Set(found);
   const untouched = rows.filter((r) => !touched.has(r.code.toUpperCase())).map((r) => r.code);
 
-  // EN: Keep = from Shopify, or with an edited photo, or in a table (exact code or without the last letters).
-  // PT: Fica = vem do Shopify, ou tem foto editada, ou está numa tabela.
-  const edited = new Set(groups.filter((g) => g.edited).map((g) => resolved[g.code]).filter((c): c is string => !!c));
-  const listed = new Set(tableCodes.flatMap((c) => [c, baseCode(c)]));
-  const candidates = rows.filter((r) => {
-    const code = r.code.toUpperCase();
-    return r.status !== "archived" && !r.sourceId?.startsWith("shopify:") && !edited.has(code) && !listed.has(code) && !listed.has(baseCode(code));
-  });
-  const candidateIds = candidates.map((r) => r.id);
-  const sold = candidateIds.length ? await db.selectDistinct({ id: orderLines.productId }).from(orderLines).where(and(isNotNull(orderLines.productId), inArray(orderLines.productId, candidateIds))) : [];
-  const reserved = candidateIds.length ? await db.selectDistinct({ id: reservations.productId }).from(reservations).where(and(isNotNull(reservations.productId), inArray(reservations.productId, candidateIds))) : [];
-  const history = new Set([...sold, ...reserved].map((r) => r.id));
-  const orphans = candidates.map((r) => ({ id: r.id, code: r.code, name: r.name.pt, history: history.has(r.id) })).sort((a, b) => a.code.localeCompare(b.code));
-  return { resolved, products: out, folders, untouched, orphans };
+  return { resolved, products: out, folders, untouched };
 }
 
 // ── Tables / Tabelas ──────────────────────────────────────────────────
@@ -224,6 +208,9 @@ const OUR_URL = /^(\/uploads\/products\/pasta-[a-z0-9-]+\.webp|https:\/\/[a-z0-9
 
 export const commitSchema = z.object({
   code: z.string().trim().toUpperCase().regex(CODE),
+  // EN: replace = the folder's photos replace the product's; add = they are added after the current ones; missing = only
+  //     products without any photo get them (owner 2026-12-12). PT: substituir / juntar às actuais / só sem foto.
+  mode: z.enum(["replace", "add", "missing"]).default("replace"),
   photos: z.array(z.object({ url: z.string().regex(OUR_URL), source: z.string().min(1).max(300) })).min(1).max(MAX_PHOTOS),
   // EN: Only for codes not in the store (edited photos). PT: Só para códigos fora da loja (fotos editadas).
   create: z
@@ -256,11 +243,11 @@ export type CommitInput = z.infer<typeof commitSchema>;
  * EN: Replaces a product's photos with the imported ones (or creates the draft product). Old stored files are deleted.
  * PT: Substitui as fotos do produto pelas importadas (ou cria o produto em rascunho). Os ficheiros antigos são apagados.
  */
-export async function commitPhotos(staff: StaffContext, input: CommitInput): Promise<"replaced" | "created"> {
-  const { code, photos, create } = commitSchema.parse(input);
+export async function commitPhotos(staff: StaffContext, input: CommitInput): Promise<"replaced" | "added" | "created" | "skipped"> {
+  const { code, photos, create, mode } = commitSchema.parse(input);
   const db = await getDb();
   let [product] = await db.select({ id: products.id, code: products.code, name: products.name }).from(products).where(eq(products.code, code)).limit(1);
-  let result: "replaced" | "created" = "replaced";
+  let result: "replaced" | "added" | "created" | "skipped" = mode === "add" ? "added" : "replaced";
 
   if (!product) {
     if (!create) throw new AppError("VALIDATION_ERROR", `O produto ${code} não existe.`, 400);
@@ -305,8 +292,16 @@ export async function commitPhotos(staff: StaffContext, input: CommitInput): Pro
     result = "created";
   }
 
-  const current = await db.select({ id: productImages.id, url: productImages.url }).from(productImages).where(eq(productImages.productId, product.id));
+  const current = await db.select({ id: productImages.id, url: productImages.url }).from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.position));
   const alt = { pt: `${product.name.pt} · ${product.code}`, en: `${product.name.en} · ${product.code}` };
+  if (result !== "created" && mode === "missing" && current.length) return "skipped";
+  if (result !== "created" && mode === "add") {
+    // EN: Added after the current photos; a photo already there (same file) is not repeated. PT: Juntam-se no fim, sem repetir.
+    const have = new Set(current.map((c) => c.url));
+    const extra = photos.filter((p) => !have.has(p.url)).slice(0, Math.max(0, MAX_PHOTOS * 2 - current.length));
+    if (extra.length) await db.insert(productImages).values(extra.map((p, i) => ({ productId: product.id, url: p.url, sourceUrl: `pasta:${p.source}`, alt, position: current.length + i })));
+    return extra.length ? "added" : "skipped";
+  }
   await db.transaction(async (tx) => {
     await tx.delete(productImages).where(eq(productImages.productId, product.id));
     await tx.insert(productImages).values(photos.map((p, position) => ({ productId: product.id, url: p.url, sourceUrl: `pasta:${p.source}`, alt, position })));
@@ -314,39 +309,6 @@ export async function commitPhotos(staff: StaffContext, input: CommitInput): Pro
   const kept = new Set(photos.map((p) => p.url));
   for (const old of current) if (!kept.has(old.url)) await deletePublicFile(old.url).catch(() => undefined);
   return result;
-}
-
-/**
- * EN: Removes the products listed as "orphans" (checked again here). Products with orders or reservations are archived
- *     (they leave the store, their history stays); the others are deleted with their stored photos.
- * PT: Retira os produtos da lista "a retirar" (verificados outra vez aqui). Os que têm encomendas ou reservas são
- *     arquivados (saem da loja, o histórico fica); os outros são apagados com as fotos guardadas.
- */
-export async function removeOrphans(staff: StaffContext, ids: string[]): Promise<{ deleted: number; archived: number }> {
-  if (accessOf(staff, "products.publish") !== "T") throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
-  const list = z.array(z.string().uuid()).max(5000).parse(ids);
-  if (!list.length) return { deleted: 0, archived: 0 };
-  const db = await getDb();
-  const rows = (await db.select({ id: products.id, code: products.code, sourceId: products.sourceId }).from(products).where(inArray(products.id, list))).filter((r) => !r.sourceId?.startsWith("shopify:"));
-  const rowIds = rows.map((r) => r.id);
-  if (!rowIds.length) return { deleted: 0, archived: 0 };
-  const sold = await db.selectDistinct({ id: orderLines.productId }).from(orderLines).where(inArray(orderLines.productId, rowIds));
-  const reserved = await db.selectDistinct({ id: reservations.productId }).from(reservations).where(inArray(reservations.productId, rowIds));
-  const keep = new Set([...sold, ...reserved].map((r) => r.id));
-  const archive = rowIds.filter((id) => keep.has(id));
-  const remove = rowIds.filter((id) => !keep.has(id));
-  const photos = remove.length ? await db.select({ url: productImages.url }).from(productImages).where(inArray(productImages.productId, remove)) : [];
-  await db.transaction(async (tx) => {
-    if (archive.length) await tx.update(products).set({ status: "archived" }).where(inArray(products.id, archive));
-    if (remove.length) await tx.delete(products).where(inArray(products.id, remove));
-  });
-  for (const ph of photos) await deletePublicFile(ph.url).catch(() => undefined);
-  await audit({
-    actor: { type: "staff", id: staff.id, name: staff.name, role: staff.roleName },
-    action: "Produtos fora do Shopify retirados",
-    detail: `${remove.length} apagados, ${archive.length} arquivados: ${rows.map((r) => r.code).join(", ")}`.slice(0, 300),
-  });
-  return { deleted: remove.length, archived: archive.length };
 }
 
 export async function auditPhotoImport(staff: StaffContext, summary: string) {

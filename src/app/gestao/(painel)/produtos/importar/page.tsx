@@ -101,7 +101,11 @@ export default async function ImportPage() {
           <Link href="/gestao/produtos/importar/shopify" style={{ textDecoration: "underline" }}>
             Importar do Shopify (CSV)
           </Link>
-          . Para trocar as fotografias pelas da pasta da Eterna (Editadas / Não Editadas):{" "}
+          . Para pôr o site igual ao Word da loja (peças, quantidades, preços e categorias):{" "}
+          <Link href="/gestao/produtos/importar/stock" style={{ textDecoration: "underline" }}>
+            Stock Total (Word)
+          </Link>
+          . Para pôr ou trocar as fotografias a partir de uma pasta:{" "}
           <Link href="/gestao/produtos/importar/fotos" style={{ textDecoration: "underline" }}>
             Importar fotos de uma pasta
           </Link>

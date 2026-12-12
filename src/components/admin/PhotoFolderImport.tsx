@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { commitImportPhotosAction, finishPhotoImportAction, planPhotoImportAction, readTablesAction, removeOrphansAction, uploadImportPhotoAction } from "@/app/gestao/actions/photos";
+import { commitImportPhotosAction, finishPhotoImportAction, planPhotoImportAction, readTablesAction, uploadImportPhotoAction } from "@/app/gestao/actions/photos";
 import { buildName, toColor, toSize } from "@/lib/import/shopify";
 import type { PhotoGroup, PhotoPlan, TableRow } from "@/server/import/photos";
 import type { Localized, ProductColor } from "@/types";
@@ -30,6 +30,8 @@ interface Entry {
   rank: number; // EN: 0 main photo … 4 back. PT: 0 principal … 4 costas.
   stem: string;
   folder: string;
+  /** EN: "Editadas", "Novas Editadas (Rebeca)"… PT: A pasta de editadas de onde vem. */
+  root: string;
   edited: boolean;
   sizes: string[];
   /** EN: Colour written in the file name ("011911-BEGE", "012657 BROWN"). PT: Cor escrita no nome do ficheiro. */
@@ -50,8 +52,13 @@ interface Task {
   folder: string;
   sizes: string[];
   product?: NewProduct;
+  /** EN: The product already has exactly these photos. PT: O produto já tem exactamente estas fotos. */
+  same?: boolean;
+  /** EN: Photo sources the product has now. PT: Origens das fotos que o produto tem agora. */
+  sources: (string | null)[];
   done?: boolean;
 }
+type Mode = "missing" | "replace" | "add";
 interface Info {
   desc: string;
   price: number | null;
@@ -98,16 +105,46 @@ function baseCode(code: string): string {
   return b.length >= 3 && b !== code && /\d$/.test(b) ? b : code;
 }
 
-function readFolder(files: File[]) {
+const foldName = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
+
+/**
+ * EN: Model names of the Word tables ("VESTIDO ALEXANDRA" → "ALEXANDRA" → its code), for photos named by the model
+ *     ("Alexandra-1.jpeg", owner 2026-12-12). A name used by two codes is left out.
+ * PT: Nomes dos modelos nas tabelas Word, para fotos com o nome do modelo ("Alexandra-1.jpeg"). Nome repetido fica de fora.
+ */
+function modelNames(docs: { rows: TableRow[] }[]) {
+  const names = new Map<string, string>();
+  for (const r of docs.flatMap((d) => d.rows)) {
+    const name = foldName(r.desc).replace(/^VESTIDOS? (DE NOIVA )?/, "");
+    if (!name || name === foldName(r.desc) || /\d/.test(name)) continue;
+    const cur = names.get(name);
+    names.set(name, cur === undefined || cur === r.code ? r.code : "");
+  }
+  return names;
+}
+
+const isTable = (f: File) => /\.docx$/i.test(f.name) && !f.name.startsWith("~$");
+
+function readFolder(files: File[], names: Map<string, string>) {
   const entries: Entry[] = [];
-  const tables = files.filter((f) => /\.docx$/i.test(f.name) && !f.name.startsWith("~$"));
   const skipped = { outside: 0, format: 0, copies: 0, name: 0, repeated: 0 };
   const seen = new Set<string>();
+  const pathOf = (f: File) => (f.webkitRelativePath || f.name).normalize("NFC").split("/");
+  // EN: Eterna's folder has "Editadas" / "Não Editadas" (also "Novas Editadas (Rebeca)"). Any other folder: all its
+  //     photos count as edited, grouped by the folder they are in. PT: Outra pasta qualquer: as fotos contam como editadas.
+  const EDIT = /editad[ao]s/i;
+  const eterna = files.some((f) => pathOf(f).slice(0, -1).some((p) => EDIT.test(p)));
   for (const file of files) {
     if (/\.docx$/i.test(file.name)) continue;
-    const parts = (file.webkitRelativePath || file.name).normalize("NFC").split("/");
-    const at = parts.findIndex((p) => /^(n[aã]o\s+)?editadas$/i.test(p.trim()));
-    if (at < 0 || parts.length < at + 3) {
+    const parts = pathOf(file);
+    const at = eterna ? parts.findIndex((p) => EDIT.test(p.trim())) : parts.length - 2;
+    if (at < 0 || parts.length < at + 2) {
       skipped.outside++;
       continue;
     }
@@ -129,18 +166,20 @@ function readFolder(files: File[]) {
     //     back/BK = last, anything else (side, colour, v2, "(2)") = other photos.
     // PT: O código é a primeira parte do nome; o resto só ordena as fotos: thumbnail/front = principal, back = última.
     const [head, ...tail] = stem.replace(/\s*\(\d+\)$/, "").split(/[-_ ]+/);
+    // EN: A photo named by the model ("Alexandra-1") gets the code of that model in the tables. PT: Nome do modelo → código.
+    const byName = /\d/.test(head) ? null : names.get(foldName(head)) || null;
     const rest = tail.join(" ").toLowerCase();
     let rank = /\(\d+\)$/.test(stem) ? 3 : 1;
     if (/\b(thumbnail|thimbnail|front|f)\b/.test(rest)) rank = 0;
     else if (/\b(back|bk)\b/.test(rest)) rank = 4;
     else if (rest) rank = Math.max(rank, 2);
-    const code = head.trim().toUpperCase();
+    const code = byName ?? head.trim().toUpperCase();
     if (rank === 1 && baseCode(code) !== code) rank = 2;
     if (!CODE.test(code) || !/\d/.test(code)) {
       skipped.name++;
       continue;
     }
-    const edited = !/^n/i.test(parts[at].trim());
+    const edited = !/^n[aã]o\b/i.test(parts[at].trim());
     stem = stem.toLowerCase();
     const key = `${edited}|${code}|${stem}`;
     if (seen.has(key)) {
@@ -154,13 +193,14 @@ function readFolder(files: File[]) {
       code,
       rank,
       stem,
-      folder: parts[at + 1].trim(),
+      folder: (parts.length >= at + 3 ? parts[at + 1] : parts[at]).trim(),
+      root: parts.slice(0, at + 1).join("/"),
       edited,
       sizes: parts.slice(at + 2, -1).map((p) => p.trim().toUpperCase()).filter((p) => SIZE.test(p)),
       color: colorWord(tail),
     });
   }
-  return { entries, skipped, tables };
+  return { entries, skipped };
 }
 
 /**
@@ -217,11 +257,19 @@ function buildTasks(entries: Entry[], plan: PhotoPlan, info: Map<string, Info>) 
   const sizesOf = (list: Entry[]) => [...new Set(list.flatMap((e) => e.sizes))];
   const tasks: Task[] = [];
   for (const [code, slot] of byProduct) {
+    // EN: Edited photos of one product in two edited folders (e.g. "Editadas" and "Novas Editadas (Rebeca)"): the newer
+    //     folder wins. PT: Editadas do mesmo produto em duas pastas de editadas: ganha a pasta mais recente.
+    const roots = [...new Set(slot.edited.map((e) => e.root))];
+    if (roots.length > 1) {
+      const newest = (r: string) => Math.max(...slot.edited.filter((e) => e.root === r).map((e) => e.file.lastModified));
+      const keep = roots.sort((a, b) => newest(b) - newest(a))[0];
+      slot.edited = slot.edited.filter((e) => e.root === keep);
+    }
     const list = slot.edited.length ? slot.edited : slot.raw;
     const entriesOrdered = order(list, code);
     const sources = plan.products[code]?.sources ?? [];
     const same = sources.length === entriesOrdered.length && entriesOrdered.every((e, i) => sources[i] === `pasta:${e.source}`);
-    tasks.push({ code, label: plan.products[code]?.name ?? code, kind: slot.edited.length ? "edited" : "raw", entries: entriesOrdered, folder: list[0].folder, sizes: sizesOf(list), done: same });
+    tasks.push({ code, label: plan.products[code]?.name ?? code, kind: slot.edited.length ? "edited" : "raw", entries: entriesOrdered, folder: list[0].folder, sizes: sizesOf(list), same, sources });
   }
   for (const [code, list] of create) {
     const folder = plan.folders[list[0].folder];
@@ -250,7 +298,7 @@ function buildTasks(entries: Entry[], plan: PhotoPlan, info: Map<string, Info>) 
     const one = list[0].folder.replace(/(õ)es$/i, "ão").replace(/([rlz])es$/i, "$1").replace(/s$/i, "");
     const name = folder?.typeSlug ? buildName(folder.typeSlug, i?.desc ?? "", colors) : { pt: one, en: one };
     const complete = price > 0 && !!folder?.typeId && variants.some((v) => v.stock > 0);
-    tasks.push({ code, label: name.pt, kind: "create", entries: order(list, code), folder: list[0].folder, sizes: sizesOf(list), product: { name, colors, price, variants, complete } });
+    tasks.push({ code, label: name.pt, kind: "create", entries: order(list, code), folder: list[0].folder, sizes: sizesOf(list), product: { name, colors, price, variants, complete }, sources: [] });
   }
   return tasks.sort((a, b) => a.code.localeCompare(b.code));
 }
@@ -275,14 +323,13 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
-  const [removed, setRemoved] = useState("");
-  const [removing, setRemoving] = useState(false);
   const [phase, setPhase] = useState<"pick" | "reading" | "review" | "running" | "done">("pick");
   const [error, setError] = useState("");
   const [read, setRead] = useState<ReturnType<typeof readFolder> | null>(null);
   const [plan, setPlan] = useState<PhotoPlan | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [count, setCount] = useState({ n: 0, replaced: 0, created: 0, photos: 0, failed: 0 });
+  const [count, setCount] = useState({ n: 0, replaced: 0, added: 0, created: 0, skipped: 0, photos: 0, failed: 0 });
+  const [mode, setMode] = useState<Mode>("missing");
   const [failures, setFailures] = useState<string[]>([]);
   const [publish, setPublish] = useState(false);
   const [total, setTotal] = useState(0);
@@ -300,22 +347,21 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
     if (!files.length) return;
     setError("");
     setPhase("reading");
-    const r = readFolder(files);
-    if (!r.entries.length) {
-      setError("Não encontrei fotos dentro de «Editadas» ou «Não Editadas». Escolha a pasta da Eterna (a que tem «Imagens» e «Tabelas»).");
-      setPhase("pick");
-      return;
-    }
     const docs: { name: string; rows: TableRow[] }[] = [];
-    for (const t of r.tables) {
+    for (const t of files.filter(isTable)) {
       const form = new FormData();
       form.set("file", t);
       const res = await readTablesAction(form);
       if (res.ok) docs.push({ name: t.name, rows: res.rows });
       else setFailures((f) => [...f, `${t.name}: ${res.message}`]);
     }
+    const r = readFolder(files, modelNames(docs));
+    if (!r.entries.length) {
+      setError("Não encontrei fotos nesta pasta. O nome de cada foto tem de ser o código da peça (ex.: 7G178-1.jpg) ou o nome do modelo como está no Word (ex.: Alexandra-1.jpg).");
+      setPhase("pick");
+      return;
+    }
     const info = readInfo(docs);
-    const tableCodes = [...info.keys()];
     setTableNote(docs.length ? `${docs.length} tabelas lidas (${docs.map((d) => d.name.replace(/\.docx$/i, "")).join(", ")}) · ${info.size} códigos com preço e tamanhos` : "Sem tabelas Word: os produtos novos ficam sem preço.");
     const groups = new Map<string, PhotoGroup>();
     for (const x of r.entries) {
@@ -324,7 +370,7 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
       g.sizes = [...new Set([...g.sizes, ...x.sizes])];
       groups.set(key, g);
     }
-    const res = await planPhotoImportAction({ groups: [...groups.values()], tableCodes });
+    const res = await planPhotoImportAction({ groups: [...groups.values()] });
     if (!res.ok) {
       setError(res.message);
       setPhase("pick");
@@ -336,10 +382,16 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
     setPhase("review");
   }
 
+  // EN: Already as asked: same photos (replace), photos already there (add), or the product has photos (missing).
+  // PT: Já está como pedido: as mesmas fotos (substituir), já lá estão (juntar), ou o produto já tem fotos (só sem foto).
+  const isDone = (t: Task) =>
+    !!t.done ||
+    (t.kind !== "create" && (mode === "replace" ? !!t.same : mode === "missing" ? t.sources.length > 0 : t.entries.every((e) => t.sources.includes(`pasta:${e.source}`))));
   const stats = useMemo(() => {
     const by = (k: Task["kind"]) => tasks.filter((t) => t.kind === k);
     const create = by("create");
-    return { edited: by("edited"), raw: by("raw"), complete: create.filter((t) => t.product?.complete), incomplete: create.filter((t) => !t.product?.complete), done: tasks.filter((t) => t.done).length };
+    const noPhoto = tasks.filter((t) => t.kind !== "create" && !t.sources.length).length;
+    return { edited: by("edited"), raw: by("raw"), complete: create.filter((t) => t.product?.complete), incomplete: create.filter((t) => !t.product?.complete), noPhoto };
   }, [tasks]);
 
   async function runOne(t: Task) {
@@ -364,21 +416,21 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
       t.kind === "create" && t.product && folder
         ? { typeId: folder.typeId, store: folder.store, name: t.product.name, colors: t.product.colors, price: t.product.price, variants: t.product.variants, publish: publish && t.product.complete }
         : undefined;
-    const r = await commitImportPhotosAction({ code: t.code, photos, create });
+    const r = await commitImportPhotosAction({ code: t.code, photos, create, mode });
     if (!r.ok) {
       setFailures((f) => [...f, `${t.code}: ${r.message}`]);
       return { ok: false, photos: 0 };
     }
-    return { ok: true, photos: photos.length, created: r.result === "created" };
+    return { ok: true, photos: r.result === "skipped" ? 0 : photos.length, result: r.result };
   }
 
   async function run() {
     stop.current = false;
     setPhase("running");
     setFailures([]);
-    const queue = tasks.filter((t) => !t.done);
+    const queue = tasks.filter((t) => !isDone(t));
     setTotal(queue.length);
-    const c = { n: 0, replaced: 0, created: 0, photos: 0, failed: 0 };
+    const c = { n: 0, replaced: 0, added: 0, created: 0, skipped: 0, photos: 0, failed: 0 };
     setCount({ ...c });
     let next = 0;
     const worker = async () => {
@@ -388,7 +440,9 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
         c.n++;
         if (r.ok) {
           c.photos += r.photos;
-          if (r.created) c.created++;
+          if (r.result === "created") c.created++;
+          else if (r.result === "added") c.added++;
+          else if (r.result === "skipped") c.skipped++;
           else c.replaced++;
           t.done = true;
         } else c.failed++;
@@ -396,26 +450,12 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
       }
     };
     await Promise.all(Array.from({ length: PARALLEL }, worker));
-    await finishPhotoImportAction(`${c.replaced} produtos com fotos novas, ${c.created} criados no armazém, ${c.photos} fotos${c.failed ? `, ${c.failed} falharam` : ""}${stop.current ? " (parada)" : ""}`);
+    const how = { missing: "só sem foto", replace: "substituir", add: "juntar" }[mode];
+    await finishPhotoImportAction(`${how}: ${c.replaced} substituídos, ${c.added} com fotos juntadas, ${c.created} criados no armazém, ${c.photos} fotos${c.failed ? `, ${c.failed} falharam` : ""}${stop.current ? " (parada)" : ""}`);
     setPhase("done");
   }
 
-  async function removeOrphans() {
-    if (!plan?.orphans.length) return;
-    const n = plan.orphans.length;
-    if (!window.confirm(`Retirar da loja ${n} produtos que não estão no Shopify, nas fotos editadas nem nas tabelas? Os que já tiveram encomendas ou reservas ficam arquivados; os outros são apagados.`)) return;
-    setRemoving(true);
-    const r = await removeOrphansAction(plan.orphans.map((o) => o.id));
-    setRemoving(false);
-    if (!r.ok) {
-      setRemoved(r.message);
-      return;
-    }
-    setRemoved(`${r.deleted} apagados · ${r.archived} arquivados (tinham encomendas ou reservas).`);
-    setPlan({ ...plan, orphans: [] });
-  }
-
-  const todo = tasks.filter((t) => !t.done).length;
+  const todo = tasks.filter((t) => !isDone(t)).length;
   const pct = total ? Math.round((count.n / total) * 100) : 100;
   const skippedTotal = read ? Object.values(read.skipped).reduce((a, b) => a + b, 0) : 0;
   const list = (items: Task[], extra: (t: Task) => string) => (
@@ -425,7 +465,7 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
           <span className={s.strong}>{t.code}</span>
           <span className={s.muted}>
             {t.label} · {extra(t)}
-            {t.done ? " · já importado" : ""}
+            {isDone(t) ? (t.kind !== "create" && mode === "missing" && t.sources.length ? " · já tem foto" : " · já importado") : ""}
           </span>
         </li>
       ))}
@@ -439,8 +479,9 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
         <section className={s.card}>
           <h2 className={s.h2}>1. Escolher a pasta</h2>
           <p className={s.muted}>
-            Escolha a pasta da <b>Eterna</b>, a que tem dentro «Imagens» (com «Editadas» e «Não Editadas») e «Tabelas». O nome de cada foto é o código da peça (ex.:
-            7G178-thumbnail.jpg); as tabelas Word dão o preço, a cor e os tamanhos das peças novas. Os ficheiros originais não mudam: o site guarda cópias reduzidas.
+            Escolha a pasta da <b>Eterna</b> (a que tem «Imagens» e «Tabelas») ou outra pasta qualquer só com fotos. O nome de cada foto é o código da peça (ex.:
+            7G178-thumbnail.jpg) ou o nome do modelo como está no Word (ex.: Alexandra-1.jpg → «VESTIDO ALEXANDRA»); as tabelas Word dão o preço, a cor e os tamanhos das
+            peças novas. Na pasta da Eterna só contam «Editadas» e «Não Editadas» (as editadas ganham). Os ficheiros originais não mudam: o site guarda cópias reduzidas.
           </p>
           <label className={s.label}>
             Pasta das fotos
@@ -485,12 +526,27 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
             <p className={s.muted}>
               {read.entries.length} fotos lidas · {skippedTotal} ignoradas ({read.skipped.copies} cópias, {read.skipped.repeated} repetidas noutras pastas de tamanho,{" "}
               {read.skipped.format} noutros formatos, {read.skipped.outside + read.skipped.name} fora das pastas ou com nome sem código)
-              {stats.done ? ` · ${stats.done} produtos já importados antes (saltam-se)` : ""}.
+              {tasks.length - todo ? ` · ${tasks.length - todo} produtos já estão assim (saltam-se)` : ""}.
             </p>
             <p className={s.muted}>{tableNote}</p>
+            <fieldset className={s.card} style={{ gap: 8 }}>
+              <legend className={s.label}>O que fazer com as fotos que os produtos já têm</legend>
+              {(
+                [
+                  ["missing", `Só pôr fotos nos produtos que ainda não têm nenhuma (${stats.noPhoto} produtos da pasta). Os que já têm fotos ficam como estão.`],
+                  ["replace", "Substituir: as fotos da pasta ficam no lugar das actuais (as antigas são apagadas)."],
+                  ["add", "Juntar: as fotos da pasta ficam depois das actuais, sem repetir as que já lá estão."],
+                ] as const
+              ).map(([value, text]) => (
+                <label key={value} className={s.check}>
+                  <input type="radio" name="mode" checked={mode === value} onChange={() => setMode(value)} />
+                  {text}
+                </label>
+              ))}
+            </fieldset>
             <p className={s.warning}>
-              As fotos actuais destes produtos são substituídas. Os produtos novos ficam em rascunho (armazém); os que não têm preço, tipo ou stock nas tabelas só vão para a
-              loja depois de a equipa completar a ficha.
+              Os produtos que estão em rascunho também recebem as fotos. Os códigos que ainda não existem na loja são criados em rascunho (armazém); os que não têm preço, tipo ou
+              stock nas tabelas só vão para a loja depois de a equipa completar a ficha.
             </p>
             {canPublish && stats.complete.length > 0 && (
               <label className={s.check}>
@@ -527,34 +583,6 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
               return `${t.folder} · falta ${miss} · ${t.entries.length} fotos`;
             })}
           </details>
-          <section className={s.card}>
-            <h2 className={s.h2}>Fora do Shopify, das fotos editadas e das tabelas ({plan.orphans.length})</h2>
-            <p className={s.muted}>
-              Produtos da loja que não vêm do Shopify, não têm foto editada e não estão em nenhuma tabela. Os que já tiveram encomendas ou reservas ficam arquivados (saem da
-              loja, o histórico fica); os outros são apagados.
-            </p>
-            {plan.orphans.length > 0 && (
-              <ul className={s.list}>
-                {plan.orphans.slice(0, 300).map((o) => (
-                  <li key={o.id} className={s.listItem}>
-                    <span className={s.strong}>{o.code}</span>
-                    <span className={s.muted}>
-                      {o.name}
-                      {o.history ? " · fica arquivado" : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {removed && <p className={s.hint}>{removed}</p>}
-            {canPublish && plan.orphans.length > 0 && (
-              <div className={s.actions}>
-                <button type="button" className={s.btnOutline} onClick={removeOrphans} disabled={removing}>
-                  {removing ? "A retirar…" : `Retirar ${plan.orphans.length} produtos`}
-                </button>
-              </div>
-            )}
-          </section>
           <details className={s.card}>
             <summary className={s.h2}>Produtos da loja sem foto na pasta ({plan.untouched.length})</summary>
             <p className={s.muted}>{plan.untouched.join(" · ")}</p>
@@ -569,7 +597,7 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
             <span style={{ width: `${pct}%`, background: "var(--privee)" }} />
           </div>
           <p>
-            {count.n} de {total} · {count.replaced} com fotos novas · {count.created} produtos novos · {count.photos} fotos
+            {count.n} de {total} · {count.replaced} com fotos substituídas · {count.added} com fotos juntadas · {count.created} produtos novos · {count.photos} fotos
             {count.failed ? ` · ${count.failed} falharam` : ""}
           </p>
           {phase === "running" ? (
