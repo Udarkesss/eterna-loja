@@ -66,6 +66,7 @@ async function main() {
       isNew: p.isNew,
       fitting: p.fitting,
       seoTitle: p.seoTitle,
+      model: p.model,
       sourceId: p.sourceId,
       createdAt: p.createdAt,
       categories: links.filter((l) => l.productId === p.id).map((l) => slugOf.get(l.categoryId)).filter((x): x is string => !!x),

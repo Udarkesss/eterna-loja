@@ -39,6 +39,8 @@ export interface ShopQuery {
   names: string[];
   /** EN: Names written with a capital ("Alexandra"): surely a model name. PT: Nomes com maiúscula: nome de modelo. */
   proper: string[];
+  /** EN: How each name was written ("Verónica"). PT: Como cada nome foi escrito. */
+  written: Record<string, string>;
   asksPrice: boolean;
 }
 
@@ -238,7 +240,15 @@ export async function readShopQuery(text: string, locale: Locale): Promise<ShopQ
 
   const asksPrice = /\b(quanto|preco|precos|custa|custam|valor|price|cost|how much)\b/.test(n);
   void locale;
-  return { types, place, colors, colorWords, letters: [...letters], numbers, priceMin, priceMax, names: names.slice(0, 3), proper, asksPrice };
+  const written: Record<string, string> = {};
+  // EN: "Rosa Clará": a capitalised word before the name belongs to it. PT: Palavra com maiúscula antes do nome.
+  const raw = text.split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
+  raw.forEach((w, i) => {
+    if (!names.includes(norm(w))) return;
+    const before = i > 1 && /^\p{Lu}/u.test(raw[i - 1]) && /^\p{Lu}/u.test(w) ? `${raw[i - 1]} ` : "";
+    written[norm(w)] = `${before}${w}`;
+  });
+  return { types, place, colors, colorWords, letters: [...letters], numbers, priceMin, priceMax, names: names.slice(0, 3), proper, written, asksPrice };
 }
 
 /** EN: Did the customer ask for pieces at all? PT: A cliente pediu peças? */
@@ -384,21 +394,34 @@ export async function shopAnswer(q: ShopQuery, locale: Locale): Promise<ShopAnsw
 }
 
 /** EN: Pieces by model name ("Alexandra"). PT: Peças pelo nome do modelo. */
-export async function namedPieces(names: string[], locale: Locale): Promise<ShopAnswer | null> {
-  for (const name of names) {
-    const list = (await listProducts({ search: name }, locale)).filter((p) => sameWord(norm(p.name), name));
+export async function namedPieces(q: ShopQuery, locale: Locale): Promise<ShopAnswer | null> {
+  for (const name of q.names) {
+    // EN: The name is not a type, colour or common word, so what the search finds is by code, name or model/brand.
+    //     Colour, size and type asked with it narrow the list when something is left ("Xscape pretos").
+    // PT: O nome não é tipo, cor nem palavra comum: a pesquisa encontra-o pelo código, nome ou modelo/marca. A cor, o
+    //     tamanho e o tipo pedidos com ele reduzem a lista, se sobrar alguma peça.
+    const all = (await listProducts({ search: name }, locale)).filter((p) => p.stock > 0);
+    const narrow = all.filter(
+      (p) =>
+        (!q.colors.length || p.colors.some((c) => c.family && q.colors.includes(c.family))) &&
+        (!q.types.length || q.types.some((t) => t.slug === p.type?.slug)) &&
+        sizeFits(p, q),
+    );
+    const list = narrow.length ? narrow : all;
     if (!list.length) continue;
     const one = list.length === 1 ? list[0] : null;
     const sizes = one ? [...new Set(one.variants.filter((v) => v.stock > 0).map((v) => sizeParts(v.size).letter))] : [];
     const c = one ? card(one, locale) : null;
+    const written = q.written[name] ?? name;
+    const shown = written.charAt(0).toUpperCase() + written.slice(1);
     return {
       text: one
         ? L(
             locale,
-            `${c!.title}: ${c!.price}${c!.was ? ` (antes ${c!.was})` : ""}.${sizes.length ? ` Tamanhos em stock: ${sizes.join(", ")}.` : " Neste momento está esgotado."}`,
-            `${c!.title}: ${c!.price}${c!.was ? ` (was ${c!.was})` : ""}.${sizes.length ? ` Sizes in stock: ${sizes.join(", ")}.` : " It is sold out right now."}`,
+            `«${shown}»: ${c!.title}, ${c!.price}${c!.was ? ` (antes ${c!.was})` : ""}.${sizes.length ? ` Tamanhos em stock: ${sizes.join(", ")}.` : " Neste momento está esgotado."}`,
+            `"${shown}": ${c!.title}, ${c!.price}${c!.was ? ` (was ${c!.was})` : ""}.${sizes.length ? ` Sizes in stock: ${sizes.join(", ")}.` : " It is sold out right now."}`,
           )
-        : L(locale, `Encontrei ${list.length} peças com o nome «${name}»:`, `I found ${list.length} pieces named "${name}":`),
+        : L(locale, `Encontrei ${list.length} peças «${shown}»:`, `I found ${list.length} "${shown}" pieces:`),
       cards: list.slice(0, 4).map((p) => card(p, locale)),
       more: list.length > 4 ? { label: L(locale, `Ver todas (${list.length})`, `See all (${list.length})`), href: `${localizePath(locale, "/search")}?q=${encodeURIComponent(name)}` } : null,
       chips: [],

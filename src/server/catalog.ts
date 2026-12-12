@@ -164,6 +164,8 @@ function searchCondition(search: string, rows: CategoryRow[]): SQL | undefined {
         sql`${fold(sql`${products.code}`)} like ${like}`,
         inName("pt"),
         inName("en"),
+        // EN: Model or brand of the Word ("Alexandra", "Jovani"). PT: Modelo ou marca do Word.
+        sql`${fold(sql`coalesce(${products.model}, '')`)} like ${like}`,
         inColor,
         ...(ids.length
           ? [

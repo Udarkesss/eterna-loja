@@ -252,7 +252,8 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
   const topics = settings.topics.filter((t) => t.on && t[channel]);
   const topic = (kind: Topic["kind"]) => topics.find((t) => t.kind === kind);
 
-  if (has(HUMAN)) return { human: true, text: humanText(settings, locale) };
+  // EN: Exact words only ("algum" is not "alguém"). PT: Só palavras exactas ("algum" não é "alguém").
+  if (HUMAN.some((w) => matches(n, w, true))) return { human: true, text: humanText(settings, locale) };
 
   if (/^\s*(menu|inicio|voltar|start|home)\s*$/.test(n)) return { text: L(locale, "O que pretende explorar?", "What would you like to explore?"), chips: menuChips(locale) };
   if (has(["perguntas frequentes", "pergunta frequente", "faq", "duvidas frequentes", "frequent questions"]))
@@ -299,15 +300,15 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
   // PT: Uma pergunta de serviço só ganha com uma palavra exacta e forte.
   const service = best && !ABOUT_PIECES.has(best.t.id) && best.t.kind !== "price" && best.t.kind !== "stock" && best.words.some((w) => !WEAK.has(norm(w).trim()));
   if (!service && q.names.length) {
-    const named = await namedPieces(q.names, locale);
+    const named = await namedPieces(q, locale);
     if (named) return { text: named.text, cards: named.cards, action: named.more ?? undefined };
     if (q.proper.length)
       return {
         miss: true,
         text: L(
           locale,
-          `Não encontro nenhuma peça com o nome «${q.proper[0][0].toUpperCase()}${q.proper[0].slice(1)}» no site: as peças aparecem pela referência (por exemplo 44249). Diga-me a referência, ou descreva a peça (tipo, cor, tamanho), e procuro.`,
-          `I can't find a piece named "${q.proper[0]}" on the site: pieces are listed by reference (e.g. 44249). Tell me the reference, or describe the piece (type, colour, size), and I'll look.`,
+          `Não encontro nenhuma peça «${q.written[q.proper[0]] ?? q.proper[0]}» disponível no site neste momento: pode já ter sido vendida ou ainda não estar no site. Diga-me a referência (por exemplo 44249), ou descreva a peça (tipo, cor, tamanho), e procuro. A nossa equipa também pode confirmar na loja.`,
+          `I can't find any "${q.written[q.proper[0]] ?? q.proper[0]}" piece on the site right now: it may be sold or not on the site yet. Tell me the reference (e.g. 44249), or describe the piece (type, colour, size), and I'll look. Our team can also check in store.`,
         ),
       };
   }

@@ -126,6 +126,10 @@ export const products = pgTable(
     // EN: "Pode ir a prova" (design V3, wedding dresses only). PT: "Pode ir a prova" (V3, só vestidos de noiva).
     fitting: boolean("fitting").notNull().default(false),
     seoTitle: text("seo_title"),
+    // EN: Model or brand of the Word "Stock Total" (column MARCA: "Alexandra", "Adrianna Papell"), found by the search
+    //     and the assistant, not shown (owner 2026-12-12). PT: Modelo ou marca do Word (coluna MARCA), encontrado pela
+    //     pesquisa e pelo assistente, não mostrado (dona 12-12-2026).
+    model: text("model"),
     sourceId: text("source_id").unique(), // EN: import origin. PT: origem da importação.
     ...timestamps,
   },

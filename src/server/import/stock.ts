@@ -229,7 +229,7 @@ async function load() {
   const db = await getDb();
   const [rows, variantRows, cats, storeRows] = await Promise.all([
     db
-      .select({ id: products.id, code: products.code, name: products.name, price: products.price, salePrice: products.salePrice, status: products.status, typeId: products.typeId, collectionId: products.collectionId, colors: products.colors })
+      .select({ id: products.id, code: products.code, name: products.name, price: products.price, salePrice: products.salePrice, status: products.status, typeId: products.typeId, collectionId: products.collectionId, colors: products.colors, model: products.model })
       .from(products),
     db.select().from(productVariants).orderBy(asc(productVariants.position)),
     db.select({ id: categories.id, slug: categories.slug, kind: categories.kind, name: categories.name }).from(categories),
@@ -238,6 +238,47 @@ async function load() {
   return { rows, variantRows, cats, storeRows };
 }
 type Loaded = Awaited<ReturnType<typeof load>>;
+
+// EN: Words of the MARCA column that say what the piece is or how it looks, not its model or brand.
+// PT: Palavras da coluna MARCA que dizem o que a peça é ou como é, não o modelo nem a marca.
+const PIECE_WORDS = new Set(
+  "vestido vestidos de da do noiva noivas fato fatos blazer blazers blusa blusas calca calcas macacao macacoes carteira carteiras brinco brincos sapato sapatos sandalia sandalias fascinator fascinators body bodys bodies calcinha calcinhas saia saias casaco casacos casaquinho top colar colares pulseira pulseiras pochette pochettes echarpe echarpes lenco lencos tiara tiaras veu veus cinto cintos capa capas soutien soutiens calcao calcoes modelador modeladora modeladores modeladoras conjunto fio dental cinta".split(" "),
+);
+const LOOK_WORDS = new Set(
+  "dourado dourada prata prateado prateada perola perolas preto preta branco branca azul vermelho vermelha verde castanho castanha rosa bege nude vinho cinza amarelo laranja lilas roxo roxa rectangular retangular folha flor pequena pequeno grande longo longa curto curta mini e com sem cintura alta baixo baixa braco bracos esponja renda alca alcas costas aberto aberta reforco push up invisivel".split(" "),
+);
+
+/**
+ * EN: Model or brand of a Word row: "VESTIDO ALEXANDRA" → "Alexandra", "vestido mac duggall" → "Mac Duggall",
+ *     "BRINCO DOURADO AZUL" → none (only how it looks), "Calcinha modeladora 012903" → none.
+ * PT: Modelo ou marca de uma linha do Word: "VESTIDO ALEXANDRA" → "Alexandra"; "BRINCO DOURADO AZUL" → nenhum.
+ */
+export function modelOf(desc: string): string | null {
+  const clean = desc
+    .replace(/&amp;/g, "&")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = clean.split(" ");
+  let i = 0;
+  while (i < words.length && PIECE_WORDS.has(fold(words[i]).toLowerCase())) i++;
+  const rest = words.slice(i).filter((w) => w && !/\d/.test(w));
+  if (!rest.length || rest.every((w) => LOOK_WORDS.has(fold(w).toLowerCase()) || PIECE_WORDS.has(fold(w).toLowerCase()) || w === "&")) return null;
+  return rest
+    .map((w) => (w === "&" ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join(" ")
+    .slice(0, 60);
+}
+
+/** EN: The most frequent model of a product's rows. PT: O modelo mais frequente das linhas do produto. */
+function modelOfLines(lines: StockLine[]) {
+  const count = new Map<string, number>();
+  for (const l of lines) {
+    const m = modelOf(l.desc);
+    if (m) count.set(m, (count.get(m) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
 
 /** EN: Word rows → one target per store product (existing or new). PT: Linhas do Word → um alvo por produto da loja. */
 function targetsOf(lines: StockLine[], rows: Loaded["rows"]) {
@@ -394,6 +435,8 @@ function buildPlan(lines: StockLine[], data: Loaded) {
       const coll = want.sec.collection ? catBySlug.get(`collection:${want.sec.collection}`) : undefined;
       if (coll && p.collectionId !== coll.id) changes.push(`Colecção ${p.collectionId ? (catById.get(p.collectionId)?.name.pt ?? "—") : "—"} → ${coll.name.pt}`);
     }
+    const model = modelOfLines(t.lines);
+    if (model && p.model !== model) changes.push(`Modelo/marca ${p.model ?? "—"} → ${model}`);
     if (changes.length) plan.updates.push({ key: t.key, code: t.code, name: p.name.pt, section: t.section, changes });
     else plan.unchanged++;
   }
@@ -494,6 +537,7 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
           typeId: type?.id ?? null,
           collectionId: coll?.id ?? null,
           status: want.price > 0 && type ? "published" : "draft",
+          model: modelOfLines(t.lines),
           sourceId: `stock:${t.code}`,
         })
         .onConflictDoNothing()
@@ -542,6 +586,8 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
       if (newType) set.typeId = newType.id;
       if (newColl) set.collectionId = newColl.id;
       if (colors.length !== p.colors.length) set.colors = colors;
+      const model = modelOfLines(t.lines);
+      if (model && p.model !== model) set.model = model;
       if (Object.keys(set).length) await tx.update(products).set(set).where(eq(products.id, p.id));
       if (newType) {
         if (currentType) await tx.delete(productCategories).where(and(eq(productCategories.productId, p.id), eq(productCategories.categoryId, currentType.id)));

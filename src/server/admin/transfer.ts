@@ -85,6 +85,7 @@ interface ProductRow {
   isNew: boolean;
   fitting: boolean;
   seoTitle: string | null;
+  model?: string | null; // EN: older files have none. PT: ficheiros antigos não têm.
   sourceId: string | null;
   createdAt: string;
   categories: string[];
@@ -177,6 +178,7 @@ export async function receivePart(staff: StaffContext, input: TransferPart): Pro
         isNew: p.isNew,
         fitting: p.fitting,
         seoTitle: p.seoTitle,
+        ...(p.model !== undefined ? { model: p.model } : {}),
         sourceId: p.sourceId,
         updatedAt: now,
       };
