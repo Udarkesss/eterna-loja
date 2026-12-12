@@ -26,12 +26,13 @@ export async function saveAssistantAction(settings: unknown) {
   return run(() => saveAssistant(staff, settings), "Guardado.");
 }
 
-export async function replyChatAction(conversationId: string, text: string, opts: { search?: string; learn?: { name: string; keywords: string[] } } = {}) {
+export async function replyChatAction(conversationId: string, text: string, opts: { search?: string; slugs?: string[]; learn?: { name: string; keywords: string[] } } = {}) {
   const staff = await requireStaffAction("content");
   const body = text.trim().slice(0, 2000);
   if (!body) return { ok: false, message: "Escreva a resposta." };
   const clean = {
     search: typeof opts.search === "string" ? opts.search.slice(0, 120) : undefined,
+    slugs: Array.isArray(opts.slugs) ? opts.slugs.filter((x): x is string => typeof x === "string").slice(0, 8) : undefined,
     learn:
       opts.learn && Array.isArray(opts.learn.keywords)
         ? { name: String(opts.learn.name ?? "").slice(0, 80), keywords: opts.learn.keywords.filter((k): k is string => typeof k === "string").slice(0, 6) }
@@ -49,7 +50,6 @@ export async function replyChatAction(conversationId: string, text: string, opts
 export async function previewPiecesAction(search: string) {
   await requireStaffAction("content");
   const q = String(search ?? "").trim().slice(0, 120);
-  if (!q) return { text: "", cards: [], more: null };
   return previewPieces(q);
 }
 

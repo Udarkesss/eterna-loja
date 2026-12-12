@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useTransition } from "react";
 import { closeChatAction, previewPiecesAction, replyChatAction, saveAssistantAction } from "@/app/gestao/actions/assistant";
 import { suggestKeywords, TOPIC_SOURCES, type AssistantSettings, type ChatCard, type Topic, type TopicKind } from "@/data/assistant";
@@ -20,8 +21,17 @@ export interface InboxItem {
   who: string;
   at: string;
   last: string;
+  waiting?: boolean;
   messages: Msg[];
 }
+type Browse = { text: string; cards: ChatCard[]; chips: string[]; total: number };
+type Filter = "all" | "waiting" | "site" | "whatsapp";
+const FILTERS: [Filter, string][] = [
+  ["all", "Todas"],
+  ["waiting", "À espera da equipa"],
+  ["site", "Site"],
+  ["whatsapp", "WhatsApp"],
+];
 interface Stats {
   total: number;
   site: number;
@@ -44,6 +54,8 @@ const KIND_LABEL: Record<TopicKind, string> = {
   deliveries: "Entregas (automático)",
   custom: "Texto fixo",
 };
+/** EN: "12/12 21:04". PT: Dia e hora. */
+const stamp = (at: string) => new Date(at).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 function ago(iso: string) {
@@ -57,7 +69,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={c.toggle} onClick={() => onChange(!on)} />;
 }
 
-export function AssistantEditor(props: { settings: AssistantSettings; stats: Stats; inbox: InboxItem[]; waNumber: string; waReady: boolean; delivery: boolean }) {
+export function AssistantEditor(props: { settings: AssistantSettings; stats: Stats; inbox: InboxItem[]; all: InboxItem[]; waNumber: string; waReady: boolean; delivery: boolean }) {
   const [s, setS] = useState(props.settings);
   const [inbox, setInbox] = useState(props.inbox);
   const [dirty, setDirty] = useState(false);
@@ -67,19 +79,38 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
   const [reply, setReply] = useState<InboxItem | null>(null);
   const [text, setText] = useState("");
   // EN: Pieces suggested with the reply and teaching the assistant (owner 2026-12-12). PT: Peças e ensinar o assistente.
+  // EN: Browsing from collections / occasions / departments to the pieces, a click at a time; ticked pieces are sent.
+  // PT: Navegar das colecções / ocasiões / departamentos até às peças, um clique de cada vez; as marcadas vão.
   const [search, setSearch] = useState("");
-  const [preview, setPreview] = useState<{ text: string; cards: ChatCard[] } | null>(null);
+  const [path, setPath] = useState<string[]>([]);
+  const [found, setFound] = useState<Browse | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
   const [teach, setTeach] = useState(true);
   const [words, setWords] = useState("");
+  // EN: "Todas as conversas" (owner 2026-12-12). PT: Todas as conversas.
+  const [all, setAll] = useState(props.all);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [look, setLook] = useState("");
+  const browseTo = (q: string, nextPath: string[]) => {
+    setSearch(q);
+    setPath(nextPath);
+    setPicked([]);
+    start(async () => setFound(await previewPiecesAction(q)));
+  };
   const openReply = (x: InboxItem) => {
     const asked = [...x.messages].reverse().find((m) => m.from === "customer")?.text ?? "";
     setReply(x);
     setText("");
-    setSearch("");
-    setPreview(null);
-    setTeach(!/pessoa|humano|alguém|alguem|person|human/i.test(asked));
+    setTeach(!!x.waiting && !/pessoa|humano|alguém|alguem|person|human/i.test(asked));
     setWords(suggestKeywords(asked).join(" · "));
+    browseTo("", []);
   };
+  const shownAll = all.filter(
+    (x) =>
+      (filter === "all" || (filter === "waiting" ? x.waiting : x.channel === filter)) &&
+      (!look.trim() ||
+        `${x.who} ${x.messages.map((m) => m.text).join(" ")}`.toLowerCase().includes(look.trim().toLowerCase())),
+  );
 
   const patch = (p: Partial<AssistantSettings>) => {
     setS((x) => ({ ...x, ...p }));
@@ -186,6 +217,54 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
       </div>
 
       <div className={k.cols} style={{ gridTemplateColumns: "minmax(0, 1fr) 380px", alignItems: "start" }}>
+        <div className={k.stack}>
+          <section className={d3.panel}>
+            <div className={d3.panelHead}>
+              <h2>Todas as conversas</h2>
+              <span className={d3.count}>{all.length}</span>
+            </div>
+            <div className={k.body} style={{ gap: 10 }}>
+              <span className={c.row} style={{ gap: 6, flexWrap: "wrap" }}>
+                {FILTERS.map(([v, l]) => (
+                  <button key={v} type="button" className={`${filter === v ? c.btnPrimary : c.btn} ${c.xs}`} onClick={() => setFilter(v)}>
+                    {l}
+                  </button>
+                ))}
+                <input className={c.input} style={{ flex: 1, minWidth: 160 }} value={look} placeholder="Procurar nas mensagens" onChange={(e) => setLook(e.target.value)} />
+              </span>
+              <div style={{ maxHeight: 420, overflowY: "auto" }}>
+                {shownAll.length === 0 && <span className={c.small} style={{ color: "var(--muted)" }}>Nenhuma conversa.</span>}
+                {shownAll.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => openReply(x)}
+                    className={c.row}
+                    style={{ gap: 12, padding: "10px 0", borderBottom: "1px solid var(--line)", width: "100%", textAlign: "left", background: "none", cursor: "pointer" }}
+                  >
+                    <span style={{ width: 32, height: 32, borderRadius: 999, background: "var(--surface)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <Icon name={x.channel === "whatsapp" ? "whatsapp" : "monitor"} size={15} />
+                    </span>
+                    <span className={c.small} style={{ flex: 1, minWidth: 0 }}>
+                      <b style={{ fontWeight: 500 }}>{x.who}</b>{" "}
+                      <span className={c.xsMuted}>
+                        · {stamp(x.at)} · {x.messages.length} mensagens
+                      </span>
+                      <br />
+                      <span className={c.xsMuted} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {x.messages.filter((m) => m.from === "customer").slice(-1)[0]?.text ?? x.last}
+                      </span>
+                    </span>
+                    {x.waiting && (
+                      <span className={c.st} data-tone="warn">
+                        À espera
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
         <section className={d3.panel}>
           <div className={d3.panelHead}>
             <h2>Perguntas e respostas</h2>
@@ -256,6 +335,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
             </div>
           </div>
         </section>
+        </div>
 
         <div className={k.stack}>
           <section className={d3.panel}>
@@ -505,7 +585,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
 
       {reply && (
         <div className={c.modalBack} onClick={(e) => e.target === e.currentTarget && setReply(null)}>
-          <div className={c.modal} role="dialog" aria-modal="true" aria-label={`Responder · ${reply.who}`} style={{ width: 560 }}>
+          <div className={c.modal} role="dialog" aria-modal="true" aria-label={`Responder · ${reply.who}`} style={{ width: 760 }}>
             <div className={c.panelH}>
               <h3>{reply.who}</h3>
               <button type="button" className={c.icoBtn} onClick={() => setReply(null)} aria-label="Fechar">
@@ -533,53 +613,80 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                     {m.text}
                     <br />
                     <span className={c.xsMuted} style={{ color: m.from === "team" ? "inherit" : undefined, opacity: m.from === "team" ? 0.7 : undefined }}>
-                      {new Date(m.at).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                      {stamp(m.at)}
                     </span>
                   </div>
                 ))}
               </div>
               <label className={c.field}>
                 <span className={c.lbl}>Resposta</span>
-                <textarea className={c.input} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+                <textarea className={c.input} rows={6} style={{ minHeight: 140, resize: "vertical" }} value={text} onChange={(e) => setText(e.target.value)} />
                 <span className={c.help}>{reply.channel === "whatsapp" ? (props.waReady ? "Vai pelo WhatsApp da loja." : "Abre a app WhatsApp com o texto, para enviar.") : "Aparece na janela do chat da cliente."}</span>
               </label>
               <div className={c.field}>
                 <span className={c.lbl}>Sugerir peças (opcional)</span>
+                <span className={c.row} style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <button type="button" className={c.textBtn} onClick={() => browseTo("", [])}>
+                    Início
+                  </button>
+                  {path.map((p, i) => (
+                    <button key={`${p}-${i}`} type="button" className={c.textBtn} onClick={() => browseTo(path.slice(0, i + 1).join(" "), path.slice(0, i + 1))}>
+                      › {p}
+                    </button>
+                  ))}
+                </span>
+                {!!found?.chips.length && (
+                  <span className={c.row} style={{ gap: 6, flexWrap: "wrap" }}>
+                    {found.chips.map((ch) => (
+                      <button key={ch} type="button" className={`${c.btn} ${c.xs}`} disabled={pending} onClick={() => browseTo([...path, ch].join(" "), [...path, ch])}>
+                        {ch}
+                      </button>
+                    ))}
+                  </span>
+                )}
                 <span className={c.row} style={{ gap: 8 }}>
-                  <input
-                    className={c.input}
-                    style={{ flex: 1 }}
-                    value={search}
-                    placeholder="fato executivo com saia preto M"
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setPreview(null);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className={`${c.btn} ${c.sm}`}
-                    disabled={!search.trim() || pending}
-                    onClick={() => start(async () => setPreview(await previewPiecesAction(search)))}
-                  >
+                  <input className={c.input} style={{ flex: 1 }} value={search} placeholder="ou escreva: fato executivo com saia preto M" onChange={(e) => setSearch(e.target.value)} />
+                  <button type="button" className={`${c.btn} ${c.sm}`} disabled={!search.trim() || pending} onClick={() => browseTo(search, [search])}>
                     Ver peças
                   </button>
                 </span>
-                {preview && (
-                  <span className={c.help}>
-                    {preview.cards.length ? preview.text : "Nenhuma peça encontrada com esta descrição."}
-                    {preview.cards.length > 0 && (
-                      <span className={c.row} style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                        {preview.cards.map((p) => (
-                          <span key={p.slug} className={c.tag}>
-                            {p.title} · {p.price}
+                {found?.text && <span className={c.help}>{found.text}</span>}
+                {!!found?.cards.length && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, maxHeight: 320, overflowY: "auto" }}>
+                    {found.cards.map((p) => {
+                      const on = picked.includes(p.slug);
+                      return (
+                        <label
+                          key={p.slug}
+                          className={c.xsMuted}
+                          style={{ width: 112, display: "flex", flexDirection: "column", gap: 4, padding: 6, border: `1px solid ${on ? "var(--contrast)" : "var(--line)"}`, borderRadius: 8, cursor: "pointer", color: "var(--ink)" }}
+                        >
+                          <span style={{ position: "relative", display: "block" }}>
+                            {p.image ? (
+                              <Image src={p.image} alt="" width={98} height={124} sizes="98px" style={{ width: 98, height: 124, objectFit: "cover", borderRadius: 4, display: "block" }} />
+                            ) : (
+                              <span style={{ display: "block", width: 98, height: 124, background: "var(--surface)" }} />
+                            )}
+                            <input
+                              type="checkbox"
+                              checked={on}
+                              aria-label={`Enviar ${p.title}`}
+                              style={{ position: "absolute", top: 6, left: 6 }}
+                              onChange={() => setPicked(on ? picked.filter((x) => x !== p.slug) : picked.length < 8 ? [...picked, p.slug] : picked)}
+                            />
                           </span>
-                        ))}
-                      </span>
-                    )}
-                  </span>
+                          {p.title}
+                          <b style={{ fontWeight: 500 }}>{p.price}</b>
+                        </label>
+                      );
+                    })}
+                  </div>
                 )}
-                <span className={c.help}>Vão com a resposta, com foto e preço, como as sugestões do assistente.</span>
+                <span className={c.help}>
+                  {picked.length
+                    ? `${picked.length} marcada${picked.length > 1 ? "s" : ""} (até 8): vão com a resposta, com foto e preço.`
+                    : "Clique para descer até à peça, cor ou tamanho. Marque as que quer enviar; sem marcar, vão as 4 primeiras."}
+                </span>
               </div>
               <label className={c.check}>
                 <input type="checkbox" checked={teach} onChange={() => setTeach(!teach)} />
@@ -598,16 +705,18 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                   className={c.textBtn}
                   onClick={() =>
                     start(async () => {
+                      if (!reply.waiting) return setReply(null);
                       const r = await closeChatAction(reply.id);
                       setRes(r);
                       if (r.ok) {
                         setInbox(inbox.filter((x) => x.id !== reply.id));
+                        setAll(all.map((x) => (x.id === reply.id ? { ...x, waiting: false } : x)));
                         setReply(null);
                       }
                     })
                   }
                 >
-                  Fechar sem responder
+                  {reply.waiting ? "Fechar sem responder" : "Fechar"}
                 </button>
                 <button
                   type="button"
@@ -622,6 +731,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                       const asked = [...reply.messages].reverse().find((m) => m.from === "customer")?.text ?? "";
                       const r = await replyChatAction(reply.id, text, {
                         search: search.trim() || undefined,
+                        slugs: picked.length ? picked : undefined,
                         learn: teach && keywords.length ? { name: asked.slice(0, 80) || keywords.join(" · "), keywords } : undefined,
                       });
                       setRes(r);
@@ -631,6 +741,8 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                         const learned = "learned" in r ? r.learned : null;
                         if (learned) setS((x) => ({ ...x, topics: [...x.topics, learned] }));
                         setInbox(inbox.filter((x) => x.id !== reply.id));
+                        const now = new Date().toISOString();
+                        setAll(all.map((x) => (x.id === reply.id ? { ...x, waiting: false, at: now, messages: [...x.messages, { id: `t-${now}`, from: "team" as const, text, at: now }] } : x)));
                         setReply(null);
                       }
                     })

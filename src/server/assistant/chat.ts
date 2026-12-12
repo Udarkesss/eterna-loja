@@ -9,6 +9,7 @@ import { chatConversations, chatMessages } from "../db/schema";
 import { AppError } from "../errors";
 import { setSetting } from "../settings";
 import { answer, assistantSettings, greeting, piecesFor, teamOnline } from "./engine";
+import { browse, cardsFor } from "./shop";
 import { sendWhatsapp, whatsappConfigured, whatsappSentThisMonth } from "./whatsapp";
 
 /**
@@ -243,10 +244,19 @@ export async function whatsappTeamEcho(phone: string, text: string) {
 
 // ── Back-office / Gestão ──────────────────────────────────────────────
 
-export async function inbox() {
+/** EN: Conversations waiting for the team. PT: Conversas à espera da equipa. */
+export const inbox = () => conversations(true);
+
+/**
+ * EN: Conversations for Gestão → Assistente: waiting for the team (the side panel), or all the recent ones ("Todas as
+ *     conversas", owner 2026-12-12). PT: Conversas à espera da equipa (painel lateral) ou todas as recentes.
+ */
+export async function conversations(waiting: boolean) {
   await forgetOldMessages();
   const db = await getDb();
-  const rows = await db.select().from(chatConversations).where(eq(chatConversations.needsTeam, true)).orderBy(desc(chatConversations.lastMessageAt)).limit(50);
+  const rows = waiting
+    ? await db.select().from(chatConversations).where(eq(chatConversations.needsTeam, true)).orderBy(desc(chatConversations.lastMessageAt)).limit(50)
+    : await db.select().from(chatConversations).orderBy(desc(chatConversations.lastMessageAt)).limit(80);
   const out = [];
   for (const c of rows) {
     const msgs = await db.select().from(chatMessages).where(eq(chatMessages.conversationId, c.id)).orderBy(desc(chatMessages.createdAt)).limit(30);
@@ -258,6 +268,7 @@ export async function inbox() {
       who: c.channel === "whatsapp" && c.phone ? `+${c.phone.slice(0, 3)} ${c.phone.slice(3, 5)} ••• ${c.phone.slice(-2)}` : `Site${c.name ? ` · ${c.name}` : ""}`,
       phone: c.phone,
       at: c.lastMessageAt.toISOString(),
+      waiting: c.needsTeam,
       last: askedHuman ? "Pediu para falar com uma pessoa" : lastCustomer ? `“${lastCustomer.text.slice(0, 140)}”` : "",
       messages: msgs.reverse().map(dto),
     });
@@ -267,8 +278,7 @@ export async function inbox() {
 
 /** EN: Pieces the team suggests, seen before sending. PT: Peças que a equipa sugere, vistas antes de enviar. */
 export async function previewPieces(search: string, locale: "pt" | "en" = "pt") {
-  const a = await piecesFor(search, locale);
-  return { text: a.text, cards: a.cards ?? [], more: a.action ?? null };
+  return browse(search, locale);
 }
 
 /**
@@ -281,18 +291,21 @@ export async function teamReply(
   conversationId: string,
   text: string,
   staffUserId: string,
-  opts: { search?: string; learn?: { name: string; keywords: string[] } } = {},
+  opts: { search?: string; slugs?: string[]; learn?: { name: string; keywords: string[] } } = {},
 ): Promise<{ whatsappUrl?: string; sent: boolean; learned: Topic | null }> {
   const db = await getDb();
   const [c] = await db.select().from(chatConversations).where(eq(chatConversations.id, conversationId));
   if (!c) throw new AppError("NOT_FOUND", "Conversa não encontrada.", 404);
   const search = opts.search?.trim().slice(0, 120) || "";
-  const pieces = search ? await piecesFor(search, c.locale === "en" ? "en" : "pt") : null;
+  const locale = c.locale === "en" ? "en" : "pt";
+  // EN: Pieces the team ticked, else the first ones of the description. PT: As peças marcadas, senão as primeiras.
+  const chosen = opts.slugs?.length ? await cardsFor(opts.slugs, locale) : [];
+  const pieces = chosen.length ? { cards: chosen, action: null } : search ? await piecesFor(search, locale) : null;
   await push(
     c.id,
     "team",
     text,
-    pieces?.cards?.length ? { label: pieces.action?.label ?? "", href: pieces.action?.href ?? "", cards: pieces.cards, ctx: { search } } : null,
+    pieces?.cards?.length ? { label: pieces.action?.label ?? "", href: pieces.action?.href ?? "", cards: pieces.cards, ...(search ? { ctx: { search } } : {}) } : null,
     staffUserId,
   );
   let learned: Topic | null = null;

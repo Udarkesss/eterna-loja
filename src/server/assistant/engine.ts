@@ -342,7 +342,10 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
 
   // EN: Pieces asked for ("vestido longo preto tamanho M", "Alexandra"). PT: Peças pedidas.
   const q = await readShopQuery(text, locale);
-  if (best && (best.t.search !== undefined || best.t.ask) && (best.words.length || best.t.all)) return situationAnswer(best.t, text, q, locale);
+  // EN: The exact name of a category ("Roupa de festa", a menu button) opens it, not the situation "festa".
+  // PT: O nome exacto de uma categoria (botão do menu) abre-a, não a situação "festa".
+  const categoryName = !!q.place && [q.place.name.pt, q.place.name.en].some((x) => norm(x).trim() === norm(text).trim());
+  if (best && !categoryName && (best.t.search !== undefined || best.t.ask) && (best.words.length || best.t.all)) return situationAnswer(best.t, text, q, locale);
   // EN: A service question wins only with an exact, strong word ("prova de noiva"; not "macacoes" ≈ "marcacoes").
   // PT: Uma pergunta de serviço só ganha com uma palavra exacta e forte.
   const service = best && !ABOUT_PIECES.has(best.t.id) && best.t.kind !== "price" && best.t.kind !== "stock" && best.words.some((w) => !WEAK.has(norm(w).trim()));

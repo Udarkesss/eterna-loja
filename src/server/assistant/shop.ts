@@ -5,7 +5,7 @@ import { categoryHref, productHref } from "@/lib/links";
 import { sizeParts } from "@/lib/sizes";
 import { localizePath } from "@/i18n/config";
 import type { ColorFamily, Locale, ProductDTO } from "@/types";
-import { listProducts, loadCategories, type CategoryRow, type ProductFilter } from "../catalog";
+import { findProduct, listProducts, loadCategories, type CategoryRow, type ProductFilter } from "../catalog";
 
 /**
  * EN: The assistant looks in the shop (owner 2026-12-12, "mais esperto, sem IA"): from what the customer writes it
@@ -339,6 +339,69 @@ function listHref(q: ShopQuery, locale: Locale, rows: CategoryRow[]) {
   return `${categoryHref(slug, locale)}${qs ? `?${qs}` : ""}`;
 }
 
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/**
+ * EN: Next choices for a list (owner 2026-12-12): the colours it has, then its sizes, as buttons ("Vermelho",
+ *     "Tamanho M"); each one narrows the conversation's pieces.
+ * PT: As escolhas seguintes de uma lista: as cores que tem, depois os tamanhos, como botões; cada uma reduz.
+ */
+function refineChips(q: ShopQuery, list: ProductDTO[], locale: Locale): string[] {
+  if (!q.colors.length) {
+    const counts = new Map<ColorFamily, number>();
+    for (const p of list) for (const f of new Set(p.colors.map((c) => c.family).filter((f): f is ColorFamily => !!f))) counts.set(f, (counts.get(f) ?? 0) + 1);
+    if (counts.size >= 2)
+      return [...counts]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 7)
+        .map(([f]) => cap(COLOR_NAMES[f][locale === "pt" ? 0 : 1].split(" / ")[0]));
+  }
+  if (!q.letters.length && !q.numbers.length) {
+    const sizes = new Set<string>();
+    for (const p of list) for (const v of p.variants) if (v.stock > 0) sizes.add(sizeParts(v.size).letter);
+    const letters = [...sizes].filter((x) => SIZE_ORDER.includes(x)).sort((a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b));
+    const shoes = [...sizes]
+      .filter((x) => / EU$/.test(x))
+      .map((x) => x.replace(" EU", ""))
+      .sort((a, b) => Number(a) - Number(b));
+    const chips = [...letters.map((x) => L(locale, `Tamanho ${x}`, `Size ${x}`)), ...shoes.map((x) => L(locale, `Número ${x}`, `Size ${x}`))];
+    if (chips.length >= 2) return chips.slice(0, 8);
+  }
+  return [];
+}
+
+/** EN: Chat cards of chosen pieces (team reply). PT: Cartões das peças escolhidas (resposta da equipa). */
+export async function cardsFor(slugs: string[], locale: Locale): Promise<ChatCard[]> {
+  const out: ChatCard[] = [];
+  for (const slug of slugs.slice(0, 8)) {
+    const p = await findProduct(slug, locale);
+    if (p) out.push(card(p, locale));
+  }
+  return out;
+}
+
+/**
+ * EN: Gestão → reply → "Sugerir peças": browse from the top (collections, occasions, departments) to the pieces,
+ *     narrowing by type, colour and size with a click. PT: Navegar do topo até às peças, com um clique de cada vez.
+ */
+export async function browse(search: string, locale: Locale) {
+  const rows = await loadCategories();
+  if (!search.trim()) return { text: "", cards: [] as ChatCard[], chips: rows.filter((r) => !r.parentId).map((r) => r.name[locale]), total: 0 };
+  const q = await readShopQuery(search, locale);
+  if (!isShopQuery(q)) return { text: "", cards: [] as ChatCard[], chips: [] as string[], total: 0 };
+  const list = await find(q, locale);
+  const children = q.place && !q.types.length ? rows.filter((r) => r.parentId === q.place!.id).map((r) => r.name[locale]) : [];
+  return {
+    text: list.length
+      ? L(locale, `${list.length} peças: ${describe(q, locale)}.`, `${list.length} pieces: ${describe(q, locale)}.`)
+      : L(locale, `Nenhuma peça: ${describe(q, locale)}.`, `No pieces: ${describe(q, locale)}.`),
+    cards: list.slice(0, 12).map((p) => card(p, locale)),
+    chips: children.length ? children : refineChips(q, list, locale),
+    total: list.length,
+  };
+}
+
 /** EN: The answer with pieces. PT: A resposta com peças. */
 export async function shopAnswer(q: ShopQuery, locale: Locale): Promise<ShopAnswer> {
   const rows = await loadCategories();
@@ -403,7 +466,7 @@ export async function shopAnswer(q: ShopQuery, locale: Locale): Promise<ShopAnsw
     text: `${head.trim()} ${L(locale, "Como as peças são únicas, a disponibilidade pode mudar.", "As pieces are unique, availability can change.")}${count > 4 ? L(locale, " Aqui estão algumas:", " Here are some:") : ""}`,
     cards: list.slice(0, 4).map((p) => card(p, locale)),
     more: href ? { label: L(locale, `Ver todas (${count})`, `See all (${count})`), href } : null,
-    chips: children.slice(0, 8),
+    chips: children.length ? children.slice(0, 8) : refineChips(shown, list, locale),
     empty: false,
   };
 }
