@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, gt, gte, lt, notExists, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, isNotNull, lt, notExists, or, sql } from "drizzle-orm";
 import type { ChatAction, Topic } from "@/data/assistant";
 import { whatsappLink } from "@/data/site";
 import type { Locale } from "@/types";
@@ -262,9 +262,12 @@ export const inbox = () => conversations(true);
 export async function conversations(waiting: boolean) {
   await forgetOldMessages();
   const db = await getDb();
+  // EN: Site conversations reach the team only from signed-in customers (owner 2026-12-12); WhatsApp always.
+  // PT: As conversas do site só chegam à equipa de clientes com sessão (dona 12-12-2026); o WhatsApp sempre.
+  const known = or(eq(chatConversations.channel, "whatsapp"), isNotNull(chatConversations.customerId));
   const rows = waiting
-    ? await db.select().from(chatConversations).where(eq(chatConversations.needsTeam, true)).orderBy(desc(chatConversations.lastMessageAt)).limit(50)
-    : await db.select().from(chatConversations).orderBy(desc(chatConversations.lastMessageAt)).limit(80);
+    ? await db.select().from(chatConversations).where(and(eq(chatConversations.needsTeam, true), known)).orderBy(desc(chatConversations.lastMessageAt)).limit(50)
+    : await db.select().from(chatConversations).where(known).orderBy(desc(chatConversations.lastMessageAt)).limit(80);
   const out = [];
   for (const c of rows) {
     const msgs = await db.select().from(chatMessages).where(eq(chatMessages.conversationId, c.id)).orderBy(desc(chatMessages.createdAt)).limit(30);
