@@ -22,6 +22,13 @@ import styles from "./ChatWidget.module.css";
 
 type Msg = { id: string; from: "customer" | "bot" | "team"; text: string; action: ChatAction | null; at: string };
 const KEY = "eterna.chat";
+/** EN: A message's time: "14:05", or "12/12 14:05" on another day. PT: A hora de cada mensagem. */
+function when(at: string) {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${time}`;
+}
 
 export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
   const { dict, locale } = useI18n();
@@ -205,6 +212,11 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           <div key={m.id} className={styles.item} data-id={m.id}>
             {m.from === "team" && <span className={styles.who}>{t.team}</span>}
             <div className={m.from === "customer" ? styles.me : m.from === "team" ? styles.team : styles.bot}>{m.text}</div>
+            {m.at && (
+              <time className={styles.time} data-me={m.from === "customer" || undefined} dateTime={m.at}>
+                {when(m.at)}
+              </time>
+            )}
             {!!m.action?.cards?.length && (
               <div className={styles.cards}>
                 {m.action.cards.map((p) => (
@@ -239,24 +251,30 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
             )}
           </div>
         ))}
-        {unsure && !human && (
-          <div className={styles.actions}>
-            <button type="button" className={styles.act} onClick={() => void ask(t.humanAsk)}>
-              {t.human}
-            </button>
-          </div>
-        )}
-        {human && (
+        {/* EN: Talking to a person: always both ways, the site (this window) and WhatsApp (owner 2026-12-12).
+            PT: Falar com uma pessoa: sempre as duas vias, o site (esta janela) e o WhatsApp (dona 12-12-2026). */}
+        {(human || unsure) && !withTeam && (
           <div className={styles.actions} style={{ flexDirection: "column" }}>
+            <button type="button" className={styles.act} onClick={() => void handoff("here")}>
+              <Icon name="monitor" size={15} />
+              {t.here}
+            </button>
             <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
               <Icon name="whatsapp" size={15} />
               {t.whatsapp}
             </button>
-            <button type="button" className={styles.act} onClick={() => void handoff("here")}>
-              <Icon name="mail" size={15} />
-              {t.here}
+            <span className={styles.note}>
+              {t.hereNote} {t.offHours}
+            </span>
+          </div>
+        )}
+        {withTeam && (
+          <div className={styles.actions}>
+            <span className={styles.note}>{t.alsoWhatsapp}</span>
+            <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
+              <Icon name="whatsapp" size={15} />
+              {t.whatsapp}
             </button>
-            <span className={styles.note}>{t.offHours}</span>
           </div>
         )}
       </div>
@@ -267,7 +285,7 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
             {t.menu}
           </button>
         )}
-        {(alwaysHuman || unsure) && !human && !withTeam && (
+        {alwaysHuman && !unsure && !human && !withTeam && (
           <button type="button" className={`${styles.chip} ${styles.hum}`} disabled={busy} onClick={() => void ask(t.humanAsk)}>
             <Icon name="user" size={13} />
             {t.human}

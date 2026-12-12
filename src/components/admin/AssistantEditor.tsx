@@ -327,6 +327,25 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                 <Toggle on={s.waSilence} onChange={(v) => patch({ waSilence: v })} label="Calar o assistente 24 horas" />
                 <span>No WhatsApp, quando a equipa responde, o assistente fica calado 24 horas</span>
               </label>
+              <label className={c.toggleRow}>
+                <Toggle on={!!s.forget} onChange={(v) => patch({ forget: v, forgetDays: s.forgetDays ?? 30 })} label="Apagar mensagens antigas" />
+                <span>Apagar as mensagens das conversas depois de um prazo</span>
+              </label>
+              {s.forget && (
+                <label className={c.field}>
+                  <span className={c.lbl}>Cada mensagem desaparece</span>
+                  <select className={c.select} value={s.forgetDays ?? 30} onChange={(e) => patch({ forgetDays: Number(e.target.value) })}>
+                    {[1, 7, 15, 30, 60, 90, 180, 365].map((d) => (
+                      <option key={d} value={d}>
+                        {d === 1 ? "1 dia" : `${d} dias`} depois da sua hora
+                      </option>
+                    ))}
+                  </select>
+                  <span className={c.help}>
+                    Conta a partir da hora de cada mensagem; a conversa sai quando fica sem mensagens. O que a equipa ensinou ao assistente fica: só a pergunta e a resposta, em Perguntas e respostas.
+                  </span>
+                </label>
+              )}
             </div>
           </section>
 
@@ -512,6 +531,10 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                   >
                     {m.from === "bot" && <span className={c.xsMuted}>Assistente · </span>}
                     {m.text}
+                    <br />
+                    <span className={c.xsMuted} style={{ color: m.from === "team" ? "inherit" : undefined, opacity: m.from === "team" ? 0.7 : undefined }}>
+                      {new Date(m.at).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                    </span>
                   </div>
                 ))}
               </div>

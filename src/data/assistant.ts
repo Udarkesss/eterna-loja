@@ -64,6 +64,14 @@ export interface AssistantSettings {
   teamSat: string;
   offHours: string;
   waSilence: boolean;
+  /**
+   * EN: Messages older than `forgetDays` days are deleted, each by its own time (owner 2026-12-12). What the team
+   *     taught stays: only the question and the answer, in the questions and answers.
+   * PT: As mensagens com mais de `forgetDays` dias são apagadas, cada uma pela sua hora (dona 12-12-2026). O que a
+   *     equipa ensinou fica: só a pergunta e a resposta, nas perguntas e respostas.
+   */
+  forget?: boolean;
+  forgetDays?: number;
   topics: Topic[];
 }
 
@@ -382,6 +390,8 @@ export const ASSISTANT_DEFAULT: AssistantSettings = {
   teamSat: "09:00–14:00",
   offHours: "Obrigada pela mensagem. A equipa responde no dia útil seguinte, a partir das 09:00.",
   waSilence: true,
+  forget: false,
+  forgetDays: 30,
   // EN: Answers of the owner's "Guia de Conteúdo e Atendimento do Chatbot" (2026-11-22). Payments and deliveries are
   //     fixed texts for now (only M-Pesa, transfer and POS; deliveries on request): switch them to the automatic answer
   //     in Gestão → Assistente when the other methods and deliveries are turned on.

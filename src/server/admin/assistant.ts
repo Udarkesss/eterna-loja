@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { AssistantSettings } from "@/data/assistant";
 import { audit } from "../audit";
+import { forgetOldMessages } from "../assistant/chat";
 import { assistantSettings } from "../assistant/engine";
 import { AppError } from "../errors";
 import { setSetting } from "../settings";
@@ -23,6 +24,8 @@ const schema = z.object({
   teamSat: hours,
   offHours: z.string().trim().min(1).max(400),
   waSilence: z.boolean(),
+  forget: z.boolean().optional(),
+  forgetDays: z.number().int().min(1).max(365).optional(),
   topics: z
     .array(
       z.object({
@@ -59,6 +62,9 @@ export async function saveAssistant(staff: StaffContext, input: unknown) {
   const changes = [
     before.site !== parsed.data.site && `Chat no site ${parsed.data.site ? "ligado" : "desligado"}`,
     before.whatsapp !== parsed.data.whatsapp && `Assistente no WhatsApp ${parsed.data.whatsapp ? "ligado" : "desligado"}`,
+    (!!before.forget !== !!parsed.data.forget || (parsed.data.forget && before.forgetDays !== parsed.data.forgetDays)) &&
+      (parsed.data.forget ? `Apagar mensagens com mais de ${parsed.data.forgetDays ?? 30} dias` : "Mensagens guardadas sem prazo"),
   ].filter(Boolean);
+  if (parsed.data.forget) await forgetOldMessages(true);
   await audit({ actor: { type: "staff", id: staff.id, name: staff.name, role: staff.roleName }, action: "Assistente actualizado", detail: changes.join(" · ") || "Perguntas e respostas" });
 }

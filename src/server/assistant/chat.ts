@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, lt, notExists, sql } from "drizzle-orm";
 import type { ChatAction, Topic } from "@/data/assistant";
 import { whatsappLink } from "@/data/site";
 import type { Locale } from "@/types";
@@ -40,6 +40,31 @@ async function byToken(token: string) {
   const db = await getDb();
   const [c] = await db.select().from(chatConversations).where(and(eq(chatConversations.token, token), eq(chatConversations.channel, "site")));
   return c ?? null;
+}
+
+/**
+ * EN: "Apagar mensagens depois de X dias" (Gestão → Assistente): deletes each message older than X days by its own
+ *     time, then the conversations left empty (with the name or phone). At most once an hour per server, on the way.
+ * PT: Apaga cada mensagem com mais de X dias pela sua hora, e depois as conversas que ficaram vazias (com o nome ou
+ *     o telefone). No máximo uma vez por hora em cada servidor, de passagem.
+ */
+let lastForget = 0;
+export async function forgetOldMessages(now = false) {
+  if (!now && Date.now() - lastForget < 60 * 60 * 1000) return;
+  lastForget = Date.now();
+  const s = await assistantSettings();
+  if (!s.forget) return;
+  const cutoff = new Date(Date.now() - (s.forgetDays ?? 30) * 24 * 60 * 60 * 1000);
+  const db = await getDb();
+  await db.delete(chatMessages).where(lt(chatMessages.createdAt, cutoff));
+  await db
+    .delete(chatConversations)
+    .where(
+      and(
+        lt(chatConversations.lastMessageAt, cutoff),
+        notExists(db.select({ id: chatMessages.id }).from(chatMessages).where(eq(chatMessages.conversationId, chatConversations.id))),
+      ),
+    );
 }
 
 /** EN: Memory of the last assistant answer (pieces, answer buttons). PT: Memória da última resposta do assistente. */
@@ -92,6 +117,7 @@ export async function siteMessage(token: string | null, text: string, locale: Lo
   let c = token ? await byToken(token) : null;
   const fresh: ChatMessageDTO[] = [];
   if (!c) {
+  await forgetOldMessages();
     [c] = await db
       .insert(chatConversations)
       .values({ channel: "site", token: randomBytes(24).toString("base64url"), locale, customerId })
@@ -176,6 +202,7 @@ export async function siteMessagesSince(token: string, since: string | null) {
  *     a equipa ou a equipa tenha respondido nas últimas 24 horas.
  */
 export async function whatsappIncoming(phone: string, name: string | null, text: string) {
+  await forgetOldMessages();
   const s = await assistantSettings();
   const db = await getDb();
   const token = `wa:${phone}`;
@@ -217,6 +244,7 @@ export async function whatsappTeamEcho(phone: string, text: string) {
 // ── Back-office / Gestão ──────────────────────────────────────────────
 
 export async function inbox() {
+  await forgetOldMessages();
   const db = await getDb();
   const rows = await db.select().from(chatConversations).where(eq(chatConversations.needsTeam, true)).orderBy(desc(chatConversations.lastMessageAt)).limit(50);
   const out = [];
