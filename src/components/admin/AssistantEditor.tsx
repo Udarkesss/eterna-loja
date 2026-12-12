@@ -22,14 +22,14 @@ export interface InboxItem {
   at: string;
   last: string;
   waiting?: boolean;
+  registered?: boolean;
   messages: Msg[];
 }
 type Browse = { text: string; cards: ChatCard[]; chips: string[]; total: number };
-type Filter = "all" | "waiting" | "site" | "whatsapp";
+type Filter = "all" | "waiting" | "whatsapp";
 const FILTERS: [Filter, string][] = [
   ["all", "Todas"],
   ["waiting", "À espera da equipa"],
-  ["site", "Site"],
   ["whatsapp", "WhatsApp"],
 ];
 interface Stats {
@@ -247,6 +247,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                     </span>
                     <span className={c.small} style={{ flex: 1, minWidth: 0 }}>
                       <b style={{ fontWeight: 500 }}>{x.who}</b>{" "}
+                      {x.registered && <span className={c.tag}>Cliente registada</span>}{" "}
                       <span className={c.xsMuted}>
                         · {stamp(x.at)} · {x.messages.length} mensagens
                       </span>

@@ -30,7 +30,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <main id="main">{children}</main>
       <QuickCart />
       {/* EN: Store assistant (Gestão → Assistente · Chat no site). PT: Assistente da loja. */}
-      {assistant.site && <ChatWidget alwaysHuman={assistant.alwaysHuman} />}
+      {assistant.site && <ChatWidget alwaysHuman={assistant.alwaysHuman} hours={{ week: assistant.teamWeek, sat: assistant.teamSat }} />}
     </>
   );
 }

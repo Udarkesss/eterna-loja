@@ -25,13 +25,13 @@ import { herePath, startSocial, takeSocialStatus } from "./social";
 type Tab = "login" | "register";
 type Way = "email" | "whatsapp" | "google" | "facebook";
 
-export function AuthPanel({ next }: { next: string }) {
+export function AuthPanel({ next, initialTab = "login" }: { next: string; initialTab?: Tab }) {
   const { dict, locale } = useI18n();
   const a = dict.account;
   const router = useRouter();
   const { setCustomer } = useCustomer();
 
-  const [tab, setTab] = useState<Tab>("login");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [view, setView] = useState<"form" | "forgot" | "reset">("form");
   const [way, setWay] = useState<Way>("email");
   const [waStep, setWaStep] = useState(1);

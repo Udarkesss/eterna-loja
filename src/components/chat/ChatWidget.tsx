@@ -30,7 +30,7 @@ function when(at: string) {
   return d.toDateString() === new Date().toDateString() ? time : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${time}`;
 }
 
-export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
+export function ChatWidget({ alwaysHuman, hours }: { alwaysHuman: boolean; hours: { week: string; sat: string } }) {
   const { dict, locale } = useI18n();
   const t = dict.chat;
   const [open, setOpen] = useState(false);
@@ -44,6 +44,8 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
   const [unsure, setUnsure] = useState(false);
   const [withTeam, setWithTeam] = useState(false);
   const [error, setError] = useState(false);
+  // EN: Only customers with an account talk to the team (owner 2026-12-12). PT: Só clientes com conta falam com a equipa.
+  const [signIn, setSignIn] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   // EN: After sending, the customer's message goes to the top and the answer is read by scrolling down (owner
@@ -150,7 +152,11 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
       win?.close();
       return setError(true);
     }
-    const { data } = (await r.json()) as { data: { messages: Msg[]; whatsappUrl?: string } };
+    const { data } = (await r.json()) as { data: { messages: Msg[]; whatsappUrl?: string; signIn?: boolean } };
+    if (data.signIn) {
+      win?.close();
+      return setSignIn(true);
+    }
     if (data.whatsappUrl && win) win.location.href = data.whatsappUrl;
     setLog((l) => [...l, ...data.messages]);
     if (mode === "here") {
@@ -159,6 +165,11 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
       input.current?.focus();
     }
   };
+
+  // EN: The team's days and hours (Gestão → Assistente), in a balloon over the buttons that lead to a person.
+  // PT: Dias e horas da equipa, num balão sobre os botões que levam a uma pessoa.
+  const here = typeof window === "undefined" ? `/${locale}` : window.location.pathname + window.location.search;
+  const hoursText = `${t.hoursTitle} · ${[hours.week && t.hoursWeek.replace("{h}", hours.week), hours.sat && t.hoursSat.replace("{h}", hours.sat)].filter(Boolean).join(" · ")}`;
 
   const restart = () => {
     setToken(null);
@@ -255,26 +266,53 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
             PT: Falar com uma pessoa: sempre as duas vias, o site (esta janela) e o WhatsApp (dona 12-12-2026). */}
         {(human || unsure) && !withTeam && (
           <div className={styles.actions} style={{ flexDirection: "column" }}>
-            <button type="button" className={styles.act} onClick={() => void handoff("here")}>
-              <Icon name="monitor" size={15} />
-              {t.here}
-            </button>
-            <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
-              <Icon name="whatsapp" size={15} />
-              {t.whatsapp}
-            </button>
-            <span className={styles.note}>
-              {t.hereNote} {t.offHours}
-            </span>
+            {signIn ? (
+              <>
+                <span className={styles.note}>{t.signInAsk}</span>
+                <span className={styles.actions}>
+                  <Link href={`/${locale}/sign-in?next=${encodeURIComponent(here)}`} className={styles.act}>
+                    <Icon name="user" size={15} />
+                    {t.signIn}
+                  </Link>
+                  <Link href={`/${locale}/sign-in?tab=register&next=${encodeURIComponent(here)}`} className={styles.act}>
+                    {t.register}
+                  </Link>
+                </span>
+              </>
+            ) : (
+              <>
+                <Tip text={hoursText}>
+                  <button type="button" className={styles.act} onClick={() => void handoff("here")}>
+                    <Icon name="monitor" size={15} />
+                    {t.here}
+                  </button>
+                </Tip>
+                <Tip text={hoursText}>
+                  <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
+                    <Icon name="whatsapp" size={15} />
+                    {t.whatsapp}
+                  </button>
+                </Tip>
+                <span className={styles.hoursLine}>
+                  <Icon name="clock" size={12} />
+                  {hoursText}
+                </span>
+                <span className={styles.note}>
+                  {t.hereNote} {t.offHours}
+                </span>
+              </>
+            )}
           </div>
         )}
         {withTeam && (
           <div className={styles.actions}>
             <span className={styles.note}>{t.alsoWhatsapp}</span>
-            <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
-              <Icon name="whatsapp" size={15} />
-              {t.whatsapp}
-            </button>
+            <Tip text={hoursText}>
+              <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
+                <Icon name="whatsapp" size={15} />
+                {t.whatsapp}
+              </button>
+            </Tip>
           </div>
         )}
       </div>
@@ -286,10 +324,12 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           </button>
         )}
         {alwaysHuman && !unsure && !human && !withTeam && (
-          <button type="button" className={`${styles.chip} ${styles.hum}`} disabled={busy} onClick={() => void ask(t.humanAsk)}>
-            <Icon name="user" size={13} />
-            {t.human}
-          </button>
+          <Tip text={hoursText}>
+            <button type="button" className={`${styles.chip} ${styles.hum}`} disabled={busy} onClick={() => void ask(t.humanAsk)}>
+              <Icon name="user" size={13} />
+              {t.human}
+            </button>
+          </Tip>
         )}
       </div>
       {error && (
@@ -313,5 +353,20 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
         {t.restart}
       </button>
     </div>
+  );
+}
+
+/**
+ * EN: A small balloon over a button on hover or keyboard focus; on phones (no hover) the hours show as a line instead.
+ * PT: Um balão pequeno sobre um botão ao passar o rato ou com o teclado; no telemóvel as horas aparecem numa linha.
+ */
+function Tip({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <span className={styles.tipWrap}>
+      {children}
+      <span role="tooltip" className={styles.tip}>
+        {text}
+      </span>
+    </span>
   );
 }

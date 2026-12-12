@@ -5,7 +5,7 @@ import type { ChatAction, Topic } from "@/data/assistant";
 import { whatsappLink } from "@/data/site";
 import type { Locale } from "@/types";
 import { getDb } from "../db";
-import { chatConversations, chatMessages } from "../db/schema";
+import { chatConversations, chatMessages, customers } from "../db/schema";
 import { AppError } from "../errors";
 import { setSetting } from "../settings";
 import { answer, assistantSettings, greeting, piecesFor, teamOnline } from "./engine";
@@ -152,23 +152,31 @@ export async function siteMessage(token: string | null, text: string, locale: Lo
  * PT: "Falar com uma pessoa": deixar mensagem aqui (a equipa responde nesta janela) ou continuar no WhatsApp (a conversa
  *     vai como primeira mensagem, para não repetir nada).
  */
-export async function siteHandoff(token: string, mode: "here" | "whatsapp", name?: string): Promise<{ messages: ChatMessageDTO[]; whatsappUrl?: string }> {
+/**
+ * EN: "Falar com uma pessoa" (site or WhatsApp) is for signed-in customers only (owner 2026-12-12): a visitor is asked
+ *     to sign in or create an account; the team sees the account's name.
+ * PT: "Falar com uma pessoa" (site ou WhatsApp) só para clientes com sessão (dona 12-12-2026): a visitante é
+ *     convidada a entrar ou criar conta; a equipa vê o nome da conta.
+ */
+export async function siteHandoff(
+  token: string,
+  mode: "here" | "whatsapp",
+  customer: { id: string; name: string } | null,
+): Promise<{ messages: ChatMessageDTO[]; whatsappUrl?: string; signIn?: boolean }> {
   const s = await assistantSettings();
   const c = await byToken(token);
   if (!c) throw new AppError("NOT_FOUND", "Conversation not found", 404);
+  if (!customer) return { messages: [], signIn: true };
   const db = await getDb();
   const pt = c.locale === "pt";
   if (mode === "whatsapp") {
     const rows = await db.select().from(chatMessages).where(eq(chatMessages.conversationId, c.id)).orderBy(asc(chatMessages.createdAt));
     const asked = rows.filter((m) => m.sender === "customer").map((m) => `• ${m.text}`).slice(-5);
     const text = [pt ? "Olá, vim do chat do site da Eterna." : "Hello, I come from the Eterna website chat.", ...asked].join("\n");
-    await db.update(chatConversations).set({ handedOff: true }).where(eq(chatConversations.id, c.id));
+    await db.update(chatConversations).set({ handedOff: true, customerId: customer.id, name: customer.name }).where(eq(chatConversations.id, c.id));
     return { messages: [], whatsappUrl: whatsappLink(text) };
   }
-  await db
-    .update(chatConversations)
-    .set({ needsTeam: true, handedOff: true, name: name?.trim().slice(0, 60) || c.name })
-    .where(eq(chatConversations.id, c.id));
+  await db.update(chatConversations).set({ needsTeam: true, handedOff: true, name: customer.name, customerId: customer.id }).where(eq(chatConversations.id, c.id));
   const online = teamOnline(s);
   const text = online
     ? pt
@@ -260,12 +268,15 @@ export async function conversations(waiting: boolean) {
   const out = [];
   for (const c of rows) {
     const msgs = await db.select().from(chatMessages).where(eq(chatMessages.conversationId, c.id)).orderBy(desc(chatMessages.createdAt)).limit(30);
+    const [account] = c.customerId ? await db.select({ name: customers.name }).from(customers).where(eq(customers.id, c.customerId)) : [];
+    const name = account?.name || c.name;
     const lastCustomer = msgs.find((m) => m.sender === "customer");
     const askedHuman = lastCustomer && /pessoa|humano|alguem|alguém|person|human|someone/i.test(lastCustomer.text);
     out.push({
       id: c.id,
       channel: c.channel,
-      who: c.channel === "whatsapp" && c.phone ? `+${c.phone.slice(0, 3)} ${c.phone.slice(3, 5)} ••• ${c.phone.slice(-2)}` : `Site${c.name ? ` · ${c.name}` : ""}`,
+      who: name || (c.channel === "whatsapp" && c.phone ? `+${c.phone.slice(0, 3)} ${c.phone.slice(3, 5)} ••• ${c.phone.slice(-2)}` : "Visitante do site, sem nome"),
+      registered: !!account,
       phone: c.phone,
       at: c.lastMessageAt.toISOString(),
       waiting: c.needsTeam,

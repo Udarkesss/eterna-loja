@@ -13,7 +13,7 @@ export const metadata = { title: "Assistente" };
 export default async function AssistantPage() {
   await requireStaffPage("content");
   const [settings, stats, items, everything, wa, delivery] = await Promise.all([assistantSettings(), assistantStats(), inbox(), conversations(false), storeWhatsappNumber(), deliveryEnabled()]);
-  const item = (x: (typeof items)[number]) => ({ id: x.id, channel: x.channel, who: x.who, at: x.at, last: x.last, waiting: x.waiting, messages: x.messages.map((m) => ({ id: m.id, from: m.from, text: m.text, at: m.at })) });
+  const item = (x: (typeof items)[number]) => ({ id: x.id, channel: x.channel, who: x.who, at: x.at, last: x.last, waiting: x.waiting, registered: x.registered, messages: x.messages.map((m) => ({ id: m.id, from: m.from, text: m.text, at: m.at })) });
   const waNumber = `+${wa.slice(0, 3)} ${wa.slice(3, 5)} ${wa.slice(5, 8)} ${wa.slice(8)}`;
   return (
     <>

@@ -9,7 +9,7 @@ import { resolveLocale } from "@/i18n/params";
 import { currentCustomer } from "@/server/accounts";
 import styles from "./sign-in.module.css";
 
-type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string }> };
+type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ next?: string; tab?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: getDictionary(await resolveLocale(params)).account.tabs.login, robots: { index: false } };
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SignInPage({ params, searchParams }: Props) {
   const locale = await resolveLocale(params);
   const dict = getDictionary(locale);
-  const { next } = await searchParams;
+  const { next, tab } = await searchParams;
   // EN: Only local paths, never another site. PT: Só caminhos locais, nunca outro site.
   const target = next && /^\/(pt|en)(\/|$)/.test(next) ? next : `/${locale}/account`;
   if (await currentCustomer()) redirect(target);
@@ -45,7 +45,8 @@ export default async function SignInPage({ params, searchParams }: Props) {
             <RichText text={dict.account.welcome} />
           </h1>
         </div>
-        <AuthPanel next={target} />
+        {/* EN: ?tab=register opens "Criar conta" (from the chat). PT: ?tab=register abre "Criar conta" (do chat). */}
+        <AuthPanel next={target} initialTab={tab === "register" ? "register" : "login"} />
       </div>
     </main>
   );
