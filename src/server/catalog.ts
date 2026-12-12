@@ -15,12 +15,12 @@ import { categories, orderLines, orders, productCategories, productImages, produ
  *     por isso uma cache ou um motor de pesquisa podem ser juntados mais tarde sem mexer nas páginas.
  */
 
-type CategoryRow = typeof categories.$inferSelect;
+export type CategoryRow = typeof categories.$inferSelect;
 
 // ── Categories / Categorias ──────────────────────────────────────────
 
 /** EN: All categories, read once per request. PT: Todas as categorias, lidas uma vez por pedido. */
-const loadCategories = cache(async (): Promise<CategoryRow[]> => {
+export const loadCategories = cache(async (): Promise<CategoryRow[]> => {
   const db = await getDb();
   return db.select().from(categories).orderBy(asc(categories.position));
 });

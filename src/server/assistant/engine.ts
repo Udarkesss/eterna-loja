@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { ASSISTANT_DEFAULT, norm, type AssistantSettings, type Topic } from "@/data/assistant";
+import { ASSISTANT_DEFAULT, menuChips, norm, type AssistantSettings, type ChatCard, type Topic } from "@/data/assistant";
 import { BRIDAL_DEFAULT } from "@/data/bridal";
 import { formatMZN } from "@/lib/format";
 import { productHref } from "@/lib/links";
@@ -8,9 +8,11 @@ import type { Locale } from "@/types";
 import { listProducts } from "../catalog";
 import { deliveryEnabled, enabledPaymentMethods, listStores } from "../content";
 import { getDb } from "../db";
-import { orders } from "../db/schema";
+import { getContacts } from "../contacts";
+import { orders, products } from "../db/schema";
 import { reservationSettings } from "../reservations";
 import { getSetting } from "../settings";
+import { isShopQuery, namedPieces, readShopQuery, sameWord, shopAnswer } from "./shop";
 
 /**
  * EN: The assistant's answers (design V3-Chat): words that ask for a person, an order number, a piece code, then the
@@ -28,6 +30,8 @@ export interface Answer {
   action?: { label: string; href: string };
   human?: boolean;
   miss?: boolean;
+  cards?: ChatCard[];
+  chips?: string[];
 }
 
 const L = (locale: Locale, pt: string, en: string) => (locale === "pt" ? pt : en);
@@ -74,11 +78,44 @@ export const humanText = (s: AssistantSettings, locale: Locale) =>
  *     a word ("reserv" → "reservar").
  * PT: Palavras curtas têm de ser palavras inteiras; as mais longas podem começar uma palavra.
  */
-function matches(n: string, word: string) {
+function matches(n: string, word: string, exact = false) {
   const w = norm(word).trim();
   if (!w) return false;
   const esc = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(w.length <= 2 ? `(^|[^a-z0-9])${esc}([^a-z0-9-]|$)` : `(^|[^a-z0-9])${esc}`).test(n);
+  if (new RegExp(w.length <= 2 ? `(^|[^a-z0-9])${esc}([^a-z0-9-]|$)` : `(^|[^a-z0-9])${esc}`).test(n)) return true;
+  // EN: One typo or a plural forgiven in longer single words ("horaro", "devolucoes"). PT: Um erro ou plural perdoado.
+  return !exact && w.length >= 5 && !/[^a-z]/.test(w) && sameWord(n, w);
+}
+
+// EN: Frequent questions of the menu (those of the old chat and more). PT: Perguntas frequentes do menu.
+const FAQ = (locale: Locale) =>
+  locale === "pt"
+    ? ["Onde ficam as lojas?", "Qual é o horário?", "É preciso marcação?", "Que tamanhos têm?", "Posso reservar uma peça?", "Que formas de pagamento aceitam?", "Fazem trocas ou devoluções?", "Fazem entregas?", "Como funciona a prova de noiva?", "Têm estacionamento?"]
+    : ["Where are the stores?", "What are the opening hours?", "Do I need an appointment?", "What sizes do you have?", "Can I reserve a piece?", "Which payments do you accept?", "Do you accept exchanges or returns?", "Do you deliver?", "How does a bridal fitting work?", "Is there parking?"];
+
+// EN: Topics about the pieces themselves: a question that also names pieces ("vestido azul") is answered with pieces.
+// PT: Temas sobre as próprias peças: se a pergunta também nomeia peças ("vestido azul"), responde-se com peças.
+const ABOUT_PIECES = new Set(["preco", "tamanho", "disponibilidade", "colecoes", "plus-size", "marcas", "acessorios"]);
+// EN: Words that name a piece or an occasion more than a service ("noiva" in "vestido de noiva"). PT: Palavras fracas.
+const WEAK = new Set(["noiva", "casamento", "bridal", "festa", "executiva", "cerimonia", "gala", "madrinha", "convidada", "noivado", "showroom", "sapato", "sapatos", "carteira", "pochette"]);
+
+async function contactsAnswer(locale: Locale): Promise<Answer> {
+  const c = await getContacts();
+  const on = c.channels.filter((x) => x.on);
+  const wa = on.find((x) => x.whatsapp);
+  const phones = on.filter((x) => x.kind === "phone" && !x.whatsapp).map((x) => `${x.label}: ${x.value}`);
+  const mails = on.filter((x) => x.kind === "email").map((x) => x.value);
+  const social = c.social.filter((x) => x.on).map((x) => x.handle);
+  const parts = [
+    wa ? `WhatsApp: ${wa.value}` : "",
+    phones.join(" · "),
+    mails.length ? `E-mail: ${mails.join(", ")}` : "",
+    social.length ? `${L(locale, "Redes sociais", "Social media")}: ${[...new Set(social)].join(", ")}` : "",
+  ].filter(Boolean);
+  return {
+    text: L(locale, `Pode falar connosco por: ${parts.join(". ")}.`, `You can reach us on: ${parts.join(". ")}.`),
+    action: wa ? { label: L(locale, "Abrir o WhatsApp", "Open WhatsApp"), href: "/api/v1/whatsapp" } : undefined,
+  };
 }
 
 /** EN: Piece codes in the text ("M164", "SUIT311", "8G1L7"). PT: Códigos de peça no texto. */
@@ -217,8 +254,14 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
 
   if (has(HUMAN)) return { human: true, text: humanText(settings, locale) };
 
+  if (/^\s*(menu|inicio|voltar|start|home)\s*$/.test(n)) return { text: L(locale, "O que pretende explorar?", "What would you like to explore?"), chips: menuChips(locale) };
+  if (has(["perguntas frequentes", "pergunta frequente", "faq", "duvidas frequentes", "frequent questions"]))
+    return { text: L(locale, "Perguntas frequentes: escolha uma.", "Frequent questions: choose one."), chips: FAQ(locale) };
+
   const ord = text.toUpperCase().match(/ET-\d{4}-\d{3,5}/);
   if (ord && topic("order")) return orderAnswer(ord[0], locale);
+
+  if (has(["whatsapp", "e-mail", "email", "telefone", "telemovel", "contacto", "contactos", "contato", "ligar", "instagram", "facebook", "tiktok", "redes sociais", "phone number", "contact"])) return contactsAnswer(locale);
 
   const codes = codesIn(text);
   if (codes.length && (topic("price") || topic("stock"))) {
@@ -227,30 +270,72 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
       const a = await pieceAnswer(code, locale, has(stockWords) && !has(topic("price")?.keywords ?? []));
       if (a) return a;
     }
+    // EN: A real code of the store that is not shown (sold, or still without photo). PT: Código real que não aparece.
+    const db = await getDb();
+    const [hidden] = await db.select({ code: products.code }).from(products).where(eq(products.code, codes[0]));
+    if (hidden)
+      return {
+        miss: true,
+        text: L(
+          locale,
+          `A peça ${hidden.code} não está visível no site neste momento: pode já ter sido vendida ou ainda estar a ser fotografada. A nossa equipa confirma consigo.`,
+          `Piece ${hidden.code} is not shown on the site right now: it may be sold or still being photographed. Our team will check for you.`,
+        ),
+      };
   }
 
   // EN: The question whose matched word is the most specific (longest) wins: "m-pesa" beats "M". PT: Ganha a palavra
   //     mais específica (mais longa).
-  let best: { t: Topic; score: number } | null = null;
+  let best: { t: Topic; score: number; words: string[] } | null = null;
   for (const x of topics) {
-    const score = Math.max(0, ...x.keywords.filter((w) => matches(n, w)).map((w) => norm(w).length));
-    if (score && (!best || score > best.score)) best = { t: x, score };
+    const words = x.keywords.filter((w) => matches(n, w));
+    const score = Math.max(0, ...words.map((w) => norm(w).length));
+    if (score && (!best || score > best.score)) best = { t: x, score, words: x.keywords.filter((w) => matches(n, w, true)) };
+  }
+
+  // EN: Pieces asked for ("vestido longo preto tamanho M", "Alexandra"). PT: Peças pedidas.
+  const q = await readShopQuery(text, locale);
+  // EN: A service question wins only with an exact, strong word ("prova de noiva"; not "macacoes" ≈ "marcacoes").
+  // PT: Uma pergunta de serviço só ganha com uma palavra exacta e forte.
+  const service = best && !ABOUT_PIECES.has(best.t.id) && best.t.kind !== "price" && best.t.kind !== "stock" && best.words.some((w) => !WEAK.has(norm(w).trim()));
+  if (!service && q.names.length) {
+    const named = await namedPieces(q.names, locale);
+    if (named) return { text: named.text, cards: named.cards, action: named.more ?? undefined };
+    if (q.proper.length)
+      return {
+        miss: true,
+        text: L(
+          locale,
+          `Não encontro nenhuma peça com o nome «${q.proper[0][0].toUpperCase()}${q.proper[0].slice(1)}» no site: as peças aparecem pela referência (por exemplo 44249). Diga-me a referência, ou descreva a peça (tipo, cor, tamanho), e procuro.`,
+          `I can't find a piece named "${q.proper[0]}" on the site: pieces are listed by reference (e.g. 44249). Tell me the reference, or describe the piece (type, colour, size), and I'll look.`,
+        ),
+      };
+  }
+  if (!service && isShopQuery(q)) {
+    const r = await shopAnswer(q, locale);
+    return { text: r.text, cards: r.cards, action: r.more ?? undefined, chips: r.chips.length ? r.chips : undefined };
   }
   if (best) return topicAnswer(best.t, text, locale);
 
   if (has(HELLO))
     return {
-      text: L(locale, "Olá! Em que posso ajudar? Pode perguntar por preços, tamanhos, reservas, pagamentos, provas de noiva ou encomendas.", "Hello! How can I help? You can ask about prices, sizes, reservations, payments, bridal fittings or orders."),
+      text: L(
+        locale,
+        "Olá! Em que posso ajudar? Pode escrever o que procura (por exemplo «vestido longo azul tamanho M») ou escolher abaixo.",
+        "Hello! How can I help? Write what you are looking for (e.g. \"long blue dress size M\") or choose below.",
+      ),
+      chips: menuChips(locale),
     };
 
-  // EN: Hand-off message of the owner's guide. PT: Mensagem de encaminhamento do guia da dona.
+  // EN: Not understood: suggest how to ask; the team is offered after a few. PT: Não percebido: sugerir como perguntar.
   return {
     miss: true,
     text: L(
       locale,
-      "Para lhe dar uma informação correcta, será necessário confirmar este detalhe com a nossa equipa. Será um prazer ajudá-la: prefere falar com uma pessoa?",
-      "To give you the right information, we need to confirm this with our team. We'll be happy to help: would you like to talk to a person?",
+      "Não tenho a certeza de ter percebido. Pode escrever de outra forma (por exemplo «vestido de festa vermelho tamanho M», «horário» ou «reservas») ou escolher no menu. Se preferir, uma pessoa da equipa responde.",
+      "I'm not sure I understood. Try other words (e.g. \"red party dress size M\", \"opening hours\" or \"reservations\") or choose from the menu. If you prefer, a person from the team will answer.",
     ),
+    chips: menuChips(locale),
   };
 }
 

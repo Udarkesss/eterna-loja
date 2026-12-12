@@ -1,7 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { menuChips, type ChatAction } from "@/data/assistant";
 import { useBackToClose } from "@/lib/useBackToClose";
 import { Icon } from "@/components/ui/Icon";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -11,13 +13,14 @@ import styles from "./ChatWidget.module.css";
  * EN: The store assistant of design V3-Chat: a round button at the bottom right of every store page opens the window
  *     ("Assistente Eterna · Responde já"). It answers at once with the site's data and passes the conversation to a
  *     person when asked or when it doesn't know ("Continuar no WhatsApp" / "Deixar mensagem aqui"). The conversation
- *     stays in this browser; the team's replies appear in the window.
+ *     stays in this browser; the team's replies appear in the window. Like the old eterna.co.mz chat it has a menu of
+ *     buttons (owner 2026-12-12), and answers with pieces (photo, price) when the customer asks for them.
  * PT: O assistente da loja do V3: um botão redondo no canto inferior direito abre a janela. Responde logo com os dados
  *     do site e passa a conversa a uma pessoa quando a cliente pede ou quando não sabe. A conversa fica neste browser;
  *     as respostas da equipa aparecem na janela.
  */
 
-type Msg = { id: string; from: "customer" | "bot" | "team"; text: string; action: { label: string; href: string } | null; at: string };
+type Msg = { id: string; from: "customer" | "bot" | "team"; text: string; action: ChatAction | null; at: string };
 const KEY = "eterna.chat";
 
 export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
@@ -145,14 +148,6 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
     } catch {}
   };
 
-  const chips = [
-    ["price", t.chips.price, t.questions.price],
-    ["sizes", t.chips.sizes, t.questions.sizes],
-    ["reserve", t.chips.reserve, t.questions.reserve],
-    ["fitting", t.chips.fitting, t.questions.fitting],
-    ["order", t.chips.order, t.questions.order],
-  ] as const;
-
   if (!open)
     return (
       <button ref={fab} type="button" className={styles.fab} aria-label={t.open} onClick={() => setOpen(true)}>
@@ -161,7 +156,8 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
     );
 
   // EN: Newest at the bottom (the list is reversed with column-reverse). PT: As mais recentes em baixo.
-  const shown = [{ id: "hello", from: "bot" as const, text: t.greeting, action: null, at: "" }, ...log];
+  const shown: Msg[] = [{ id: "hello", from: "bot", text: t.greeting, action: { label: "", href: "", chips: menuChips(locale) }, at: "" }, ...log];
+  const lastId = shown[shown.length - 1].id;
   return (
     <div className={styles.window} role="dialog" aria-label={t.title}>
       <div className={styles.head}>
@@ -212,24 +208,48 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           <div key={m.id} className={styles.item}>
             {m.from === "team" && <span className={styles.who}>{t.team}</span>}
             <div className={m.from === "customer" ? styles.me : m.from === "team" ? styles.team : styles.bot}>{m.text}</div>
-            {m.action && (
+            {!!m.action?.cards?.length && (
+              <div className={styles.cards}>
+                {m.action.cards.map((p) => (
+                  <Link key={p.slug} href={p.href} className={styles.card}>
+                    {p.image ? <Image src={p.image} alt="" width={56} height={72} sizes="56px" className={styles.cardImg} /> : <span className={styles.cardImg} />}
+                    <span className={styles.cardText}>
+                      <span className={styles.cardTitle}>{p.title}</span>
+                      <span className={styles.cardPrice}>
+                        {p.price}
+                        {p.was && <s>{p.was}</s>}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {m.action?.href && (
               <Link href={m.action.href} className={styles.act}>
                 {m.action.label}
                 <Icon name="arrowRight" size={14} />
               </Link>
             )}
+            {/* EN: Quick replies only under the latest message. PT: Respostas rápidas só na última mensagem. */}
+            {m.id === lastId && !!m.action?.chips?.length && !withTeam && (
+              <div className={styles.replies}>
+                {m.action.chips.map((c) => (
+                  <button key={c} type="button" className={styles.chip} disabled={busy} onClick={() => void ask(c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>
       <div className={styles.chips}>
-        {chips.map(([k, label, q]) => (
-          <button key={k} type="button" className={styles.chip} disabled={busy} onClick={() => void ask(q)}>
-            {label}
+        {lastId !== "hello" && !withTeam && (
+          <button type="button" className={styles.chip} disabled={busy} onClick={() => void ask(t.menu)}>
+            <Icon name="menu" size={13} />
+            {t.menu}
           </button>
-        ))}
-        <button type="button" className={styles.chip} onClick={() => input.current?.focus()}>
-          {t.chips.other}
-        </button>
+        )}
         {(alwaysHuman || unsure) && !human && !withTeam && (
           <button type="button" className={`${styles.chip} ${styles.hum}`} disabled={busy} onClick={() => void ask(t.humanAsk)}>
             <Icon name="user" size={13} />

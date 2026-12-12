@@ -277,3 +277,60 @@
 :global(body:has([data-overlay])) .fab {
   display: none;
 }
+
+/* EN: Pieces found by the assistant and quick replies (owner 2026-12-12).
+   PT: Peças encontradas pelo assistente e respostas rápidas (dona 12-12-2026). */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 84%;
+}
+.card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink);
+  text-decoration: none;
+}
+.card:hover {
+  border-color: var(--ink);
+}
+.cardImg {
+  width: 56px;
+  height: 72px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--line);
+}
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cardTitle {
+  font-size: 13px;
+  line-height: 17px;
+}
+.cardPrice {
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+}
+.cardPrice s {
+  font-weight: 400;
+  color: var(--muted, #777);
+}
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 92%;
+}

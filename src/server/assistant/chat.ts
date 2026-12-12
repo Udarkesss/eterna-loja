@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
+import type { ChatAction } from "@/data/assistant";
 import { whatsappLink } from "@/data/site";
 import type { Locale } from "@/types";
 import { getDb } from "../db";
@@ -21,7 +22,7 @@ export interface ChatMessageDTO {
   id: string;
   from: "customer" | "bot" | "team";
   text: string;
-  action: { label: string; href: string } | null;
+  action: ChatAction | null;
   at: string;
 }
 
@@ -89,16 +90,15 @@ export async function siteMessage(token: string | null, text: string, locale: Lo
   }
   const a = await answer(text, locale, "site", s);
   const misses = a.miss ? c.misses + 1 : 0;
-  fresh.push(dto(await push(c.id, "bot", a.text, a.action ?? null)));
-  const pass = misses >= s.handoffAfter;
-  if (pass) {
-    fresh.push(dto(await push(c.id, "bot", locale === "pt" ? "Vou passar a conversa à equipa, para não ficar sem resposta." : "I'll pass this conversation to the team so you get an answer.")));
-  }
-  await db
-    .update(chatConversations)
-    .set({ misses, ...(pass ? { needsTeam: true, handedOff: true } : {}) })
-    .where(eq(chatConversations.id, c.id));
-  return { token: c.token, messages: fresh, human: !!a.human || pass, unsure: !!a.miss && !pass, withTeam: pass };
+  const extra = a.action || a.cards?.length || a.chips?.length ? { label: a.action?.label ?? "", href: a.action?.href ?? "", ...(a.cards?.length ? { cards: a.cards } : {}), ...(a.chips?.length ? { chips: a.chips } : {}) } : null;
+  fresh.push(dto(await push(c.id, "bot", a.text, extra)));
+  // EN: The assistant never leaves the customer alone (owner 2026-12-12): after a few questions it did not understand
+  //     it offers the team (WhatsApp or a message here), but the conversation only goes to a person when she chooses.
+  // PT: O assistente nunca deixa a cliente sozinha (dona 12-12-2026): depois de algumas perguntas que não percebeu
+  //     oferece a equipa, mas a conversa só passa a uma pessoa quando ela escolhe.
+  const offer = misses >= s.handoffAfter;
+  await db.update(chatConversations).set({ misses }).where(eq(chatConversations.id, c.id));
+  return { token: c.token, messages: fresh, human: !!a.human || offer, unsure: !!a.miss && !offer, withTeam: false };
 }
 
 /**
@@ -169,10 +169,19 @@ export async function whatsappIncoming(phone: string, name: string | null, text:
   if (silent) return;
   const a = await answer(text, "pt", "whatsapp", s);
   const misses = a.miss ? c.misses + 1 : 0;
-  const pass = !!a.human || misses >= s.handoffAfter;
-  let reply = a.action ? `${a.text}\n${a.action.label}: ${process.env.NEXT_PUBLIC_SITE_URL ?? ""}${a.action.href}` : a.text;
+  const pass = !!a.human;
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  // EN: On WhatsApp the pieces go as lines with their link, the quick replies as a list. PT: Peças como linhas com ligação.
+  let reply = [
+    a.text,
+    ...(a.cards ?? []).map((p) => `• ${p.title} · ${p.price}: ${site}${p.href}`),
+    a.action ? `${a.action.label}: ${site}${a.action.href}` : "",
+    a.chips?.length ? a.chips.map((x) => `– ${x}`).join("\n") : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   if (a.human) reply = `${reply.replace(/ Como prefere continuar\?$/, "")} ${teamOnline(s) ? "Uma pessoa responde já a seguir." : s.offHours}`;
-  else if (pass) reply = `${reply}\nVou passar a conversa à equipa, para não ficar sem resposta.`;
+  else if (misses >= s.handoffAfter) reply = `${reply}\nSe preferir, escreva «pessoa» e uma pessoa da equipa responde.`;
   await push(c.id, "bot", reply);
   await db.update(chatConversations).set({ misses, ...(pass ? { needsTeam: true, handedOff: true } : {}) }).where(eq(chatConversations.id, c.id));
   await sendWhatsapp(phone, reply);

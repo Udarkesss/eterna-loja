@@ -685,15 +685,8 @@ export const en: Dictionary = {
     team: "Eterna team",
     error: "Could not send. Please try again.",
     greeting:
-      "Hello! I'm the Eterna assistant. I can help with prices, sizes, reservations, payments, bridal fittings, opening hours and orders. You can talk to a person from the team at any time.",
-    chips: { price: "Prices", sizes: "Sizes", reserve: "Reservations", fitting: "Bridal fittings", order: "My order", other: "Another question" },
-    questions: {
-      price: "How much does a piece cost?",
-      sizes: "Which size should I choose?",
-      reserve: "Can I reserve a piece?",
-      fitting: "How do I book a bridal fitting?",
-      order: "Where is my order?",
-    },
+      "Hello! I'm the Eterna assistant. Write what you are looking for (e.g. \"long blue dress size M\") or choose below. You can talk to a person from the team at any time.",
+    menu: "Menu",
     humanAsk: "I want to talk to a person",
   },
   campaign: {

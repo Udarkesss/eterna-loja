@@ -15,6 +15,7 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import type { ChatAction } from "@/data/assistant";
 import {
   CATEGORY_KINDS,
   FULFILLMENT_STATUSES,
@@ -926,7 +927,7 @@ export const chatMessages = pgTable(
       .references(() => chatConversations.id, { onDelete: "cascade" }),
     sender: text("sender").$type<"customer" | "bot" | "team">().notNull(),
     text: text("text").notNull(),
-    action: jsonb("action").$type<{ label: string; href: string } | null>(),
+    action: jsonb("action").$type<ChatAction | null>(), // EN: button, pieces, quick replies. PT: botão, peças, respostas rápidas.
     staffUserId: uuid("staff_user_id").references(() => staffUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

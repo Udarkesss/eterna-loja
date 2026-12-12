@@ -284,7 +284,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                 <span>Mostrar sempre “Falar com uma pessoa”</span>
               </label>
               <label className={c.field}>
-                <span className={c.lbl}>Passar à equipa depois de</span>
+                <span className={c.lbl}>Oferecer a equipa (WhatsApp ou mensagem) depois de</span>
                 <select className={c.select} style={{ maxWidth: 240 }} value={s.handoffAfter} onChange={(e) => patch({ handoffAfter: Number(e.target.value) })}>
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n} value={n}>

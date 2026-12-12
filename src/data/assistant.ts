@@ -257,6 +257,34 @@ export const ASSISTANT_DEFAULT: AssistantSettings = {
   topics: GUIDE_TOPICS,
 };
 
+/** EN: A piece shown in the chat. PT: Uma peça mostrada no chat. */
+export interface ChatCard {
+  slug: string;
+  href: string;
+  title: string;
+  price: string;
+  was: string | null;
+  image: string | null;
+}
+
+/**
+ * EN: What comes with a chat message: a button (href empty = none), pieces and quick replies (owner 2026-12-12).
+ * PT: O que acompanha uma mensagem: um botão (href vazio = nenhum), peças e respostas rápidas (dona 12-12-2026).
+ */
+export interface ChatAction {
+  label: string;
+  href: string;
+  cards?: ChatCard[];
+  chips?: string[];
+}
+
+// EN: Menu of the old eterna.co.mz chat (owner 2026-12-12): collections, frequent questions, hours.
+// PT: Menu do chat do eterna.co.mz antigo (dona 12-12-2026): colecções, perguntas frequentes, horário.
+export const menuChips = (locale: "pt" | "en") =>
+  locale === "pt"
+    ? ["Vestidos de noiva", "Roupa de festa", "Roupa executiva", "Modeladores", "Acessórios", "Perguntas frequentes", "Horário e localização"]
+    : ["Wedding dresses", "Party wear", "Office wear", "Shapewear", "Accessories", "Frequent questions", "Hours and location"];
+
 /** EN: Lower case without accents, for matching. PT: Minúsculas sem acentos, para comparar. */
 export const norm = (s: string) =>
   s

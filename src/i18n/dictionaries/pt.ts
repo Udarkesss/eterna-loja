@@ -691,15 +691,8 @@ export const pt = {
     team: "Equipa Eterna",
     error: "Não foi possível enviar. Tente outra vez.",
     greeting:
-      "Olá! Sou o assistente da Eterna. Posso ajudar com preços, tamanhos, reservas, pagamentos, provas de noiva, horário e encomendas. A qualquer momento pode falar com uma pessoa da equipa.",
-    chips: { price: "Preços", sizes: "Tamanhos", reserve: "Reservas", fitting: "Provas de noiva", order: "A minha encomenda", other: "Outra pergunta" },
-    questions: {
-      price: "Quanto custa uma peça?",
-      sizes: "Que tamanho devo escolher?",
-      reserve: "Posso reservar uma peça?",
-      fitting: "Como marco uma prova de noiva?",
-      order: "Onde está a minha encomenda?",
-    },
+      "Olá! Sou o assistente da Eterna. Escreva o que procura (por exemplo «vestido longo azul tamanho M») ou escolha abaixo. A qualquer momento pode falar com uma pessoa da equipa.",
+    menu: "Menu",
     humanAsk: "Quero falar com uma pessoa",
   },
   campaign: {
