@@ -1,13 +1,14 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gt, gte, sql } from "drizzle-orm";
-import type { ChatAction } from "@/data/assistant";
+import type { ChatAction, Topic } from "@/data/assistant";
 import { whatsappLink } from "@/data/site";
 import type { Locale } from "@/types";
 import { getDb } from "../db";
 import { chatConversations, chatMessages } from "../db/schema";
 import { AppError } from "../errors";
-import { answer, assistantSettings, greeting, teamOnline } from "./engine";
+import { setSetting } from "../settings";
+import { answer, assistantSettings, greeting, piecesFor, teamOnline } from "./engine";
 import { sendWhatsapp, whatsappConfigured, whatsappSentThisMonth } from "./whatsapp";
 
 /**
@@ -40,6 +41,24 @@ async function byToken(token: string) {
   const [c] = await db.select().from(chatConversations).where(and(eq(chatConversations.token, token), eq(chatConversations.channel, "site")));
   return c ?? null;
 }
+
+/** EN: Memory of the last assistant answer (pieces, answer buttons). PT: Memória da última resposta do assistente. */
+async function lastContext(conversationId: string) {
+  const db = await getDb();
+  const [m] = await db
+    .select({ action: chatMessages.action })
+    .from(chatMessages)
+    .where(and(eq(chatMessages.conversationId, conversationId), eq(chatMessages.sender, "bot")))
+    .orderBy(desc(chatMessages.createdAt))
+    .limit(1);
+  return m?.action?.ctx ?? null;
+}
+
+/** EN: What is kept with an answer: button, pieces, quick replies, memory. PT: O que fica com uma resposta. */
+const extraOf = (a: Awaited<ReturnType<typeof answer>>): ChatAction | null =>
+  a.action || a.cards?.length || a.chips?.length || a.ctx
+    ? { label: a.action?.label ?? "", href: a.action?.href ?? "", ...(a.cards?.length ? { cards: a.cards } : {}), ...(a.chips?.length ? { chips: a.chips } : {}), ...(a.ctx ? { ctx: a.ctx } : {}) }
+    : null;
 
 /** EN: Too many messages in a minute (abuse). PT: Mensagens a mais num minuto (abuso). */
 async function flooding(conversationId: string) {
@@ -88,10 +107,9 @@ export async function siteMessage(token: string | null, text: string, locale: Lo
     if (!c.needsTeam) await db.update(chatConversations).set({ needsTeam: true }).where(eq(chatConversations.id, c.id));
     return { token: c.token, messages: fresh, human: true, unsure: false, withTeam: true };
   }
-  const a = await answer(text, locale, "site", s);
+  const a = await answer(text, locale, "site", s, await lastContext(c.id));
   const misses = a.miss ? c.misses + 1 : 0;
-  const extra = a.action || a.cards?.length || a.chips?.length ? { label: a.action?.label ?? "", href: a.action?.href ?? "", ...(a.cards?.length ? { cards: a.cards } : {}), ...(a.chips?.length ? { chips: a.chips } : {}) } : null;
-  fresh.push(dto(await push(c.id, "bot", a.text, extra)));
+  fresh.push(dto(await push(c.id, "bot", a.text, extraOf(a))));
   // EN: The assistant never leaves the customer alone (owner 2026-12-12): after a few questions it did not understand
   //     it offers the team (WhatsApp or a message here), but the conversation only goes to a person when she chooses.
   // PT: O assistente nunca deixa a cliente sozinha (dona 12-12-2026): depois de algumas perguntas que não percebeu
@@ -167,7 +185,7 @@ export async function whatsappIncoming(phone: string, name: string | null, text:
   if (!s.whatsapp) return;
   const silent = c.needsTeam || (s.waSilence && c.teamRepliedAt && Date.now() - c.teamRepliedAt.getTime() < 24 * 3600_000);
   if (silent) return;
-  const a = await answer(text, "pt", "whatsapp", s);
+  const a = await answer(text, "pt", "whatsapp", s, await lastContext(c.id));
   const misses = a.miss ? c.misses + 1 : 0;
   const pass = !!a.human;
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -182,7 +200,7 @@ export async function whatsappIncoming(phone: string, name: string | null, text:
     .join("\n");
   if (a.human) reply = `${reply.replace(/ Como prefere continuar\?$/, "")} ${teamOnline(s) ? "Uma pessoa responde já a seguir." : s.offHours}`;
   else if (misses >= s.handoffAfter) reply = `${reply}\nSe preferir, escreva «pessoa» e uma pessoa da equipa responde.`;
-  await push(c.id, "bot", reply);
+  await push(c.id, "bot", reply, a.ctx ? { label: "", href: "", ctx: a.ctx } : null);
   await db.update(chatConversations).set({ misses, ...(pass ? { needsTeam: true, handedOff: true } : {}) }).where(eq(chatConversations.id, c.id));
   await sendWhatsapp(phone, reply);
 }
@@ -219,18 +237,65 @@ export async function inbox() {
   return out;
 }
 
-export async function teamReply(conversationId: string, text: string, staffUserId: string): Promise<{ whatsappUrl?: string; sent: boolean }> {
+/** EN: Pieces the team suggests, seen before sending. PT: Peças que a equipa sugere, vistas antes de enviar. */
+export async function previewPieces(search: string, locale: "pt" | "en" = "pt") {
+  const a = await piecesFor(search, locale);
+  return { text: a.text, cards: a.cards ?? [], more: a.action ?? null };
+}
+
+/**
+ * EN: A team reply. With `search` the reply carries pieces like the assistant's; with `learn` the question and the
+ *     reply become a new question of the assistant (owner 2026-12-12: "a inteligência cresce com as respostas").
+ * PT: Uma resposta da equipa. Com `search` leva peças como as do assistente; com `learn` a pergunta e a resposta
+ *     passam a ser uma pergunta nova do assistente (dona 12-12-2026).
+ */
+export async function teamReply(
+  conversationId: string,
+  text: string,
+  staffUserId: string,
+  opts: { search?: string; learn?: { name: string; keywords: string[] } } = {},
+): Promise<{ whatsappUrl?: string; sent: boolean; learned: Topic | null }> {
   const db = await getDb();
   const [c] = await db.select().from(chatConversations).where(eq(chatConversations.id, conversationId));
   if (!c) throw new AppError("NOT_FOUND", "Conversa não encontrada.", 404);
-  await push(c.id, "team", text, null, staffUserId);
+  const search = opts.search?.trim().slice(0, 120) || "";
+  const pieces = search ? await piecesFor(search, c.locale === "en" ? "en" : "pt") : null;
+  await push(
+    c.id,
+    "team",
+    text,
+    pieces?.cards?.length ? { label: pieces.action?.label ?? "", href: pieces.action?.href ?? "", cards: pieces.cards, ctx: { search } } : null,
+    staffUserId,
+  );
+  let learned: Topic | null = null;
+  const keywords = (opts.learn?.keywords ?? []).map((k) => k.trim().slice(0, 40)).filter(Boolean).slice(0, 6);
+  if (opts.learn && keywords.length) {
+    const s = await assistantSettings();
+    const topic: Topic = {
+      id: `aprendida-${Date.now().toString(36)}`,
+      name: opts.learn.name.trim().slice(0, 80) || keywords.join(" · "),
+      keywords,
+      kind: "custom",
+      text: text.slice(0, 800),
+      site: true,
+      whatsapp: true,
+      on: true,
+      all: true,
+      learned: new Date().toISOString().slice(0, 10),
+      ...(search ? { search } : {}),
+    };
+    await setSetting("assistant", { ...s, topics: [...s.topics, topic].slice(-200) }, staffUserId);
+    learned = topic;
+  }
+  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  const waText = pieces?.cards?.length ? [text, ...pieces.cards.map((p) => `• ${p.title} · ${p.price}: ${site}${p.href}`)].join("\n") : text;
   await db.update(chatConversations).set({ needsTeam: false, teamRepliedAt: new Date(), misses: 0 }).where(eq(chatConversations.id, c.id));
   if (c.channel === "whatsapp" && c.phone) {
     // EN: Through the API when connected; otherwise the WhatsApp app opens with the text. PT: Pela API ou pela app.
-    if (whatsappConfigured()) return { sent: await sendWhatsapp(c.phone, text) };
-    return { sent: false, whatsappUrl: whatsappLink(text, c.phone) };
+    if (whatsappConfigured()) return { sent: await sendWhatsapp(c.phone, waText), learned };
+    return { sent: false, whatsappUrl: whatsappLink(waText, c.phone), learned };
   }
-  return { sent: true };
+  return { sent: true, learned };
 }
 
 /** EN: "Fechar" a conversation without answering here (answered by phone, etc.). PT: Fechar sem responder aqui. */

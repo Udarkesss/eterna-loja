@@ -39,6 +39,8 @@ export interface ShopQuery {
   names: string[];
   /** EN: Names written with a capital ("Alexandra"): surely a model name. PT: Nomes com maiúscula: nome de modelo. */
   proper: string[];
+  /** EN: "fato com saia" → "saia": a detail of the piece's name, not a type. PT: Um detalhe do nome, não um tipo. */
+  detail?: string;
   /** EN: How each name was written ("Verónica"). PT: Como cada nome foi escrito. */
   written: Record<string, string>;
   asksPrice: boolean;
@@ -147,7 +149,11 @@ function parseNumber(raw: string) {
 
 /** EN: Read what the customer is looking for. PT: Ler o que a cliente procura. */
 export async function readShopQuery(text: string, locale: Locale): Promise<ShopQuery> {
-  const n = norm(text);
+  const whole = norm(text);
+  // EN: "fato com saia": the skirt is part of the suit, not the type "Saias". PT: A saia faz parte do fato.
+  const withPart = whole.match(/\bcom (saia|calca|calcas|vestido|calcao|calcoes)\b/);
+  const detail = withPart ? stem(withPart[1]) : undefined;
+  const n = withPart ? whole.replace(withPart[0], " ") : whole;
   const rows = await loadCategories();
   const under = (r: CategoryRow, root: CategoryRow) => {
     for (let p: CategoryRow | undefined = r; p; p = p.parentId ? rows.find((x) => x.id === p!.parentId) : undefined) if (p.id === root.id) return true;
@@ -248,7 +254,7 @@ export async function readShopQuery(text: string, locale: Locale): Promise<ShopQ
     const before = i > 1 && /^\p{Lu}/u.test(raw[i - 1]) && /^\p{Lu}/u.test(w) ? `${raw[i - 1]} ` : "";
     written[norm(w)] = `${before}${w}`;
   });
-  return { types, place, colors, colorWords, letters: [...letters], numbers, priceMin, priceMax, names: names.slice(0, 3), proper, written, asksPrice };
+  return { types, place, colors, colorWords, letters: [...letters], numbers, priceMin, priceMax, names: names.slice(0, 3), proper, written, asksPrice, ...(detail ? { detail } : {}) };
 }
 
 /** EN: Did the customer ask for pieces at all? PT: A cliente pediu peças? */
@@ -285,7 +291,7 @@ async function find(q: ShopQuery, locale: Locale) {
     ...(q.priceMax !== undefined ? { priceMax: q.priceMax } : {}),
   };
   const list = await listProducts(base, locale);
-  return list.filter((p) => p.stock > 0 && sizeFits(p, q));
+  return list.filter((p) => p.stock > 0 && sizeFits(p, q) && (!q.detail || norm(p.name).includes(` com ${q.detail}`)));
 }
 
 /** EN: Words for what was asked: "vestidos longos pretos, tamanho M". PT: Palavras para o que foi pedido. */
@@ -293,6 +299,7 @@ function describe(q: ShopQuery, locale: Locale) {
   const what = typeWord(q.types, locale) ?? (q.place ? "" : L(locale, "peças", "pieces"));
   const where = q.place ? `${what ? " · " : ""}${q.place.name[locale]}` : "";
   const color = q.colors.length ? `, ${q.colors.map((c) => COLOR_NAMES[c][locale === "pt" ? 0 : 1]).join(L(locale, " ou ", " or "))}` : "";
+  const part = q.detail ? ` ${L(locale, "com", "with")} ${q.detail.replace("calca", "calça")}` : "";
   const size = [...q.letters, ...q.numbers].length ? `, ${L(locale, "tamanho", "size")} ${[...q.letters, ...q.numbers].join("/")}` : "";
   const price =
     q.priceMax !== undefined
@@ -300,11 +307,17 @@ function describe(q: ShopQuery, locale: Locale) {
       : q.priceMin !== undefined
         ? `, ${L(locale, "a partir de", "from")} ${formatMZN(q.priceMin, locale).replace(",00", "")}`
         : "";
-  return `${what}${where}${color}${size}${price}`;
+  return `${what}${part}${where}${color}${size}${price}`;
 }
 
 /** EN: Link "Ver todas" with the site filters. PT: Ligação "Ver todas" com os filtros do site. */
 function listHref(q: ShopQuery, locale: Locale, rows: CategoryRow[]) {
+  // EN: "fato com saia preto": the search page finds the name. PT: A pesquisa encontra pelo nome.
+  if (q.detail && q.types.length) {
+    const piece = stem(norm(typeWord(q.types, "pt") ?? "").trim().split(" ")[0] ?? "");
+    const words = [piece, "com", q.detail.replace("calca", "calça").replace("calcao", "calção"), ...q.colors.map((c) => COLOR_NAMES[c][0].split(" ")[0])];
+    return `${localizePath(locale, "/search")}?${new URLSearchParams({ q: words.join(" ") })}`;
+  }
   const params = new URLSearchParams();
   for (const c of q.colors) params.append("color", c);
   for (const l of q.letters) params.append("size", l);
@@ -335,11 +348,13 @@ export async function shopAnswer(q: ShopQuery, locale: Locale): Promise<ShopAnsw
   // EN: Nothing: let go of the size, then the price, then the colour, and say so. PT: Largar tamanho, preço, cor.
   if (!list.length) {
     const tries: [Partial<ShopQuery>, string][] = [
-      [{ letters: [], numbers: [] }, L(locale, "nesse tamanho", "in that size")],
-      [{ letters: [], numbers: [], priceMin: undefined, priceMax: undefined }, L(locale, "nesse tamanho e preço", "in that size and price")],
-      [{ letters: [], numbers: [], priceMin: undefined, priceMax: undefined, colors: [], colorWords: [] }, L(locale, "com essas características", "with those details")],
       [{ place: null }, L(locale, "para essa ocasião", "for that occasion")],
-      [{ letters: [], numbers: [], priceMin: undefined, priceMax: undefined, colors: [], colorWords: [], place: null }, L(locale, "com essas características", "with those details")],
+      [{ detail: undefined }, L(locale, "com esse detalhe", "with that detail")],
+      [{ detail: undefined, letters: [], numbers: [] }, L(locale, "nesse tamanho", "in that size")],
+      [{ detail: undefined, letters: [], numbers: [], priceMin: undefined, priceMax: undefined }, L(locale, "nesse tamanho e preço", "in that size and price")],
+      [{ detail: undefined, letters: [], numbers: [], priceMin: undefined, priceMax: undefined, colors: [], colorWords: [] }, L(locale, "com essas características", "with those details")],
+      [{ detail: undefined, place: null }, L(locale, "para essa ocasião", "for that occasion")],
+      [{ detail: undefined, letters: [], numbers: [], priceMin: undefined, priceMax: undefined, colors: [], colorWords: [], place: null }, L(locale, "com essas características", "with those details")],
     ];
     for (const [change, why] of tries) {
       const next = { ...q, ...change };

@@ -1,5 +1,5 @@
 import { and, count, eq, inArray, isNull, like, notInArray } from "drizzle-orm";
-import { GUIDE_TOPICS, TOPICS_BEFORE_GUIDE, type Topic } from "@/data/assistant";
+import { GUIDE_TOPICS, SITUATION_TOPICS, TOPICS_BEFORE_GUIDE, type Topic } from "@/data/assistant";
 import { CATEGORY_IMAGES, COLLECTION_DETAILS, categoryTree, type CategorySeed } from "@/data/catalog";
 import { HOME_KEYS, heroSlides, homeSections, occasionTiles as tileSeeds } from "@/data/content";
 import { infoSeeds } from "@/data/pages";
@@ -409,6 +409,17 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       if (!row || data?.teamTitle?.pt !== "A nossa equipa") return;
       const en = data.teamTitle.en === "Our team" ? "Our *team*" : data.teamTitle.en;
       await db.update(contentSections).set({ data: { ...data, teamTitle: { pt: "A nossa *equipa*", en } }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+    },
+  },
+  {
+    // EN: Assistant situations (owner 2026-12-12): added to a saved assistant if missing. PT: Situações do assistente.
+    name: "assistente-situacoes",
+    run: async (db) => {
+      const [row] = await db.select().from(settings).where(eq(settings.key, "assistant"));
+      const saved = row?.value as { topics?: Topic[] } | undefined;
+      if (!saved?.topics) return;
+      const topics = [...saved.topics, ...SITUATION_TOPICS.filter((x) => !saved.topics!.some((t) => t.id === x.id))];
+      await db.update(settings).set({ value: { ...saved, topics }, updatedAt: new Date() }).where(eq(settings.key, "assistant"));
     },
   },
 ];

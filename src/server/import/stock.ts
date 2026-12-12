@@ -270,6 +270,30 @@ export function modelOf(desc: string): string | null {
     .slice(0, 60);
 }
 
+/**
+ * EN: Suits written "FATO KASPER (SAIA)": the part goes in the name ("Fato executivo preto com saia"), so the site
+ *     and the assistant can tell a suit with a skirt from one with trousers (owner 2026-12-12).
+ * PT: Fatos escritos "FATO KASPER (SAIA)": a parte vai para o nome, para distinguir fato com saia de fato com calça.
+ */
+const PARTS: Record<string, { pt: string; en: string }> = {
+  SAIA: { pt: "com saia", en: "with skirt" },
+  CALCA: { pt: "com calça", en: "with trousers" },
+  CALCAS: { pt: "com calça", en: "with trousers" },
+  VESTIDO: { pt: "com vestido", en: "with dress" },
+  CALCAO: { pt: "com calção", en: "with shorts" },
+  CALCOES: { pt: "com calção", en: "with shorts" },
+};
+function partOf(lines: StockLine[]) {
+  for (const l of lines) {
+    const m = l.desc.match(/\(([^)]+)\)/);
+    const part = m ? PARTS[fold(m[1])] : undefined;
+    if (part) return part;
+  }
+  return null;
+}
+const withPart = (name: { pt: string; en: string }, part: { pt: string; en: string } | null) =>
+  part && !fold(name.pt).includes(fold(part.pt)) ? { pt: `${name.pt} ${part.pt}`, en: `${name.en} ${part.en}` } : name;
+
 /** EN: The most frequent model of a product's rows. PT: O modelo mais frequente das linhas do produto. */
 function modelOfLines(lines: StockLine[]) {
   const count = new Map<string, number>();
@@ -400,7 +424,7 @@ function buildPlan(lines: StockLine[], data: Loaded) {
     const type = want.sec ? catBySlug.get(`type:${want.sec.types[0]}`) : undefined;
     const p = t.productId ? byCode.get(t.code) : undefined;
     if (!p) {
-      const name = buildName(type?.slug ?? null, t.lines[0].desc, want.colors);
+      const name = withPart(buildName(type?.slug ?? null, t.lines[0].desc, want.colors), partOf(t.lines));
       plan.creates.push({
         key: t.key,
         code: t.code,
@@ -437,6 +461,8 @@ function buildPlan(lines: StockLine[], data: Loaded) {
     }
     const model = modelOfLines(t.lines);
     if (model && p.model !== model) changes.push(`Modelo/marca ${p.model ?? "—"} → ${model}`);
+    const named = withPart(p.name, partOf(t.lines));
+    if (named !== p.name) changes.push(`Nome ${p.name.pt} → ${named.pt}`);
     if (changes.length) plan.updates.push({ key: t.key, code: t.code, name: p.name.pt, section: t.section, changes });
     else plan.unchanged++;
   }
@@ -522,7 +548,7 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
     const type = want.sec ? catBySlug.get(`type:${want.sec.types[0]}`) : undefined;
     const coll = want.sec?.collection ? catBySlug.get(`collection:${want.sec.collection}`) : undefined;
     const storeId = (type && storeOfType.get(type.id)) || fallbackStore;
-    const name = buildName(type?.slug ?? null, t.lines[0].desc, want.colors);
+    const name = withPart(buildName(type?.slug ?? null, t.lines[0].desc, want.colors), partOf(t.lines));
     const single = want.colors.length === 1 ? want.colors[0].key : null;
     await db.transaction(async (tx) => {
       const [p] = await tx
@@ -588,6 +614,8 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
       if (colors.length !== p.colors.length) set.colors = colors;
       const model = modelOfLines(t.lines);
       if (model && p.model !== model) set.model = model;
+      const named = withPart(p.name, partOf(t.lines));
+      if (named !== p.name) set.name = named;
       if (Object.keys(set).length) await tx.update(products).set(set).where(eq(products.id, p.id));
       if (newType) {
         if (currentType) await tx.delete(productCategories).where(and(eq(productCategories.productId, p.id), eq(productCategories.categoryId, currentType.id)));

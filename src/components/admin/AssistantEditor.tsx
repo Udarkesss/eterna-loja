@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { closeChatAction, replyChatAction, saveAssistantAction } from "@/app/gestao/actions/assistant";
-import { TOPIC_SOURCES, type AssistantSettings, type Topic, type TopicKind } from "@/data/assistant";
+import { closeChatAction, previewPiecesAction, replyChatAction, saveAssistantAction } from "@/app/gestao/actions/assistant";
+import { suggestKeywords, TOPIC_SOURCES, type AssistantSettings, type ChatCard, type Topic, type TopicKind } from "@/data/assistant";
 import { Icon } from "@/components/ui/Icon";
 import c from "./AdminV3.module.css";
 import k from "./Collections.module.css";
@@ -66,6 +66,20 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
   const [edit, setEdit] = useState<number | null>(null);
   const [reply, setReply] = useState<InboxItem | null>(null);
   const [text, setText] = useState("");
+  // EN: Pieces suggested with the reply and teaching the assistant (owner 2026-12-12). PT: Peças e ensinar o assistente.
+  const [search, setSearch] = useState("");
+  const [preview, setPreview] = useState<{ text: string; cards: ChatCard[] } | null>(null);
+  const [teach, setTeach] = useState(true);
+  const [words, setWords] = useState("");
+  const openReply = (x: InboxItem) => {
+    const asked = [...x.messages].reverse().find((m) => m.from === "customer")?.text ?? "";
+    setReply(x);
+    setText("");
+    setSearch("");
+    setPreview(null);
+    setTeach(!/pessoa|humano|alguém|alguem|person|human/i.test(asked));
+    setWords(suggestKeywords(asked).join(" · "));
+  };
 
   const patch = (p: Partial<AssistantSettings>) => {
     setS((x) => ({ ...x, ...p }));
@@ -195,6 +209,11 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                     <tr key={x.id}>
                       <td>
                         <b style={{ fontWeight: 500 }}>{x.name}</b>
+                        {x.learned && (
+                          <span className={c.tag} style={{ marginLeft: 6 }}>
+                            Aprendida
+                          </span>
+                        )}
                       </td>
                       <td className={c.small}>{x.keywords.join(" · ")}</td>
                       <td className={c.xsMuted}>{x.kind === "custom" || x.kind === "exchanges" ? x.text.slice(0, 60) + (x.text.length > 60 ? "…" : "") : off ? TOPIC_SOURCES.deliveries : TOPIC_SOURCES[x.kind]}</td>
@@ -261,10 +280,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                   <button
                     type="button"
                     className={`${c.btn} ${c.xs}`}
-                    onClick={() => {
-                      setReply(x);
-                      setText("");
-                    }}
+                    onClick={() => openReply(x)}
                   >
                     {x.channel === "whatsapp" && <Icon name="whatsapp" size={13} />}
                     Responder
@@ -387,6 +403,55 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                   <textarea className={c.input} rows={4} value={t.text} onChange={(e) => setTopic(edit, { text: e.target.value })} />
                 </label>
               )}
+              {t.kind === "custom" && (
+                <>
+                  <label className={c.field}>
+                    <span className={c.lbl}>Peças a sugerir (opcional)</span>
+                    <input
+                      className={c.input}
+                      value={t.search ?? ""}
+                      placeholder="fato executivo com saia · vestido longo convidada"
+                      onChange={(e) => setTopic(edit, { search: e.target.value || undefined })}
+                    />
+                    <span className={c.help}>Escreva como uma cliente escreveria: tipo, ocasião, cor. O assistente mostra as peças do site que servem, com foto e preço.</span>
+                  </label>
+                  <label className={c.field}>
+                    <span className={c.lbl}>Pergunta para perceber o que a cliente quer (opcional)</span>
+                    <input
+                      className={c.input}
+                      value={t.ask?.question ?? ""}
+                      placeholder="O que prefere?"
+                      onChange={(e) => setTopic(edit, { ask: e.target.value ? { question: e.target.value, options: t.ask?.options ?? [] } : undefined })}
+                    />
+                  </label>
+                  {t.ask && (
+                    <label className={c.field}>
+                      <span className={c.lbl}>Botões de resposta (um por linha: Texto do botão = peças)</span>
+                      <textarea
+                        className={c.input}
+                        rows={4}
+                        value={t.ask.options.map((o) => (o.search ? `${o.label} = ${o.search}` : o.label)).join("\n")}
+                        placeholder={"Fato com saia = fato executivo com saia\nVestido = vestido executivo"}
+                        onChange={(e) =>
+                          setTopic(edit, {
+                            ask: {
+                              question: t.ask!.question,
+                              options: e.target.value
+                                .split("\n")
+                                .map((l) => l.split("="))
+                                .filter(([label]) => label.trim())
+                                .slice(0, 8)
+                                .map(([label, search]) => (search?.trim() ? { label: label.trim(), search: search.trim() } : { label: label.trim() })),
+                            },
+                          })
+                        }
+                      />
+                      <span className={c.help}>Sem “= peças”, o botão envia o texto como se a cliente o escrevesse.</span>
+                    </label>
+                  )}
+                  {t.learned && <span className={c.help}>Aprendida com uma resposta da equipa em {t.learned.split("-").reverse().join("-")}. Responde quando a pergunta tem todas as palavras.</span>}
+                </>
+              )}
               <div className={c.row} style={{ gap: 18 }}>
                 <label className={c.check}>
                   <input type="checkbox" checked={t.site} onChange={() => setTopic(edit, { site: !t.site })} />
@@ -455,6 +520,55 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                 <textarea className={c.input} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
                 <span className={c.help}>{reply.channel === "whatsapp" ? (props.waReady ? "Vai pelo WhatsApp da loja." : "Abre a app WhatsApp com o texto, para enviar.") : "Aparece na janela do chat da cliente."}</span>
               </label>
+              <div className={c.field}>
+                <span className={c.lbl}>Sugerir peças (opcional)</span>
+                <span className={c.row} style={{ gap: 8 }}>
+                  <input
+                    className={c.input}
+                    style={{ flex: 1 }}
+                    value={search}
+                    placeholder="fato executivo com saia preto M"
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPreview(null);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={`${c.btn} ${c.sm}`}
+                    disabled={!search.trim() || pending}
+                    onClick={() => start(async () => setPreview(await previewPiecesAction(search)))}
+                  >
+                    Ver peças
+                  </button>
+                </span>
+                {preview && (
+                  <span className={c.help}>
+                    {preview.cards.length ? preview.text : "Nenhuma peça encontrada com esta descrição."}
+                    {preview.cards.length > 0 && (
+                      <span className={c.row} style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                        {preview.cards.map((p) => (
+                          <span key={p.slug} className={c.tag}>
+                            {p.title} · {p.price}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                )}
+                <span className={c.help}>Vão com a resposta, com foto e preço, como as sugestões do assistente.</span>
+              </div>
+              <label className={c.check}>
+                <input type="checkbox" checked={teach} onChange={() => setTeach(!teach)} />
+                Ensinar ao assistente: da próxima vez responde sozinho a esta pergunta
+              </label>
+              {teach && (
+                <label className={c.field}>
+                  <span className={c.lbl}>Palavras da pergunta (todas têm de aparecer)</span>
+                  <input className={c.input} value={words} onChange={(e) => setWords(e.target.value)} placeholder="arranjos · flores" />
+                  <span className={c.help}>Fica em Perguntas e respostas, marcada “Aprendida”, onde se pode corrigir ou desligar.</span>
+                </label>
+              )}
               <div className={c.end} style={{ justifyContent: "space-between" }}>
                 <button
                   type="button"
@@ -478,10 +592,21 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                   disabled={pending || !text.trim()}
                   onClick={() =>
                     start(async () => {
-                      const r = await replyChatAction(reply.id, text);
+                      const keywords = words
+                        .split(/[·,;]/)
+                        .map((w) => w.trim())
+                        .filter(Boolean);
+                      const asked = [...reply.messages].reverse().find((m) => m.from === "customer")?.text ?? "";
+                      const r = await replyChatAction(reply.id, text, {
+                        search: search.trim() || undefined,
+                        learn: teach && keywords.length ? { name: asked.slice(0, 80) || keywords.join(" · "), keywords } : undefined,
+                      });
                       setRes(r);
                       if (r.ok) {
                         if ("whatsappUrl" in r && r.whatsappUrl) window.open(r.whatsappUrl, "_blank", "noopener");
+                        // EN: The learned question joins the list (already saved). PT: A pergunta aprendida entra na lista.
+                        const learned = "learned" in r ? r.learned : null;
+                        if (learned) setS((x) => ({ ...x, topics: [...x.topics, learned] }));
                         setInbox(inbox.filter((x) => x.id !== reply.id));
                         setReply(null);
                       }

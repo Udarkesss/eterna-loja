@@ -32,7 +32,28 @@ export interface Topic {
   site: boolean;
   whatsapp: boolean;
   on: boolean;
+  /**
+   * EN: Pieces to suggest, described as a customer would write them ("fato executivo com saia"); what the customer
+   *     adds narrows them ("preto", "M"). PT: Peças a sugerir, descritas como a cliente escreveria; o que ela juntar reduz.
+   */
+  search?: string;
+  /** EN: A question to understand what she wants, with answers as buttons. PT: Pergunta para perceber o que quer. */
+  ask?: { question: string; options: AskOption[] };
+  /** EN: All the words must be there (questions learned from the team). PT: Todas as palavras (perguntas aprendidas). */
+  all?: boolean;
+  /** EN: Only when no other question fits ("não sei o que vestir"). PT: Só quando nenhuma outra serve. */
+  general?: boolean;
+  /** EN: Learned from a team reply (date). PT: Aprendida com uma resposta da equipa (data). */
+  learned?: string;
 }
+
+/** EN: An answer button: with `search` it shows those pieces; without, it is sent as a message. PT: Botão de resposta. */
+export interface AskOption {
+  label: string;
+  search?: string;
+}
+
+const O = (label: string, search?: string): AskOption => (search ? { label, search } : { label });
 
 export interface AssistantSettings {
   site: boolean;
@@ -56,6 +77,119 @@ const T = (id: string, name: string, keywords: string, kind: TopicKind, text = "
   whatsapp: true,
   on: true,
 });
+
+/**
+ * EN: Situations (owner 2026-12-12): the customer tells what she is going to ("vou a uma apresentação", "vou-me
+ *     casar") and the assistant advises, asks what it needs to know and suggests pieces of the site.
+ * PT: Situações (dona 12-12-2026): a cliente diz onde vai e o assistente aconselha, pergunta o que precisa de saber e
+ *     sugere peças do site.
+ */
+const S = (id: string, name: string, keywords: string, text: string, search: string, ask?: Topic["ask"], extra: Partial<Topic> = {}): Topic => ({
+  ...T(id, name, keywords, "custom", text),
+  ...(search ? { search } : {}),
+  ...(ask ? { ask } : {}),
+  ...extra,
+});
+
+export const SITUATION_TOPICS: Topic[] = [
+  S(
+    "situacao-trabalho",
+    "Situação · trabalho, apresentação, entrevista",
+    "apresentação · apresentacao · reunião · reuniao · entrevista · conferência · conferencia · palestra · seminário · seminario · evento formal · evento do serviço · evento do servico · evento de trabalho · do serviço · do servico · no serviço · no servico · do trabalho · para o trabalho · para trabalhar · ir trabalhar · da empresa · escritório · escritorio",
+    "Para uma ocasião profissional, a Roupa Executiva da ETERNA é a escolha certa: um fato bem cortado transmite confiança e um vestido executivo é elegante e prático. Cores neutras (preto, azul-marinho, bege) funcionam sempre; um acessório discreto completa o look.",
+    "roupa executiva",
+    {
+      question: "O que prefere?",
+      options: [O("Fato com calça", "fato executivo com calça"), O("Fato com saia", "fato executivo com saia"), O("Vestido", "vestido executivo"), O("Blazer", "blazer"), O("Blusa e saia", "blusa")],
+    },
+  ),
+  S(
+    "situacao-noiva",
+    "Situação · o meu casamento",
+    "vou me casar · vou-me casar · vou casar · me vou casar · meu casamento · o meu casamento · minha boda · sou noiva · vou ser noiva · ficar noiva · vestido para o meu casamento · casar-me",
+    "Parabéns! É um momento único e será um prazer fazer parte dele. A ETERNA Bridal (Glória Mall, Loja 22) recebe as noivas só por marcação, com vestidos seleccionados das nossas colecções e da Rosa Clará, e uma consultora dedicada.",
+    "",
+    {
+      question: "Como prefere começar?",
+      options: [O("Ver vestidos de noiva", "vestido de noiva"), O("Como marco uma prova de noiva?"), O("Acessórios de noiva", "acessórios de noiva"), O("Ver a The White Collection", "white collection")],
+    },
+  ),
+  S(
+    "situacao-convidada",
+    "Situação · convidada de um casamento",
+    "convidada · vou a um casamento · casamento de uma amiga · casamento da minha · casamento do meu · casamento de um · fui convidada · sou convidada · casamento civil · copo de água",
+    "Que bom! Para convidada, evite o branco e o off-white, que ficam para a noiva. De dia, um vestido cocktail ou midi é perfeito; à noite, um vestido longo é a escolha mais elegante.",
+    "convidada",
+    {
+      question: "A cerimónia é de dia ou à noite?",
+      options: [O("De dia", "vestido cocktail"), O("À noite", "vestido longo"), O("Sou madrinha", "madrinha"), O("Sou mãe da noiva / do noivo", "mãe da noiva")],
+    },
+  ),
+  S(
+    "situacao-gala",
+    "Situação · gala, jantar formal, baile",
+    "gala · jantar de gala · baile · black tie · red carpet · cerimónia formal · cerimonia formal · jantar formal · prémios · premios · evento de gala",
+    "Para uma gala, o vestido longo é o clássico: tecidos com brilho, cetim ou bordados, com um pochette e sapatos de cerimónia. Um macacão de festa ou um fato de cerimónia também são opções muito elegantes.",
+    "gala",
+    { question: "O que prefere?", options: [O("Vestido longo", "vestido longo"), O("Macacão", "macacão de festa"), O("Fato de cerimónia", "fato de cerimónia")] },
+  ),
+  S(
+    "situacao-festa",
+    "Situação · festa, aniversário, jantar",
+    "aniversário · aniversario · festa · jantar · sair à noite · sair a noite · réveillon · reveillon · fim de ano · passagem de ano · natal · cocktail · evento social",
+    "Para uma festa, depende do estilo do evento: um vestido cocktail é leve e divertido, um vestido longo é mais sofisticado e um macacão de festa é moderno e confortável.",
+    "roupa de festa",
+    { question: "Prefere algo curto ou longo?", options: [O("Curto", "vestido cocktail"), O("Longo", "vestido longo"), O("Macacão", "macacão de festa")] },
+  ),
+  S(
+    "situacao-religiosa",
+    "Situação · baptizado, igreja, cerimónia religiosa",
+    "baptizado · batizado · missa · igreja · comunhão · comunhao · crisma · culto · cerimónia religiosa · cerimonia religiosa",
+    "Para uma cerimónia religiosa, sugerimos um visual elegante e discreto: um vestido de comprimento midi, um fato de cerimónia ou um conjunto com blazer.",
+    "",
+    { question: "Prefere vestido ou fato?", options: [O("Vestido", "vestido cocktail"), O("Fato", "fato de cerimónia"), O("Blazer", "blazer")] },
+  ),
+  S(
+    "situacao-noivado",
+    "Situação · noivado, lobolo",
+    "noivado · lobolo · pedido de casamento · apresentação da família · apresentacao da familia",
+    "Para um noivado ou lobolo, cores vivas e peças elegantes fazem toda a diferença. Veja a nossa selecção para esta ocasião:",
+    "noivado",
+  ),
+  S(
+    "situacao-finalistas",
+    "Situação · finalistas, formatura, debutante",
+    "finalistas · finalista · formatura · graduação · graduacao · debutante · baile de finalistas · festa de finalistas",
+    "Para um baile de finalistas ou uma formatura, um vestido longo marcante ou um cocktail com brilho são as escolhas favoritas. Veja a selecção para esta ocasião:",
+    "finalistas",
+  ),
+  S(
+    "situacao-madrinha",
+    "Situação · madrinha, mãe da noiva",
+    "madrinha · mãe da noiva · mae da noiva · mãe do noivo · mae do noivo · mãe dos noivos · mae dos noivos · dama de honor",
+    "Que honra! Para madrinha ou mãe dos noivos, um vestido longo ou um fato de cerimónia, em tons que combinem com o casamento, é a escolha mais elegante.",
+    "madrinha",
+  ),
+  S(
+    "situacao-luto",
+    "Situação · funeral, luto",
+    "funeral · velório · velorio · luto · cerimónia fúnebre · cerimonia funebre · missa de sétimo dia · missa de setimo dia",
+    "Os nossos sentimentos. Para estes momentos sugerimos peças sóbrias, em preto ou tons escuros, de corte simples.",
+    "roupa executiva preto",
+  ),
+  S(
+    "situacao-ajuda",
+    "Situação · não sei o que vestir",
+    "não sei o que vestir · nao sei o que vestir · o que vestir · o que devo vestir · ajuda a escolher · ajudar a escolher · o que me aconselha · o que aconselha · sugestão · sugestao · sugere · sugira · ideias · ideia de look · look para",
+    "Com todo o gosto ajudo a escolher!",
+    "",
+    {
+      question: "Para que ocasião é?",
+      options: [O("Trabalho ou apresentação"), O("Vou a um casamento"), O("O meu casamento"), O("Gala ou jantar formal"), O("Festa ou aniversário"), O("Baptizado ou igreja")],
+    },
+    { general: true },
+  ),
+];
 
 /** EN: Topics before the owner's guide, to update only the ones the team never edited. PT: Temas antes do guia da dona. */
 export const TOPICS_BEFORE_GUIDE: Topic[] = [
@@ -254,7 +388,7 @@ export const ASSISTANT_DEFAULT: AssistantSettings = {
   // PT: Respostas do "Guia de Conteúdo e Atendimento do Chatbot" da dona (22-11-2026). Pagamentos e entregas são textos
   //     fixos por agora (só M-Pesa, transferência e POS; entregas a pedido): passar à resposta automática na gestão
   //     quando os outros métodos e as entregas forem ligados.
-  topics: GUIDE_TOPICS,
+  topics: [...GUIDE_TOPICS, ...SITUATION_TOPICS],
 };
 
 /** EN: A piece shown in the chat. PT: Uma peça mostrada no chat. */
@@ -276,6 +410,17 @@ export interface ChatAction {
   href: string;
   cards?: ChatCard[];
   chips?: string[];
+  /** EN: What the conversation is about, for the next message. PT: O assunto da conversa, para a mensagem seguinte. */
+  ctx?: ChatContext;
+}
+
+/**
+ * EN: Memory of the conversation: the pieces being looked at ("vestido longo") and the answer buttons offered, so
+ *     "e em preto?" or "Fato com saia" continue it. PT: Memória da conversa: as peças em causa e os botões oferecidos.
+ */
+export interface ChatContext {
+  search?: string;
+  options?: AskOption[];
 }
 
 // EN: Menu of the old eterna.co.mz chat (owner 2026-12-12): collections, frequent questions, hours.
@@ -284,6 +429,22 @@ export const menuChips = (locale: "pt" | "en") =>
   locale === "pt"
     ? ["Vestidos de noiva", "Roupa de festa", "Roupa executiva", "Modeladores", "Acessórios", "Perguntas frequentes", "Horário e localização"]
     : ["Wedding dresses", "Party wear", "Office wear", "Shapewear", "Accessories", "Frequent questions", "Hours and location"];
+
+const COMMON = new Set(
+  "a o as os um uma uns umas de da do das dos e em no na nos nas para por com sem que qual quais quanto quanta como onde quando se eu me mim minha meu tem tens têm temos voces vocês voce você vcs vocês voces roupa roupas coisa coisas vendem vende pode podem posso quero queria gostava gostaria saber ola olá bom boa dia tarde noite obrigada obrigado sim nao não muito mais ainda isso este esta esse essa algo alguma algum ter ser estar vou vai favor please".split(" "),
+);
+
+/**
+ * EN: Words of a customer's question to teach the assistant ("Fazem arranjos de flores?" → "arranjos · flores").
+ * PT: Palavras de uma pergunta para ensinar o assistente.
+ */
+export function suggestKeywords(text: string): string[] {
+  const words = text
+    .split(/[^\p{L}\p{N}-]+/u)
+    .map((w) => w.toLowerCase())
+    .filter((w) => w.length >= 4 && !COMMON.has(w) && !COMMON.has(norm(w)));
+  return [...new Set(words)].slice(0, 3);
+}
 
 /** EN: Lower case without accents, for matching. PT: Minúsculas sem acentos, para comparar. */
 export const norm = (s: string) =>

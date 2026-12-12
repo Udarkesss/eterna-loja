@@ -34,15 +34,25 @@ const schema = z.object({
         site: z.boolean(),
         whatsapp: z.boolean(),
         on: z.boolean(),
+        search: z.string().trim().max(120).optional(),
+        ask: z
+          .object({
+            question: z.string().trim().min(1).max(200),
+            options: z.array(z.object({ label: z.string().trim().min(1).max(60), search: z.string().trim().max(120).optional() })).min(1).max(8),
+          })
+          .optional(),
+        all: z.boolean().optional(),
+        general: z.boolean().optional(),
+        learned: z.string().max(30).optional(),
       }),
     )
-    .max(60),
+    .max(200),
 });
 
 export async function saveAssistant(staff: StaffContext, input: unknown) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new AppError("VALIDATION_ERROR", "Verifique as perguntas: cada uma precisa de nome e de pelo menos uma palavra.", 400);
-  const fixed = parsed.data.topics.find((t) => (t.kind === "custom" || t.kind === "exchanges") && !t.text);
+  const fixed = parsed.data.topics.find((t) => (t.kind === "custom" || t.kind === "exchanges") && !t.text && !t.search && !t.ask);
   if (fixed) throw new AppError("VALIDATION_ERROR", `Escreva a resposta de “${fixed.name}”.`, 400);
   const before = await assistantSettings();
   await setSetting("assistant", parsed.data satisfies AssistantSettings, staff.id);

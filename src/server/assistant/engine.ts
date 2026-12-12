@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { ASSISTANT_DEFAULT, menuChips, norm, type AssistantSettings, type ChatCard, type Topic } from "@/data/assistant";
+import { ASSISTANT_DEFAULT, menuChips, norm, type AssistantSettings, type ChatCard, type ChatContext, type Topic } from "@/data/assistant";
 import { BRIDAL_DEFAULT } from "@/data/bridal";
 import { formatMZN } from "@/lib/format";
 import { productHref } from "@/lib/links";
@@ -12,7 +12,7 @@ import { getContacts } from "../contacts";
 import { orders, products } from "../db/schema";
 import { reservationSettings } from "../reservations";
 import { getSetting } from "../settings";
-import { isShopQuery, namedPieces, readShopQuery, sameWord, shopAnswer } from "./shop";
+import { isShopQuery, namedPieces, readShopQuery, sameWord, shopAnswer, type ShopQuery } from "./shop";
 
 /**
  * EN: The assistant's answers (design V3-Chat): words that ask for a person, an order number, a piece code, then the
@@ -32,6 +32,7 @@ export interface Answer {
   miss?: boolean;
   cards?: ChatCard[];
   chips?: string[];
+  ctx?: ChatContext;
 }
 
 const L = (locale: Locale, pt: string, en: string) => (locale === "pt" ? pt : en);
@@ -241,11 +242,44 @@ async function topicAnswer(t: Topic, text: string, locale: Locale): Promise<Answ
   }
 }
 
+/** EN: Pieces for a description, with an introduction. PT: Peças para uma descrição, com introdução. */
+export async function piecesFor(search: string, locale: Locale, intro = ""): Promise<Answer> {
+  const r = await shopAnswer(await readShopQuery(search, locale), locale);
+  return {
+    text: intro ? `${intro}\n\n${r.text}` : r.text,
+    cards: r.cards,
+    action: r.more ?? undefined,
+    chips: r.chips.length ? r.chips : undefined,
+    ctx: { search },
+  };
+}
+
+/** EN: Did she say which pieces she wants (type, colour or part), not only the occasion? PT: Disse que peças quer? */
+const namesPieces = (q: ShopQuery) => q.types.length > 0 || q.colors.length > 0 || !!q.detail;
+
+/**
+ * EN: A situation ("vou a uma apresentação"): advice; then the pieces if she already said what she wants, otherwise
+ *     the question with its answer buttons. PT: Uma situação: conselho; depois as peças se já disse o que quer, senão
+ *     a pergunta com os botões.
+ */
+async function situationAnswer(t: Topic, text: string, q: ShopQuery, locale: Locale): Promise<Answer> {
+  const base = t.search ?? "";
+  if (namesPieces(q)) return piecesFor(`${base} ${text}`.trim(), locale, t.text);
+  if (t.ask)
+    return {
+      text: `${t.text}\n\n${t.ask.question}`.trim(),
+      chips: t.ask.options.map((o) => o.label),
+      ctx: { search: base, options: t.ask.options },
+    };
+  if (base) return piecesFor(base, locale, t.text);
+  return { text: t.text };
+}
+
 /**
  * EN: The answer to one message. `channel` filters the questions switched on for the site or WhatsApp.
  * PT: A resposta a uma mensagem. `channel` filtra as perguntas ligadas para o site ou o WhatsApp.
  */
-export async function answer(text: string, locale: Locale, channel: "site" | "whatsapp", s?: AssistantSettings): Promise<Answer> {
+export async function answer(text: string, locale: Locale, channel: "site" | "whatsapp", s?: AssistantSettings, ctx?: ChatContext | null): Promise<Answer> {
   const settings = s ?? (await assistantSettings());
   const n = ` ${norm(text)} `;
   const has = (words: string[]) => words.some((w) => matches(n, w));
@@ -258,6 +292,10 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
   if (/^\s*(menu|inicio|voltar|start|home)\s*$/.test(n)) return { text: L(locale, "O que pretende explorar?", "What would you like to explore?"), chips: menuChips(locale) };
   if (has(["perguntas frequentes", "pergunta frequente", "faq", "duvidas frequentes", "frequent questions"]))
     return { text: L(locale, "Perguntas frequentes: escolha uma.", "Frequent questions: choose one."), chips: FAQ(locale) };
+
+  // EN: An answer button of the previous question ("Fato com saia"). PT: Um botão da pergunta anterior.
+  const picked = ctx?.options?.find((o) => norm(o.label).trim() === norm(text).trim());
+  if (picked?.search) return piecesFor(`${ctx?.search ?? ""} ${picked.search}`.trim(), locale);
 
   const ord = text.toUpperCase().match(/ET-\d{4}-\d{3,5}/);
   if (ord && topic("order")) return orderAnswer(ord[0], locale);
@@ -287,15 +325,24 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
 
   // EN: The question whose matched word is the most specific (longest) wins: "m-pesa" beats "M". PT: Ganha a palavra
   //     mais específica (mais longa).
+  // EN: Learned questions need all their words; "não sei o que vestir" only when nothing more precise fits.
+  // PT: As aprendidas precisam de todas as palavras; "não sei o que vestir" só quando nada mais preciso serve.
   let best: { t: Topic; score: number; words: string[] } | null = null;
-  for (const x of topics) {
-    const words = x.keywords.filter((w) => matches(n, w));
-    const score = Math.max(0, ...words.map((w) => norm(w).length));
-    if (score && (!best || score > best.score)) best = { t: x, score, words: x.keywords.filter((w) => matches(n, w, true)) };
+  for (const general of [false, true]) {
+    for (const x of topics.filter((t) => !!t.general === general)) {
+      const words = x.keywords.filter((w) => matches(n, w));
+      if (x.all && words.length < x.keywords.length) continue;
+      const best1 = x.all ? words.reduce((a, w) => a + norm(w).length, 0) : Math.max(0, ...words.map((w) => norm(w).length));
+      // EN: On a tie a situation wins ("gala": advice and pieces, not the list of collections). PT: Num empate ganha a situação.
+      const score = best1 && (x.search !== undefined || x.ask) ? best1 + 0.5 : best1;
+      if (score && (!best || score > best.score)) best = { t: x, score, words: x.keywords.filter((w) => matches(n, w, true)) };
+    }
+    if (best) break;
   }
 
   // EN: Pieces asked for ("vestido longo preto tamanho M", "Alexandra"). PT: Peças pedidas.
   const q = await readShopQuery(text, locale);
+  if (best && (best.t.search !== undefined || best.t.ask) && (best.words.length || best.t.all)) return situationAnswer(best.t, text, q, locale);
   // EN: A service question wins only with an exact, strong word ("prova de noiva"; not "macacoes" ≈ "marcacoes").
   // PT: Uma pergunta de serviço só ganha com uma palavra exacta e forte.
   const service = best && !ABOUT_PIECES.has(best.t.id) && best.t.kind !== "price" && best.t.kind !== "stock" && best.words.some((w) => !WEAK.has(norm(w).trim()));
@@ -312,10 +359,14 @@ export async function answer(text: string, locale: Locale, channel: "site" | "wh
         ),
       };
   }
-  if (!service && isShopQuery(q)) {
-    const r = await shopAnswer(q, locale);
-    return { text: r.text, cards: r.cards, action: r.more ?? undefined, chips: r.chips.length ? r.chips : undefined };
+  // EN: Continuing the pieces of the conversation: "e em preto?", "tamanho M", "até 15 000" (or any answer to the
+  //     question just asked). PT: Continuar as peças da conversa: "e em preto?", "tamanho M", "até 15 000".
+  const refines = q.colors.length > 0 || q.letters.length > 0 || q.numbers.length > 0 || q.priceMax !== undefined || q.priceMin !== undefined || !!q.detail;
+  if (!service && ctx?.search && !q.types.length && !q.place && (refines || ctx.options)) {
+    const joined = `${ctx.search} ${text}`;
+    if (isShopQuery(await readShopQuery(joined, locale))) return piecesFor(joined, locale);
   }
+  if (!service && isShopQuery(q)) return piecesFor(text, locale);
   if (best) return topicAnswer(best.t, text, locale);
 
   if (has(HELLO))

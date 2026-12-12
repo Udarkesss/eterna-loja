@@ -90,8 +90,9 @@
   overscroll-behavior: contain;
   padding: 18px 16px;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 10px;
+  position: relative;
 }
 .item {
   display: flex;

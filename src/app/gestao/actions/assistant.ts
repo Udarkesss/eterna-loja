@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { saveAssistant } from "@/server/admin/assistant";
-import { closeConversation, teamReply } from "@/server/assistant/chat";
+import { closeConversation, previewPieces, teamReply } from "@/server/assistant/chat";
+import type { Topic } from "@/data/assistant";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 
 /** EN: Gestão → Assistente (content access: Superadministrador and Administrador). PT: Só quem tem acesso a conteúdo. */
-type Result = { ok: boolean; message?: string; whatsappUrl?: string };
+type Result = { ok: boolean; message?: string; whatsappUrl?: string; learned?: Topic | null };
 
 async function run(fn: () => Promise<Result | void>, message: string): Promise<Result> {
   try {
@@ -25,15 +26,31 @@ export async function saveAssistantAction(settings: unknown) {
   return run(() => saveAssistant(staff, settings), "Guardado.");
 }
 
-export async function replyChatAction(conversationId: string, text: string) {
+export async function replyChatAction(conversationId: string, text: string, opts: { search?: string; learn?: { name: string; keywords: string[] } } = {}) {
   const staff = await requireStaffAction("content");
   const body = text.trim().slice(0, 2000);
   if (!body) return { ok: false, message: "Escreva a resposta." };
+  const clean = {
+    search: typeof opts.search === "string" ? opts.search.slice(0, 120) : undefined,
+    learn:
+      opts.learn && Array.isArray(opts.learn.keywords)
+        ? { name: String(opts.learn.name ?? "").slice(0, 80), keywords: opts.learn.keywords.filter((k): k is string => typeof k === "string").slice(0, 6) }
+        : undefined,
+  };
   return run(async () => {
-    const r = await teamReply(conversationId, body, staff.id);
-    if (r.whatsappUrl) return { ok: true, message: "Abra o WhatsApp para enviar a resposta.", whatsappUrl: r.whatsappUrl };
-    return { ok: true, message: r.sent ? "Resposta enviada." : "Guardada, mas o WhatsApp não respondeu: tente outra vez." };
+    const r = await teamReply(conversationId, body, staff.id, clean);
+    const taught = r.learned ? " O assistente aprendeu esta resposta." : "";
+    if (r.whatsappUrl) return { ok: true, message: `Abra o WhatsApp para enviar a resposta.${taught}`, whatsappUrl: r.whatsappUrl, learned: r.learned };
+    return { ok: true, message: r.sent ? `Resposta enviada.${taught}` : "Guardada, mas o WhatsApp não respondeu: tente outra vez.", learned: r.learned };
   }, "Resposta enviada.");
+}
+
+/** EN: The pieces a description finds, before sending them. PT: As peças que uma descrição encontra, antes de enviar. */
+export async function previewPiecesAction(search: string) {
+  await requireStaffAction("content");
+  const q = String(search ?? "").trim().slice(0, 120);
+  if (!q) return { text: "", cards: [], more: null };
+  return previewPieces(q);
 }
 
 export async function closeChatAction(conversationId: string) {

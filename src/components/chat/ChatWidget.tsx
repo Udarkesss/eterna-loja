@@ -38,6 +38,11 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
   const [withTeam, setWithTeam] = useState(false);
   const [error, setError] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // EN: After sending, the customer's message goes to the top and the answer is read by scrolling down (owner
+  //     2026-12-12); opening the chat shows the end. PT: Depois de enviar, a mensagem da cliente fica no topo e a
+  //     resposta lê-se a descer (dona 12-12-2026); ao abrir mostra o fim.
+  const [focus, setFocus] = useState<string | null>(null);
   const fab = useRef<HTMLButtonElement>(null);
   const last = log[log.length - 1]?.at ?? null;
 
@@ -64,7 +69,10 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
       }
       if (!r?.ok) return;
       const { data } = (await r.json()) as { data: { messages: Msg[]; human: boolean; withTeam: boolean } };
-      if (data.messages.length) setLog((l) => (since ? [...l, ...data.messages.filter((m) => !l.some((x) => x.id === m.id))] : data.messages.slice(1)));
+      if (data.messages.length) {
+        setLog((l) => (since ? [...l, ...data.messages.filter((m) => !l.some((x) => x.id === m.id))] : data.messages.slice(1)));
+        setFocus(since ? data.messages[0].id : null);
+      }
       setWithTeam(data.withTeam);
     },
     [token],
@@ -73,6 +81,14 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
   useEffect(() => {
     if (open && token && !log.length) void load(null);
   }, [open, token, log.length, load]);
+
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const el = focus ? box.querySelector<HTMLElement>(`[data-id="${focus}"]`) : null;
+    if (el) box.scrollTo({ top: el.offsetTop - 12, behavior: "smooth" });
+    else box.scrollTop = box.scrollHeight;
+  }, [log, focus, open]);
 
   // EN: While the conversation is with the team, check for replies. PT: Com a equipa, procurar respostas.
   useEffect(() => {
@@ -113,6 +129,7 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
       } catch {}
     }
     setLog((l) => [...l, ...data.messages]);
+    setFocus(data.messages.find((m) => m.from === "customer")?.id ?? data.messages[0]?.id ?? null);
     setHuman(data.human && !data.withTeam);
     setUnsure(data.unsure);
     setWithTeam(data.withTeam);
@@ -183,29 +200,9 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
           <Icon name="close" size={20} />
         </button>
       </div>
-      <div className={styles.messages} aria-live="polite">
-        {unsure && !human && (
-          <div className={styles.actions}>
-            <button type="button" className={styles.act} onClick={() => void ask(t.humanAsk)}>
-              {t.human}
-            </button>
-          </div>
-        )}
-        {human && (
-          <div className={styles.actions} style={{ flexDirection: "column" }}>
-            <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
-              <Icon name="whatsapp" size={15} />
-              {t.whatsapp}
-            </button>
-            <button type="button" className={styles.act} onClick={() => void handoff("here")}>
-              <Icon name="mail" size={15} />
-              {t.here}
-            </button>
-            <span className={styles.note}>{t.offHours}</span>
-          </div>
-        )}
-        {[...shown].reverse().map((m) => (
-          <div key={m.id} className={styles.item}>
+      <div ref={list} className={styles.messages} aria-live="polite">
+        {shown.map((m) => (
+          <div key={m.id} className={styles.item} data-id={m.id}>
             {m.from === "team" && <span className={styles.who}>{t.team}</span>}
             <div className={m.from === "customer" ? styles.me : m.from === "team" ? styles.team : styles.bot}>{m.text}</div>
             {!!m.action?.cards?.length && (
@@ -242,6 +239,26 @@ export function ChatWidget({ alwaysHuman }: { alwaysHuman: boolean }) {
             )}
           </div>
         ))}
+        {unsure && !human && (
+          <div className={styles.actions}>
+            <button type="button" className={styles.act} onClick={() => void ask(t.humanAsk)}>
+              {t.human}
+            </button>
+          </div>
+        )}
+        {human && (
+          <div className={styles.actions} style={{ flexDirection: "column" }}>
+            <button type="button" className={`${styles.act} ${styles.wa}`} onClick={() => void handoff("whatsapp")}>
+              <Icon name="whatsapp" size={15} />
+              {t.whatsapp}
+            </button>
+            <button type="button" className={styles.act} onClick={() => void handoff("here")}>
+              <Icon name="mail" size={15} />
+              {t.here}
+            </button>
+            <span className={styles.note}>{t.offHours}</span>
+          </div>
+        )}
       </div>
       <div className={styles.chips}>
         {lastId !== "hello" && !withTeam && (
