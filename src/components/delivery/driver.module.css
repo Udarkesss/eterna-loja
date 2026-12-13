@@ -413,3 +413,31 @@
   font-style: italic;
   color: var(--accent-ink);
 }
+
+/* EN: The drivers' photo at the top of the invitation (Gestão → Ecrãs de entrada). PT: A foto dos entregadores no convite. */
+.invitePhoto {
+  position: relative;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.invitePhoto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(22, 16, 10, 0.6) 0%, transparent 55%);
+}
+
+.invitePhotoText {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  bottom: 14px;
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}

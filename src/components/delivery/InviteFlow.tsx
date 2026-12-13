@@ -14,7 +14,7 @@ import s from "./driver.module.css";
  */
 type View = { name: string; inviter: string; phone: string; vehicle: string; store: string; commission: number };
 
-export function InviteFlow({ token, view }: { token: string; view: View }) {
+export function InviteFlow({ token, view, preview = false }: { token: string; view: View; preview?: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [code, setCode] = useState("");
@@ -76,9 +76,10 @@ export function InviteFlow({ token, view }: { token: string; view: View }) {
               {error}
             </p>
           )}
-          <button type="button" className={s.btn} disabled={pending} onClick={send}>
+          <button type="button" className={s.btn} disabled={pending || preview} onClick={send}>
             Aceitar convite
           </button>
+          {preview && <p className={s.notice}>Pré-visualização da gestão: o botão não envia nada.</p>}
           <p className={s.muted}>Não é você? Ignore a mensagem: o convite expira sozinho.</p>
         </>
       )}

@@ -524,6 +524,8 @@ export const en: Dictionary = {
     title: "My *account*",
     imageAlt: "Bride in a tulle gown on a terrace",
     imageBadge: "Your Eterna account",
+    perksTitle: "With your account",
+    perks: ["Favourites saved on any device", "Orders and reservations tracked", "Fittings booked in store", "Client discount and points"],
     eyebrow: "Orders, favourites and fittings in one place",
     welcome: "Welcome *back*",
     tabs: { login: "Sign in", register: "Create account" },

@@ -530,6 +530,8 @@ export const pt = {
     title: "A minha *conta*",
     imageAlt: "Noiva com vestido de tule num terraço",
     imageBadge: "A sua conta Eterna",
+    perksTitle: "Com a sua conta",
+    perks: ["Favoritos guardados em qualquer aparelho", "Encomendas e reservas acompanhadas", "Provas marcadas na loja", "Desconto de cliente e pontos"],
     eyebrow: "Encomendas, favoritos e provas num só sítio",
     welcome: "Bem-vinda *de volta*",
     tabs: { login: "Entrar", register: "Criar conta" },

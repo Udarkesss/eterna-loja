@@ -230,3 +230,15 @@ export async function saveSeasons(staff: StaffContext, input: unknown) {
   await setSetting("seasons", parsed.data satisfies Season[], staff.id);
   await audit({ actor: actor(staff), action: "Épocas do ano publicadas", detail: parsed.data.map((x) => `${x.name.pt}${x.on ? "" : " (desligada)"}`).join(", ") });
 }
+
+const authPhotoSchema = z.object({ url: z.string().max(500).regex(/^(\/(images|uploads)\/|https:\/\/)/, "Foto inválida."), focus: z.enum(["top", "center", "bottom"]) });
+
+/**
+ * EN: Photos of the sign-in screens (clients, team, drivers). PT: Fotos dos ecrãs de entrada (clientes, equipa, entregadores).
+ */
+export async function saveAuthPhotos(staff: StaffContext, input: unknown) {
+  const parsed = z.object({ customer: authPhotoSchema, staff: authPhotoSchema, driver: authPhotoSchema }).safeParse(input);
+  if (!parsed.success) throw new AppError("VALIDATION_ERROR", "Verifique as fotos dos ecrãs de entrada.", 400);
+  await setSetting("site.authPhotos", parsed.data, staff.id);
+  await audit({ actor: actor(staff), action: "Fotos dos ecrãs de entrada publicadas", detail: "Clientes, equipa e entregadores" });
+}

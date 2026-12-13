@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { publishPage, saveHero, saveSeasons, saveTiles, type SectionSave, type TileSave } from "@/server/admin/content";
+import { publishPage, saveAuthPhotos, saveHero, saveSeasons, saveTiles, type SectionSave, type TileSave } from "@/server/admin/content";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 import { savePublicUpload } from "@/server/uploads";
@@ -46,6 +46,11 @@ export async function saveHeroAction(patch: Record<string, unknown>) {
 export async function saveSeasonsAction(seasons: unknown) {
   const staff = await requireStaffAction("content");
   return run(() => saveSeasons(staff, seasons), "Publicado.");
+}
+
+export async function saveAuthPhotosAction(photos: unknown) {
+  const staff = await requireStaffAction("content");
+  return run(() => saveAuthPhotos(staff, photos), "Publicado.");
 }
 
 export async function uploadContentFileAction(form: FormData): Promise<ContentResult> {
