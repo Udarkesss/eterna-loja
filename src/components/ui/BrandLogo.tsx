@@ -28,7 +28,8 @@ export function BrandLogo({
       unoptimized
       priority={priority}
       className={className}
-      style={{ height, width: "auto", display: "block" }}
+      // EN: Exact width, so a flex parent cannot stretch the box and push the drawing off-centre. PT: Largura exacta, para o pai flex não esticar a caixa e desalinhar o desenho.
+      style={{ height, width: Math.round(height * RATIO), maxWidth: "100%", display: "block", flexShrink: 0 }}
     />
   );
 }
