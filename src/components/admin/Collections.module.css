@@ -255,3 +255,119 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* EN: Natal & Réveillon parts and the piece picker (owner 2026-12-13). PT: Partes Natal & Réveillon e escolha de peças. */
+.chip {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms ease, background-color 150ms ease;
+}
+.chip:active {
+  transform: scale(0.97);
+}
+.parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-top: 3px solid #8e1f2b;
+}
+.part[data-part="reveillon"] {
+  border-top-color: #b8945a;
+}
+.partCover {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 260px;
+  border: 1px dashed var(--border);
+  background: var(--alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--muted);
+}
+.partCoverLabel {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(250, 247, 242, 0.92);
+  color: var(--ink);
+  font-size: 11px;
+}
+.pickBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--alt);
+}
+.pickGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.pickCard {
+  position: relative;
+  width: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.pickCard:active {
+  transform: scale(0.97);
+}
+.pickPhoto {
+  position: relative;
+  height: 130px;
+  background: var(--raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--muted);
+}
+.pickCode {
+  font-size: 12px;
+  font-weight: 500;
+}
+.pickPlus {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--contrast);
+  color: var(--on-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+  transition: opacity 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pickCard:hover .pickPlus {
+    opacity: 1;
+  }
+}
+@media (max-width: 767px) {
+  .parts {
+    grid-template-columns: 1fr;
+  }
+}

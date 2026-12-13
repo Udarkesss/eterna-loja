@@ -3,7 +3,7 @@ import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
 import { cache } from "react";
 import type { Locale } from "@/types";
 import { getDb } from "./db";
-import { campaignItems, campaigns, type CampaignColors } from "./db/schema";
+import { campaignItems, campaigns, categories, type CampaignColors } from "./db/schema";
 import { discountSettings } from "./discounts";
 
 /**
@@ -43,6 +43,42 @@ export const liveCampaigns = cache(async (): Promise<LiveCampaign[]> => {
     items: items.filter((i) => i.campaignId === r.id).map((i) => ({ productId: i.productId, percent: r.discountMode === "per_piece" && i.percent ? i.percent : r.percent })),
   }));
 });
+
+/**
+ * EN: "Saldos" collections active now (Gestão → Colecções, type Saldos): productId → %. The price comes back by itself
+ *     when the collection is deactivated (owner 2026-12-13).
+ * PT: Colecções «Saldos» activas: productId → %. O preço volta sozinho ao desactivar a colecção (dona 13-12-2026).
+ */
+export const salePercents = cache(async (): Promise<Map<string, number>> => {
+  const out = new Map<string, number>();
+  if (!(await discountSettings()).sale) return out;
+  const db = await getDb();
+  const rows = await db.select({ details: categories.details }).from(categories).where(eq(categories.kind, "collection"));
+  for (const r of rows) {
+    const d = r.details;
+    if (!d?.active || d.collectionType !== "sale" || d.history) continue;
+    for (const [id, pct] of Object.entries(d.saleItems ?? {})) if (pct > 0) out.set(id, Math.max(out.get(id) ?? 0, Math.min(90, pct)));
+  }
+  return out;
+});
+
+/** EN: Saldos price: the exact %, like the owner's table. PT: Preço de saldo: a % exacta, como na tabela da dona. */
+export const salePriceOf = (price: number, percent: number) => Math.round((price * (100 - percent)) / 100);
+
+/**
+ * EN: The price rules of right now, for any list: the piece's own sale price, a running campaign and an active Saldos
+ *     collection; the lowest wins.
+ * PT: As regras de preço de agora: o saldo da peça, uma campanha a decorrer e uma colecção Saldos activa; ganha o mais baixo.
+ */
+export async function livePricing(): Promise<(p: { id: string; price: number; salePrice: number | null }) => number | null> {
+  const [{ sale }, camp, saldo] = await Promise.all([discountSettings(), campaignPercents(), salePercents()]);
+  return (p) => {
+    const options = [sale ? p.salePrice : null, camp.get(p.id) ? campaignPrice(p.price, camp.get(p.id)!) : null, saldo.get(p.id) ? salePriceOf(p.price, saldo.get(p.id)!) : null].filter(
+      (v): v is number => v != null && v < p.price,
+    );
+    return options.length ? Math.min(...options) : null;
+  };
+}
 
 /** EN: productId → best campaign percent right now. PT: productId → maior percentagem de campanha agora. */
 export async function campaignPercents(): Promise<Map<string, number>> {

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { toMaputo } from "@/lib/time";
-import type { CategoryDetails, Localized } from "@/types";
+import type { CategoryDetails, CollectionPart, Localized } from "@/types";
 import { audit } from "../audit";
 import { getDb } from "../db";
 import { categories, productCategories, productImages, products, productVariants } from "../db/schema";
@@ -75,13 +75,13 @@ export async function listCollectionsAdmin() {
       slug: r.slug,
       name: r.name.pt,
       label: d.number ? `Colecção ${d.number} · ${r.name.pt}` : r.name.pt,
-      kind: d.history ? "Colecção sazonal" : d.collectionType === "special" || parent ? "Edição especial" : "Colecção sazonal",
+      kind: d.history ? "Colecção sazonal" : d.collectionType === "special" || parent ? "Edição especial" : d.collectionType === "festive" ? "Natal & Réveillon" : d.collectionType === "sale" ? "Saldos" : "Colecção sazonal",
       inside: parent ? parent.name.pt : null,
       year: d.year ?? (d.startsOn ? Number(d.startsOn.slice(0, 4)) : null),
       dates: plannedDates(d),
       startsOn: d.startsOn ?? null,
       endsOn: d.endsOn ?? null,
-      pieces: d.history ? "só capas" : r.parentId ? `${n.total} / —` : `${n.festa} / ${n.exec}`,
+      pieces: d.history ? "só capas" : r.parentId ? `${n.total} / —` : d.collectionType === "festive" ? (d.parts ?? []).map((p) => p.ids.length).join(" / ") || "0 / 0" : `${n.festa} / ${n.exec}`,
       piecesTotal: n.total,
       status: statusOf(r),
       history: !!d.history,
@@ -100,16 +100,17 @@ export async function getCollectionForEdit(id: string) {
   const linked = await db.select({ productId: productCategories.productId }).from(productCategories).where(inArray(productCategories.categoryId, ids));
   const mains = await db.select({ id: products.id }).from(products).where(eq(products.collectionId, row.id));
   const pieceIds = [...new Set([...linked.map((l) => l.productId), ...mains.map((m) => m.id)])];
-  const active = rows.find((r) => isSeasonalTree(r, rows) && r.details?.active && !r.parentId && r.id !== row.id);
+  // EN: Every collection active now (several when the one-at-a-time rule was switched off). PT: Todas as activas agora.
+  const actives = rows.filter((r) => isSeasonalTree(r, rows) && r.details?.active && !r.parentId && r.id !== row.id);
   const special = rows.filter((r) => r.parentId === row.id && r.kind === "collection");
-  return { row, pieceIds, activeName: active?.name.pt ?? null, special: special.map((s) => ({ id: s.id, name: s.name.pt, dates: plannedDates(s.details), imageUrl: s.imageUrl })), parents: rows.filter((r) => r.kind === "collection" && !r.parentId && isSeasonalTree(r, rows) && r.id !== row.id && !r.details?.history).map((r) => ({ id: r.id, name: r.name.pt })) };
+  return { row, pieceIds, activeName: actives.length ? actives.map((r) => r.name.pt).join(" e a ") : null, special: special.map((s) => ({ id: s.id, name: s.name.pt, dates: plannedDates(s.details), imageUrl: s.imageUrl })), parents: rows.filter((r) => r.kind === "collection" && !r.parentId && isSeasonalTree(r, rows) && r.id !== row.id && !r.details?.history).map((r) => ({ id: r.id, name: r.name.pt })) };
 }
 
 /** EN: Pieces for the collection editor (by line and type). PT: Peças para o editor da colecção (por linha e tipo). */
 export async function collectionPieces(pieceIds: string[]) {
   const db = await getDb();
   const rows = await db.select().from(categories);
-  const all = await db.select({ id: products.id, code: products.code, typeId: products.typeId, status: products.status }).from(products).where(inArray(products.status, ["published", "draft", "scheduled"]));
+  const all = await db.select({ id: products.id, code: products.code, typeId: products.typeId, status: products.status, price: products.price }).from(products).where(inArray(products.status, ["published", "draft", "scheduled"]));
   const variants = await db.select({ productId: productVariants.productId, stock: productVariants.stock }).from(productVariants);
   const images = await db.select({ productId: productImages.productId, url: productImages.url }).from(productImages).orderBy(asc(productImages.position));
   const imageOf = new Map<string, string>();
@@ -128,14 +129,39 @@ export async function collectionPieces(pieceIds: string[]) {
     type: rows.find((r) => r.id === p.typeId)?.name.pt ?? "—",
     line: lineOf(p.typeId),
     status: p.status === "draft" ? "Armazém" : (stock.get(p.id) ?? 0) === 0 ? "Sem stock" : "Publicada",
+    price: p.price,
     inCollection: pieceIds.includes(p.id),
     image: imageOf.get(p.id) ?? null,
   }));
 }
 
+export type CollectionType = "seasonal" | "special" | "festive" | "sale";
+const LINES = ["roupa-de-festa", "roupa-executiva"];
+
+/** EN: The two parts of Natal & Réveillon, as first shown. PT: As duas partes de Natal & Réveillon, como aparecem ao início. */
+export const FESTIVE_PARTS: CollectionPart[] = [
+  {
+    key: "natal",
+    name: { pt: "Natal", en: "Christmas" },
+    text: { pt: "Veludo, vermelho e dourado para a noite de 24, à mesa com quem mais importa.", en: "Velvet, red and gold for the night of the 24th, at the table with those who matter most." },
+    imageUrl: null,
+    ids: [],
+  },
+  {
+    key: "reveillon",
+    name: { pt: "Réveillon", en: "New Year's Eve" },
+    text: { pt: "Brilho, lantejoulas e champanhe para entrar no ano novo à meia-noite.", en: "Sparkle, sequins and champagne to step into the new year at midnight." },
+    imageUrl: null,
+    ids: [],
+  },
+];
+
 export interface CollectionInput {
   id?: string;
-  collectionType: "seasonal" | "special";
+  collectionType: CollectionType;
+  parts?: { key: string; name: string; text: string; imageUrl: string | null; ids: string[] }[];
+  salePercent?: number;
+  saleItems?: Record<string, number>;
   parentId: string | null;
   name: string;
   number: string;
@@ -183,7 +209,18 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
     history: input.history || undefined,
     edition: input.number ? { pt: `Colecção ${input.number} · ${input.year}`, en: `Collection ${input.number} · ${input.year}` } : keep.edition,
     season: seasonText(input.startsOn, input.endsOn) ?? keep.season,
-    lines: keep.lines ?? (input.collectionType === "seasonal" ? ["roupa-de-festa", "roupa-executiva"] : undefined),
+    // EN: Saldos keeps Festa / Executiva; Natal & Réveillon shows its two parts instead. PT: Saldos mantém Festa / Executiva.
+    lines: input.collectionType === "festive" ? [] : input.collectionType === "sale" ? LINES : keep.lines?.length ? keep.lines : input.collectionType === "seasonal" ? LINES : undefined,
+    parts:
+      input.collectionType === "festive"
+        ? (input.parts?.length ? input.parts : FESTIVE_PARTS.map((p) => ({ ...p, name: p.name.pt, text: p.text.pt }))).map((p) => {
+            const old = keep.parts?.find((o) => o.key === p.key) ?? FESTIVE_PARTS.find((o) => o.key === p.key);
+            const loc = (pt: string, prev?: Localized): Localized => ({ pt, en: prev && prev.pt === pt ? prev.en : pt });
+            return { key: p.key, name: loc(p.name, old?.name), text: loc(p.text, old?.text), imageUrl: p.imageUrl, ids: [...new Set(p.ids)] };
+          })
+        : undefined,
+    salePercent: input.collectionType === "sale" ? (input.salePercent ?? keep.salePercent ?? 40) : undefined,
+    saleItems: input.collectionType === "sale" ? (input.saleItems ?? keep.saleItems ?? {}) : undefined,
     message: input.message ? { pt: input.message, en: keep.message?.en ?? input.message } : undefined,
     buttonText: input.buttonText ? { pt: input.buttonText, en: keep.buttonText?.en ?? input.buttonText } : undefined,
     buttonLink: input.buttonLink || "auto",
@@ -230,6 +267,30 @@ export async function setCollectionPieces(staff: StaffContext, id: string, add: 
   await audit({ actor: actor(staff), action: "Peças da colecção alteradas", detail: `${col.name.pt} · +${add.length} −${remove.length}` });
 }
 
+/**
+ * EN: Piece picker of the collection editor (same groups as "Nova campanha"): every piece of a group and its
+ *     sub-groups, in the shop or in the warehouse.
+ * PT: Escolha de peças do editor (os mesmos grupos de «Nova campanha»): todas as peças de um grupo, na loja ou no armazém.
+ */
+export async function groupPieceIds(categoryId: string): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.select({ id: categories.id, parentId: categories.parentId }).from(categories);
+  const ids = [categoryId];
+  for (let i = 0; i < ids.length; i++) for (const r of rows) if (r.parentId === ids[i]) ids.push(r.id);
+  const linked = await db.select({ id: productCategories.productId }).from(productCategories).where(inArray(productCategories.categoryId, ids));
+  const typed = await db.select({ id: products.id }).from(products).where(inArray(products.typeId, ids));
+  const inCol = await db.select({ id: products.id }).from(products).where(inArray(products.collectionId, ids));
+  return [...new Set([...linked, ...typed, ...inCol].map((x) => x.id))];
+}
+
+/** EN: "Importar Excel": 1st column = code, optional 2nd = % (Saldos). PT: 1.ª coluna = código, 2.ª opcional = %. */
+export function codesFromExcel(file: Buffer): { code: string; percent: number | null }[] {
+  return readXlsx(file)
+    .slice(1)
+    .map((r) => ({ code: (r[0] ?? "").trim().toUpperCase(), percent: r[1] ? Math.round(Number(String(r[1]).replace(",", ".").replace(/[^\d.]/g, "")) * (/^0?\.\d+$/.test(String(r[1]).trim()) ? 100 : 1)) || null : null }))
+    .filter((r) => r.code);
+}
+
 /** EN: How many pieces are available if activated. PT: Quantas peças ficam disponíveis ao activar. */
 export async function activationCheck(id: string) {
   const db = await getDb();
@@ -260,6 +321,8 @@ export async function activationCheck(id: string) {
 export interface ShopChange {
   send: "all" | "previous" | "this" | "keep";
   publishNew?: boolean;
+  /** EN: Deactivate the collection active now (default yes; owner 2026-12-13). PT: Desactivar a activa (por omissão sim). */
+  exclusive?: boolean;
 }
 
 export async function setCollectionStatus(staff: StaffContext, id: string, status: "active" | "archived" | "draft", shop: ShopChange = { send: "keep" }) {
@@ -270,7 +333,7 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
   const special = !!row.parentId || row.details?.collectionType === "special";
   let replaced: string | null = null;
   const replacedIds: string[] = [];
-  if (status === "active" && !special) {
+  if (status === "active" && !special && shop.exclusive !== false) {
     for (const other of rows.filter((r) => r.id !== id && isSeasonalTree(r, rows) && !r.parentId && r.details?.active)) {
       await db
         .update(categories)
@@ -282,7 +345,7 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
   }
   await db
     .update(categories)
-    .set({ details: { ...(row.details ?? {}), active: status === "active", status }, updatedAt: new Date() })
+    .set({ details: { ...(row.details ?? {}), active: status === "active", status, activatedAt: status === "active" ? new Date().toISOString() : row.details?.activatedAt }, updatedAt: new Date() })
     .where(eq(categories.id, id));
 
   // EN: The shop follows the collection change. PT: A loja acompanha a mudança de colecção.

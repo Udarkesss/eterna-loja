@@ -63,6 +63,14 @@ export default async function CollectionsPage({ searchParams }: Props) {
               <Icon name="plus" size={15} />
               Nova campanha
             </Link>
+            <Link href="/gestao/coleccoes/nova?tipo=natal" className={`${c.btn} ${c.sm}`}>
+              <Icon name="plus" size={15} />
+              Natal & Réveillon
+            </Link>
+            <Link href="/gestao/coleccoes/nova?tipo=saldos" className={`${c.btn} ${c.sm}`}>
+              <Icon name="plus" size={15} />
+              Saldos
+            </Link>
             <Link href="/gestao/coleccoes/nova" className={`${c.btnPrimary} ${c.sm}`}>
               <Icon name="plus" size={15} />
               Nova colecção

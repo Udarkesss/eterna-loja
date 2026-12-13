@@ -4,8 +4,7 @@ import { cache } from "react";
 import { sizeParts } from "@/lib/sizes";
 import type { CategoryDTO, CategorySummary, ColorFamily, Locale, ProductDTO, SearchSuggestionsDTO } from "@/types";
 import { getDb } from "./db";
-import { campaignPercents, campaignPrice } from "./campaigns";
-import { discountSettings } from "./discounts";
+import { livePricing } from "./campaigns";
 import { categories, orderLines, orders, productCategories, productImages, products, productVariants } from "./db/schema";
 
 /**
@@ -44,6 +43,11 @@ function toCategoryDTO(row: CategoryRow, rows: CategoryRow[], locale: Locale): C
           endsOn: row.details.endsOn ?? null,
           history: row.details.history ?? false,
           buttonText: row.details.buttonText?.[locale] ?? null,
+          collectionType: row.details.collectionType ?? "seasonal",
+          parts: (row.details.parts ?? []).map((p) => ({ key: p.key, name: p.name[locale], text: p.text[locale], imageUrl: p.imageUrl, ids: p.ids })),
+          salePercent: row.details.salePercent ?? null,
+          maxPercent: row.details.collectionType === "sale" ? Math.max(row.details.salePercent ?? 0, ...Object.values(row.details.saleItems ?? {})) || null : null,
+          message: row.details.message?.[locale] ?? null,
         }
       : null,
     listing: row.details?.listing ?? null,
@@ -210,12 +214,10 @@ async function queryProducts(where: SQL | undefined, sort: ProductSort = "recomm
   });
   // EN: "Saldo numa peça" switched off (Gestão · Descontos): no struck-through prices. PT: Saldo desligado: sem preço riscado.
   // EN: Running campaigns: the larger discount of sale and campaign. PT: Campanhas a decorrer: o maior entre saldo e campanha.
-  const [{ sale }, percents] = await Promise.all([discountSettings(), campaignPercents()]);
+  // EN: …and active Saldos collections (Gestão → Colecções). PT: …e colecções Saldos activas.
+  const priceOf = await livePricing();
   return rows.map((r) => {
-    const own = sale ? r.salePrice : null;
-    const pct = percents.get(r.id);
-    const camp = pct ? campaignPrice(r.price, pct) : null;
-    const best = own != null && camp != null ? Math.min(own, camp) : (own ?? camp);
+    const best = priceOf(r);
     return best === r.salePrice ? r : { ...r, salePrice: best };
   });
 }
@@ -331,7 +333,7 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
   const where = searchCondition(search, rows);
   if (!where) return { total: 0, places: [], types: [], products: [] };
   const db = await getDb();
-  const [{ sale }, percents] = await Promise.all([discountSettings(), campaignPercents()]);
+  const priceOf = await livePricing();
   const found = byRelevance(
     await db
       .select({
@@ -404,11 +406,7 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
         code: p.code,
         type: type ? (type.singular ?? type.name)[locale] : null,
         price: p.price,
-        salePrice: (() => {
-          const own = sale ? p.salePrice : null;
-          const camp = percents.get(p.id) ? campaignPrice(p.price, percents.get(p.id)!) : null;
-          return own != null && camp != null ? Math.min(own, camp) : (own ?? camp);
-        })(),
+        salePrice: priceOf(p),
         image: images.find((i) => i.productId === p.id)?.url ?? null,
       };
     }),
@@ -447,7 +445,9 @@ export function effectivePrice(product: Pick<ProductDTO, "price" | "salePrice">)
  */
 export async function activeCollection(locale: Locale): Promise<(CategoryDTO & { message: string | null; buttonText: string | null; buttonLink: string | null }) | null> {
   const rows = await loadCategories();
-  const row = rows.find((r) => r.kind === "collection" && !r.parentId && r.details?.active && !r.details?.history);
+  // EN: With several active (rule switched off on activation), the seasonal one leads the menu; otherwise the newest.
+  // PT: Com várias activas (regra desligada ao activar), a sazonal vai ao menu; senão a mais recente.
+  const row = activeRows(rows).sort((a, b) => Number(isMain(b)) - Number(isMain(a)))[0];
   if (!row) return null;
   return {
     ...toCategoryDTO(row, rows, locale),
@@ -455,6 +455,21 @@ export async function activeCollection(locale: Locale): Promise<(CategoryDTO & {
     buttonText: row.details?.buttonText?.[locale] ?? null,
     buttonLink: row.details?.buttonLink && row.details.buttonLink !== "auto" ? row.details.buttonLink : null,
   };
+}
+
+const isMain = (r: CategoryRow) => !r.details?.collectionType || r.details.collectionType === "seasonal";
+const activeRows = (rows: CategoryRow[]) =>
+  rows
+    .filter((r) => r.kind === "collection" && !r.parentId && r.details?.active && !r.details?.history && r.details?.collectionType !== "special")
+    .sort((a, b) => (b.details?.activatedAt ?? "").localeCompare(a.details?.activatedAt ?? ""));
+
+/**
+ * EN: Every active collection, newest first: the home draws a section for each (seasonal, Natal & Réveillon, Saldos).
+ * PT: Todas as colecções activas, a mais recente primeiro: o Início desenha uma secção para cada uma.
+ */
+export async function activeCollections(locale: Locale): Promise<CategoryDTO[]> {
+  const rows = await loadCategories();
+  return activeRows(rows).map((r) => toCategoryDTO(r, rows, locale));
 }
 
 /** EN: Every seasonal collection slug (to swap old links for the active one). PT: Slugs das colecções sazonais. */

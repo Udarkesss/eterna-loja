@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import {
+  codesExcelAction,
+  groupPiecesAction,
   importHistoryAction,
   saveCollectionAction,
   setCollectionPiecesAction,
@@ -70,12 +72,20 @@ export function ImportHistory() {
   );
 }
 
-type Piece = { id: string; code: string; typeId: string | null; type: string; line: string | null; status: string; inCollection: boolean; image: string | null };
+type Piece = { id: string; code: string; typeId: string | null; type: string; line: string | null; status: string; price: number; inCollection: boolean; image: string | null };
+type Opt = { id: string; name: string };
+type Part = { key: string; name: string; text: string; imageUrl: string | null; ids: string[] };
+const mt = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} MT`;
+// EN: Codes as written in the owner's tables ("09755" = "9755"). PT: Códigos como nas tabelas da dona ("09755" = "9755").
+const codeKey = (v: string) => v.trim().toUpperCase().replace(/^0+(?=\w)/, "");
 
 export interface CollectionFormData {
   id?: string;
   slug?: string;
-  collectionType: "seasonal" | "special";
+  collectionType: "seasonal" | "special" | "festive" | "sale";
+  parts: Part[];
+  salePercent: number;
+  saleItems: Record<string, number>;
   parentId: string | null;
   name: string;
   number: string;
@@ -103,6 +113,7 @@ export function CollectionEditor(props: {
   // EN: What a change would move between the shop and the warehouse. PT: O que a mudança moveria entre loja e armazém.
   shop: { all: number; previous: number; fixed: number; toShop: number; own: number; fixedNames: string[] };
   special: { id: string; name: string; dates: string; imageUrl: string | null }[];
+  groups: { collections: Opt[]; occasions: Opt[]; departments: Opt[]; types: Opt[] };
   openConfirm?: boolean;
   openDeactivate?: boolean;
 }) {
@@ -113,8 +124,21 @@ export function CollectionEditor(props: {
   const [line, setLine] = useState(props.lines[0]?.slug ?? "");
   const [type, setType] = useState<string | null>(null);
   const [inSet, setInSet] = useState(() => new Set(props.pieces.filter((p) => p.inCollection).map((p) => p.id)));
-  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
+  // EN: Piece picker like "Nova campanha" (owner 2026-12-13). PT: Escolha de peças como em «Nova campanha» (dona 13-12-2026).
+  const [picker, setPicker] = useState<null | "collection" | "occasion" | "type" | "codes">(null);
+  const [codes, setCodes] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const excel = useRef<HTMLInputElement>(null);
+  const partCover = useRef<HTMLInputElement>(null);
+  const [parts, setParts] = useState<Part[]>(props.data.parts);
+  const [part, setPart] = useState(props.data.parts[0]?.key ?? "natal");
+  const [coverFor, setCoverFor] = useState<string | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, number>>(() =>
+    Object.fromEntries(Object.entries(props.data.saleItems).filter(([, v]) => v !== props.data.salePercent)),
+  );
+  // EN: Deactivate the collection active now (default; can be switched off here). PT: Desactivar a activa (por omissão).
+  const [exclusive, setExclusive] = useState(true);
   const [confirm, setConfirm] = useState(!!props.openConfirm && !!props.data.id && props.data.status !== "active");
   // EN: Shop / warehouse choices (owner 2026-11-23). PT: Escolhas loja / armazém (dona 23-11-2026).
   const [send, setSend] = useState<"all" | "previous" | "keep">(props.activeName && props.data.collectionType !== "special" ? "all" : "keep");
@@ -125,6 +149,9 @@ export function CollectionEditor(props: {
   const set = (patch: Partial<CollectionFormData>) => setD((x) => ({ ...x, ...patch }));
   const original = useMemo(() => new Set(props.pieces.filter((p) => p.inCollection).map((p) => p.id)), [props.pieces]);
   const special = d.collectionType === "special";
+  const festive = d.collectionType === "festive";
+  const sale = d.collectionType === "sale";
+  const pctOf = (id: string) => overrides[id] ?? d.salePercent;
 
   const save = () =>
     start(async () => {
@@ -133,6 +160,9 @@ export function CollectionEditor(props: {
         collectionType: d.collectionType,
         parentId: special ? d.parentId : null,
         name: d.name,
+        parts: festive ? parts.map((p) => ({ ...p, ids: p.ids.filter((x) => inSet.has(x)) })) : undefined,
+        salePercent: sale ? d.salePercent : undefined,
+        saleItems: sale ? Object.fromEntries([...inSet].map((x) => [x, pctOf(x)])) : undefined,
         number: d.number,
         year: Number(d.year) || 0,
         startsOn: d.startsOn || null,
@@ -157,8 +187,45 @@ export function CollectionEditor(props: {
       setRes(r);
     });
 
-  const linePieces = props.pieces.filter((p) => inSet.has(p.id) && (special || p.line === line) && (!type || p.typeId === type));
-  const candidates = props.pieces.filter((p) => !inSet.has(p.id) && (!query || p.code.toLowerCase().includes(query.toLowerCase())));
+  const partIds = new Set(parts.find((p) => p.key === part)?.ids ?? []);
+  const linePieces = props.pieces.filter((p) => inSet.has(p.id) && (festive ? partIds.has(p.id) : special || p.line === line) && (festive || !type || p.typeId === type));
+  const candidates = query.trim() ? props.pieces.filter((p) => !(festive ? partIds.has(p.id) : inSet.has(p.id)) && codeKey(p.code).includes(codeKey(query))) : [];
+  const byCode = useMemo(() => new Map(props.pieces.map((p) => [codeKey(p.code), p])), [props.pieces]);
+  // EN: Put pieces in (in Natal & Réveillon, into the part on screen). PT: Juntar peças (no Natal & Réveillon, à parte aberta).
+  const addIds = (ids: string[], pct?: Map<string, number>) => {
+    const known = ids.filter((x) => props.pieces.some((p) => p.id === x));
+    const fresh = known.filter((x) => (festive ? !partIds.has(x) : !inSet.has(x)));
+    setInSet((cur) => new Set([...cur, ...known]));
+    if (festive) setParts((cur) => cur.map((p) => (p.key === part ? { ...p, ids: [...new Set([...p.ids, ...known])] } : p)));
+    if (pct?.size) setOverrides((cur) => ({ ...cur, ...Object.fromEntries(pct) }));
+    setNote(`${fresh.length} ${fresh.length === 1 ? "peça juntada" : "peças juntadas"}${festive ? ` ao ${parts.find((p) => p.key === part)?.name ?? ""}` : ""}.`);
+    setPicker(null);
+  };
+  const fromGroup = (id: string) => id && start(async () => addIds(await groupPiecesAction(id)));
+  const fromCodes = (list: { code: string; percent: number | null }[]) => {
+    const ids: string[] = [];
+    const pct = new Map<string, number>();
+    const missing: string[] = [];
+    for (const r of list) {
+      const p = byCode.get(codeKey(r.code));
+      if (!p) missing.push(r.code);
+      else {
+        ids.push(p.id);
+        if (r.percent) pct.set(p.id, Math.min(90, r.percent));
+      }
+    }
+    addIds(ids, pct);
+    if (missing.length) setNote(`${ids.length} juntadas · não encontradas: ${missing.slice(0, 12).join(", ")}${missing.length > 12 ? "…" : ""}`);
+  };
+  const removePiece = (id: string) => {
+    if (festive) {
+      const next = parts.map((p) => (p.key === part ? { ...p, ids: p.ids.filter((x) => x !== id) } : p));
+      setParts(next);
+      if (next.some((p) => p.ids.includes(id))) return;
+    }
+    setInSet((s) => new Set([...s].filter((x) => x !== id)));
+  };
+  const setPartField = (key: string, patch: Partial<Part>) => setParts((cur) => cur.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   const lineTypes = props.lines.find((l) => l.slug === line)?.types ?? [];
   const counts = Object.fromEntries(props.lines.map((l) => [l.slug, props.pieces.filter((p) => inSet.has(p.id) && p.line === l.slug).length]));
 
@@ -195,8 +262,14 @@ export function CollectionEditor(props: {
             <div className={k.body}>
               {!d.history && (
                 <div className={c.seg} role="group" aria-label="Tipo">
-                  <button type="button" aria-pressed={!special} onClick={() => set({ collectionType: "seasonal" })}>
+                  <button type="button" aria-pressed={d.collectionType === "seasonal"} onClick={() => set({ collectionType: "seasonal" })}>
                     Colecção sazonal
+                  </button>
+                  <button type="button" aria-pressed={festive} onClick={() => set({ collectionType: "festive" })}>
+                    Natal & Réveillon
+                  </button>
+                  <button type="button" aria-pressed={sale} onClick={() => set({ collectionType: "sale" })}>
+                    Saldos
                   </button>
                   <button type="button" aria-pressed={special} onClick={() => set({ collectionType: "special", parentId: d.parentId ?? props.parents[0]?.id ?? null })}>
                     Edição especial
@@ -338,31 +411,137 @@ export function CollectionEditor(props: {
             </div>
           </section>
 
-          {!d.history && (
+          {festive && (
             <section className={d3.panel}>
+              <div className={d3.panelHead}>
+                <h2>Natal e Réveillon</h2>
+              </div>
+              <div className={k.body}>
+                <input
+                  ref={partCover}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    const key = coverFor;
+                    e.target.value = "";
+                    if (!f || !key) return;
+                    const form = new FormData();
+                    form.set("file", f);
+                    start(async () => {
+                      const r = await uploadCoverAction(form);
+                      if (r.ok && r.url) setPartField(key, { imageUrl: r.url });
+                      else setRes(r);
+                    });
+                  }}
+                />
+                <span className={c.xsMuted}>Na página inicial a secção divide-se em duas noites: cada parte com o seu nome, texto, foto e peças.</span>
+                <div className={k.parts}>
+                  {parts.map((p) => (
+                    <div key={p.key} className={k.part} data-part={p.key}>
+                      <button
+                        type="button"
+                        className={k.partCover}
+                        onClick={() => {
+                          setCoverFor(p.key);
+                          partCover.current?.click();
+                        }}
+                      >
+                        {p.imageUrl ? <Image src={p.imageUrl} alt="" fill sizes="320px" style={{ objectFit: "cover" }} /> : <Icon name="image" size={22} />}
+                        <span className={k.partCoverLabel}>{p.imageUrl ? "Mudar foto" : "Foto vertical · 4:5"}</span>
+                      </button>
+                      <label className={c.field}>
+                        <span className={c.lbl}>Nome</span>
+                        <input className={c.input} value={p.name} onChange={(e) => setPartField(p.key, { name: e.target.value })} />
+                      </label>
+                      <label className={c.field}>
+                        <span className={c.lbl}>Texto</span>
+                        <textarea className={`${c.input} ${k.area}`} style={{ minHeight: 72 }} value={p.text} onChange={(e) => setPartField(p.key, { text: e.target.value })} />
+                      </label>
+                      <span className={c.xsMuted}>
+                        {p.ids.filter((x) => inSet.has(x)).length} peças ·{" "}
+                        <button
+                          type="button"
+                          className={c.textBtn}
+                          style={{ padding: 0 }}
+                          onClick={() => {
+                            setPart(p.key);
+                            document.getElementById("pecas-coleccao")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }}
+                        >
+                          escolher
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {sale && (
+            <section className={d3.panel}>
+              <div className={d3.panelHead}>
+                <h2>Desconto dos saldos</h2>
+              </div>
+              <div className={k.body}>
+                <div className={c.half}>
+                  <label className={c.field}>
+                    <span className={c.lbl}>Desconto por omissão</span>
+                    <input className={`${c.input} ${c.num}`} inputMode="numeric" value={`${d.salePercent} %`} onChange={(e) => set({ salePercent: Math.min(90, Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)) })} />
+                  </label>
+                  <span className={c.xsMuted} style={{ alignSelf: "end" }}>
+                    Cada peça pode ter o seu % (nas peças, em baixo, ou na 2.ª coluna do Excel). O preço de saldo só vale enquanto a colecção estiver activa: ao desactivar, os preços voltam sozinhos.
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {!d.history && (
+            <section className={d3.panel} id="pecas-coleccao">
               <div className={d3.panelHead}>
                 <h2>Peças da colecção</h2>
               </div>
               <div className={k.body}>
-                {!special && (
-                  <nav className={d3.tabs} aria-label="Linhas">
-                    {props.lines.map((l) => (
+                {festive ? (
+                  <nav className={d3.tabs} aria-label="Partes">
+                    {parts.map((p) => (
                       <a
-                        key={l.slug}
+                        key={p.key}
                         href="#"
-                        aria-current={l.slug === line ? "page" : undefined}
+                        aria-current={p.key === part ? "page" : undefined}
                         onClick={(e) => {
                           e.preventDefault();
-                          setLine(l.slug);
-                          setType(null);
+                          setPart(p.key);
                         }}
                       >
-                        {l.name} <span className={d3.count}>{counts[l.slug] ?? 0}</span>
+                        {p.name} <span className={d3.count}>{p.ids.filter((x) => inSet.has(x)).length}</span>
                       </a>
                     ))}
                   </nav>
+                ) : (
+                  !special && (
+                    <nav className={d3.tabs} aria-label="Linhas">
+                      {props.lines.map((l) => (
+                        <a
+                          key={l.slug}
+                          href="#"
+                          aria-current={l.slug === line ? "page" : undefined}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setLine(l.slug);
+                            setType(null);
+                          }}
+                        >
+                          {l.name} <span className={d3.count}>{counts[l.slug] ?? 0}</span>
+                        </a>
+                      ))}
+                    </nav>
+                  )
                 )}
-                {!special && (
+                {!special && !festive && (
                   <div className={k.chips}>
                     <button type="button" className={k.chip} data-on={!type || undefined} onClick={() => setType(null)}>
                       Todos
@@ -374,46 +553,154 @@ export function CollectionEditor(props: {
                     ))}
                   </div>
                 )}
+
+                {/* EN: Same picker as "Nova campanha". PT: A mesma escolha de «Nova campanha». */}
+                <div className={k.pickBox}>
+                  <span className={c.lbl}>Juntar peças{festive ? ` ao ${parts.find((p) => p.key === part)?.name ?? ""}` : ""} · da loja ou do armazém</span>
+                  <div className={k.chips}>
+                    <button type="button" className={k.chip} data-on={picker === "collection" || undefined} onClick={() => setPicker(picker === "collection" ? null : "collection")}>
+                      Colecção
+                    </button>
+                    <button type="button" className={k.chip} data-on={picker === "occasion" || undefined} onClick={() => setPicker(picker === "occasion" ? null : "occasion")}>
+                      Ocasiões
+                    </button>
+                    {props.groups.departments.map((g) => (
+                      <button key={g.id} type="button" className={k.chip} disabled={pending} onClick={() => fromGroup(g.id)}>
+                        {g.name}
+                      </button>
+                    ))}
+                    <button type="button" className={k.chip} data-on={picker === "type" || undefined} onClick={() => setPicker(picker === "type" ? null : "type")}>
+                      Tipo de peça
+                    </button>
+                    <button type="button" className={k.chip} data-on={picker === "codes" || undefined} onClick={() => setPicker(picker === "codes" ? null : "codes")}>
+                      Peça a peça
+                    </button>
+                    <button type="button" className={k.chip} onClick={() => excel.current?.click()}>
+                      Importar Excel
+                    </button>
+                    <input
+                      ref={excel}
+                      type="file"
+                      accept=".xlsx"
+                      hidden
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        const form = new FormData();
+                        form.set("file", f);
+                        start(async () => {
+                          const r = await codesExcelAction(form);
+                          if ("error" in r) setNote(r.error);
+                          else fromCodes(r);
+                        });
+                      }}
+                    />
+                  </div>
+                  {picker && picker !== "codes" && (
+                    <select className={c.select} style={{ maxWidth: 320 }} defaultValue="" onChange={(e) => fromGroup(e.target.value)} disabled={pending}>
+                      <option value="">Escolha…</option>
+                      {(picker === "collection" ? props.groups.collections.filter((g) => g.id !== d.id) : picker === "occasion" ? props.groups.occasions : props.groups.types).map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {picker === "codes" && (
+                    <div className={k.adder}>
+                      <span className={c.row} style={{ gap: 8 }}>
+                        <label className={d3.search} style={{ flex: 1 }}>
+                          <Icon name="search" size={16} />
+                          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar pelo código" aria-label="Procurar peça" autoFocus />
+                        </label>
+                      </span>
+                      {candidates.length > 0 && (
+                        <div className={k.pickGrid}>
+                          {candidates.slice(0, 24).map((p) => (
+                            <button key={p.id} type="button" className={k.pickCard} onClick={() => addIds([p.id])} title={`Juntar ${p.code}`}>
+                              <span className={k.pickPhoto}>{p.image ? <Image src={p.image} alt="" fill sizes="96px" style={{ objectFit: "cover" }} /> : <Icon name="image" size={16} />}</span>
+                              <span className={k.pickCode}>{p.code}</span>
+                              <span className={c.xsMuted}>{p.type}</span>
+                              <span className={k.pickPlus} aria-hidden="true">
+                                <Icon name="plus" size={12} />
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <span className={c.row} style={{ gap: 8 }}>
+                        <input className={c.input} value={codes} onChange={(e) => setCodes(e.target.value)} placeholder="Ou cole vários códigos: 8G125 8G159 61348 …" />
+                        <button
+                          type="button"
+                          className={`${c.btn} ${c.sm}`}
+                          disabled={!codes.trim()}
+                          onClick={() => {
+                            fromCodes(codes.split(/[\s,;]+/).filter(Boolean).map((code) => ({ code, percent: null })));
+                            setCodes("");
+                          }}
+                        >
+                          Juntar
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                  <span className={c.help}>
+                    Um clique junta o grupo inteiro; depois tire o que não quer com o ×. {sale ? "No Excel, a 2.ª coluna pode trazer o desconto de cada peça." : "Excel: códigos na 1.ª coluna."}
+                  </span>
+                  {note && (
+                    <span className={c.xsMuted} role="status">
+                      {note}
+                    </span>
+                  )}
+                </div>
+
                 <div className={k.grid}>
-                  {linePieces.slice(0, 60).map((p) => (
+                  {linePieces.slice(0, 120).map((p) => (
                     <div key={p.id} className={k.piece}>
                       <div className={k.photo}>
                         {p.image && <Image src={p.image} alt="" fill sizes="140px" style={{ objectFit: "cover" }} />}
-                        {p.status !== "Publicada" && <span className={k.badge}>{p.status === "Armazém" ? "Rascunho" : "Indisponível"}</span>}
-                        <button type="button" className={k.remove} aria-label={`Tirar ${p.code}`} onClick={() => setInSet((s) => new Set([...s].filter((x) => x !== p.id)))}>
+                        {sale ? (
+                          <span className={k.badge} style={{ background: "var(--danger)" }}>
+                            −{pctOf(p.id)}%
+                          </span>
+                        ) : (
+                          p.status !== "Publicada" && <span className={k.badge}>{p.status === "Armazém" ? "Rascunho" : "Indisponível"}</span>
+                        )}
+                        <button type="button" className={k.remove} aria-label={`Tirar ${p.code}`} onClick={() => removePiece(p.id)}>
                           <Icon name="close" size={12} />
                         </button>
                       </div>
                       <span className={c.xsMuted} style={{ color: "var(--ink)" }}>
                         <b style={{ fontWeight: 500 }}>{p.code}</b> · {p.status}
                       </span>
+                      {sale && (
+                        <>
+                          <span className={c.xsMuted}>
+                            <s>{mt(p.price)}</s> <span style={{ color: "var(--danger)" }}>{mt(Math.round((p.price * (100 - pctOf(p.id))) / 100))}</span>
+                          </span>
+                          <input
+                            className={`${c.input} ${c.num}`}
+                            style={{ height: 32 }}
+                            aria-label={`Desconto de ${p.code}`}
+                            value={`${pctOf(p.id)} %`}
+                            onChange={(e) => {
+                              const v = Math.min(90, Number(e.target.value.replace(/\D/g, "")) || 0);
+                              setOverrides((cur) => {
+                                const next = { ...cur };
+                                if (!v || v === d.salePercent) delete next[p.id];
+                                else next[p.id] = v;
+                                return next;
+                              });
+                            }}
+                          />
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
-                {linePieces.length > 60 && <span className={c.xsMuted}>A mostrar 60 de {linePieces.length}.</span>}
-                {adding ? (
-                  <div className={k.adder}>
-                    <label className={d3.search}>
-                      <Icon name="search" size={16} />
-                      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código da peça" aria-label="Procurar peça" autoFocus />
-                    </label>
-                    <div className={k.candidates}>
-                      {candidates.slice(0, 30).map((p) => (
-                        <button key={p.id} type="button" onClick={() => setInSet((s) => new Set([...s, p.id]))}>
-                          <Icon name="plus" size={12} /> {p.code} <span className={c.xsMuted}>{p.type}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <button type="button" className={c.textBtn} onClick={() => setAdding(false)} style={{ alignSelf: "flex-start", paddingLeft: 0 }}>
-                      Fechar
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className={`${c.btn} ${c.sm}`} style={{ alignSelf: "flex-start" }} onClick={() => setAdding(true)}>
-                    <Icon name="plus" size={14} />
-                    Adicionar peças
-                  </button>
-                )}
+                {linePieces.length > 120 && <span className={c.xsMuted}>A mostrar 120 de {linePieces.length}.</span>}
+                {!linePieces.length && <span className={c.xsMuted}>Ainda sem peças aqui. Use os botões acima.</span>}
               </div>
             </section>
           )}
@@ -469,7 +756,12 @@ export function CollectionEditor(props: {
                 <h2>No site</h2>
               </div>
               <div className={k.body} style={{ gap: 8 }}>
-                {[`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Entrada: mensagem e botão desta colecção", "Selo “Novo” ao entrar na colecção"].map((x) => (
+                {(festive
+                  ? [`Menu: “${d.name}”`, "Secção Natal & Réveillon na página inicial: duas noites, com contagem para o dia 24 e a meia-noite", "Página da colecção com Natal / Réveillon", "Entrada: mensagem e botão desta colecção"]
+                  : sale
+                    ? [`Menu: “${d.name}”`, `Secção Saldos na página inicial: até −${Math.max(d.salePercent, ...Object.values(overrides))}%, Festa e Executiva`, "Preço riscado e selo −% em todo o site", "Página da colecção com Festa / Executiva", "Os preços voltam sozinhos ao desactivar"]
+                    : [`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Entrada: mensagem e botão desta colecção", "Selo “Novo” ao entrar na colecção"]
+                ).map((x) => (
                   <span key={x} className={c.row} style={{ gap: 8, fontSize: 14 }}>
                     <Icon name="check" size={14} />
                     {x}
@@ -489,9 +781,9 @@ export function CollectionEditor(props: {
             </div>
             <div className={c.panelB}>
               <p className={c.small}>
-                {special || !props.activeName ? (
+                {special || !props.activeName || !exclusive ? (
                   <>
-                    A <b>{d.name}</b> passa a aparecer no site.
+                    A <b>{d.name}</b> passa a aparecer no site{props.activeName && !special ? <>, ao lado da <b>{props.activeName}</b></> : ""}.
                   </>
                 ) : (
                   <>
@@ -511,7 +803,18 @@ export function CollectionEditor(props: {
                   {props.check.total - props.check.available}
                 </b>
               </div>
-              {props.activeName && !special && <span className={c.xsMuted}>A {props.activeName} fica arquivada, com as ligações às peças guardadas.</span>}
+              {/* EN: One active collection at a time by default; the rule can be switched off here (owner 2026-12-13).
+                  PT: Uma colecção activa de cada vez por omissão; a regra desliga-se aqui (dona 13-12-2026). */}
+              {props.activeName && !special && (
+                <label className={c.small} style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 4 }}>
+                  <input type="checkbox" checked={exclusive} onChange={(e) => setExclusive(e.target.checked)} />
+                  <span>
+                    Desactivar a <b>{props.activeName}</b> (fica arquivada, com as ligações às peças guardadas)
+                    <br />
+                    <span className={c.xsMuted}>Desligue para as duas ficarem activas ao mesmo tempo: cada uma com a sua secção na página inicial.</span>
+                  </span>
+                </label>
+              )}
 
               {/* EN: The shop follows the collection change (owner 2026-11-23). PT: A loja acompanha a mudança de colecção. */}
               <fieldset style={{ border: 0, padding: 0, margin: "8px 0 0", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -526,7 +829,7 @@ export function CollectionEditor(props: {
                         Tirar da loja todas as peças que não são da {d.name} <b className={c.num}>({props.shop.all})</b> e enviá-las para o armazém
                       </span>
                     </label>
-                    {props.activeName && (
+                    {props.activeName && exclusive && (
                       <label className={c.small} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
                         <input type="radio" name="send" checked={send === "previous"} onChange={() => setSend("previous")} />
                         <span>
@@ -561,7 +864,7 @@ export function CollectionEditor(props: {
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
-                      const r = await setCollectionStatusAction(d.id!, "active", { send, publishNew });
+                      const r = await setCollectionStatusAction(d.id!, "active", { send: !exclusive && send === "previous" ? "keep" : send, publishNew, exclusive });
                       setRes(r);
                       if (r.ok) {
                         set({ status: "active" });

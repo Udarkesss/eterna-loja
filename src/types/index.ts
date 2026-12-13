@@ -40,6 +40,11 @@ export interface CategoryDTO extends CategorySummary {
     endsOn: string | null;
     history: boolean;
     buttonText: string | null;
+    collectionType: "seasonal" | "special" | "festive" | "sale";
+    parts: { key: string; name: string; text: string; imageUrl: string | null; ids: string[] }[];
+    salePercent: number | null;
+    maxPercent: number | null;
+    message: string | null;
   } | null;
   /** EN: Order and filters (Gestão · Categorias e filtros). PT: Ordem e filtros. */
   listing: CategoryListing | null;
@@ -52,6 +57,15 @@ export interface CategoryDTO extends CategorySummary {
  *     shown as tabs (department slugs) and the home message.
  * PT: Detalhes de uma colecção (V3): edição, época, as linhas mostradas em separadores e a mensagem do Início.
  */
+/** EN: A part of a Natal & Réveillon collection. PT: Uma parte de uma colecção Natal & Réveillon. */
+export interface CollectionPart {
+  key: string; // "natal" | "reveillon"
+  name: Localized;
+  text: Localized;
+  imageUrl: string | null;
+  ids: string[];
+}
+
 export interface CategoryDetails {
   edition?: Localized; // "Colecção II · 2026"
   season?: Localized; // "Agosto a dezembro · na Loja 2 e no site"
@@ -60,7 +74,16 @@ export interface CategoryDetails {
   /** EN: Bridal accessory types: where they appear (Gestão · Tipos de peça). PT: Acessórios de noiva: onde aparecem. */
   showIn?: "noivas" | "acessorios" | "both";
   // EN: Gestão · Colecções (design V3). PT: Gestão · Colecções (V3).
-  collectionType?: "seasonal" | "special";
+  // EN: "festive" = Natal & Réveillon (two parts), "sale" = Saldos (a % per piece, live only while active) (owner 2026-12-13).
+  // PT: "festive" = Natal & Réveillon (duas partes), "sale" = Saldos (% por peça, só enquanto activa) (dona 13-12-2026).
+  collectionType?: "seasonal" | "special" | "festive" | "sale";
+  /** EN: Natal & Réveillon: the two parts, each with its pieces. PT: As duas partes, cada uma com as suas peças. */
+  parts?: CollectionPart[];
+  /** EN: Saldos: default % and % per piece (product id → %). PT: % por omissão e % por peça. */
+  salePercent?: number;
+  saleItems?: Record<string, number>;
+  /** EN: When it was last activated (the newest leads the menu). PT: Quando foi activada (a mais recente vai ao menu). */
+  activatedAt?: string;
   number?: string; // "II"
   year?: number;
   startsOn?: string; // EN: planned, yyyy-mm-dd. PT: planeado.

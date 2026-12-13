@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { importHistory, saveCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
+import { codesFromExcel, groupPieceIds, importHistory, saveCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 import { savePublicUpload } from "@/server/uploads";
@@ -25,7 +25,13 @@ const refresh = () => {
 
 const input = z.object({
   id: z.string().uuid().optional(),
-  collectionType: z.enum(["seasonal", "special"]),
+  collectionType: z.enum(["seasonal", "special", "festive", "sale"]),
+  parts: z
+    .array(z.object({ key: z.string().max(20), name: z.string().trim().min(1).max(40), text: z.string().max(400), imageUrl: z.string().max(500).nullable(), ids: z.array(z.string().uuid()).max(2000) }))
+    .max(4)
+    .optional(),
+  salePercent: z.number().int().min(1).max(90).optional(),
+  saleItems: z.record(z.string().uuid(), z.number().int().min(1).max(90)).optional(),
   parentId: z.string().uuid().nullable(),
   name: z.string().trim().min(2).max(60),
   number: z.string().trim().max(8),
@@ -56,7 +62,7 @@ export async function saveCollectionAction(data: z.input<typeof input>): Promise
 export async function setCollectionStatusAction(id: string, status: "active" | "archived" | "draft", shop?: ShopChange): Promise<CollectionActionResult> {
   try {
     const staff = await requireStaffAction("products.publish");
-    const change = z.object({ send: z.enum(["all", "previous", "this", "keep"]), publishNew: z.boolean().optional() }).optional().parse(shop);
+    const change = z.object({ send: z.enum(["all", "previous", "this", "keep"]), publishNew: z.boolean().optional(), exclusive: z.boolean().optional() }).optional().parse(shop);
     const r = await setCollectionStatus(staff, z.string().uuid().parse(id), z.enum(["active", "archived", "draft"]).parse(status), change);
     refresh();
     revalidatePath("/gestao/produtos");
@@ -102,5 +108,23 @@ export async function importHistoryAction(form: FormData): Promise<CollectionAct
     return { ok: true, message: `${n} ${n === 1 ? "colecção antiga importada" : "colecções antigas importadas"}.` };
   } catch (e) {
     return fail(e, "Não foi possível importar.");
+  }
+}
+
+/** EN: Pieces of a group for the collection editor. PT: Peças de um grupo para o editor da colecção. */
+export async function groupPiecesAction(categoryId: string): Promise<string[]> {
+  await requireStaffAction("products.publish");
+  return groupPieceIds(z.string().uuid().parse(categoryId));
+}
+
+/** EN: Codes (and %) from an Excel. PT: Códigos (e %) de um Excel. */
+export async function codesExcelAction(form: FormData): Promise<{ code: string; percent: number | null }[] | { error: string }> {
+  try {
+    await requireStaffAction("products.publish");
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size) return { error: "Escolha o Excel." };
+    return codesFromExcel(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    return { error: "Não foi possível ler o Excel (1.ª coluna: código; 2.ª: desconto %)." };
   }
 }

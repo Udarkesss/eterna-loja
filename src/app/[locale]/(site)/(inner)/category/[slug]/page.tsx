@@ -38,7 +38,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const category = await findCategory(slug, locale);
   if (!category) notFound();
-  if (category.kind === "collection" && category.details?.lines.length) return <CollectionPage category={category} query={query} locale={locale} />;
+  if (category.kind === "collection" && (category.details?.lines.length || category.details?.parts.length)) return <CollectionPage category={category} query={query} locale={locale} />;
   const dict = getDictionary(locale);
   const listing = await loadListing({ filter: { category: slug }, path: categoryHref(slug, locale), settings: category.listing }, query, locale);
   const shown = { color: true, price: true, types: true, ...(category.listing?.filters ?? {}) };
@@ -88,15 +88,26 @@ export default async function CategoryPage({ params, searchParams }: Props) {
  */
 async function CollectionPage({ category, query, locale }: { category: CategoryDTO; query: Query; locale: Locale }) {
   const dict = getDictionary(locale);
-  const lines = (await Promise.all(category.details!.lines.map((s) => findCategory(s, locale)))).filter((c): c is CategoryDTO => !!c);
-  const current = lines.find((l) => l.slug === query.linha) ?? lines[0];
-  const lineTypes = current ? current.children.filter((c) => c.kind === "type").map((c) => c.slug) : undefined;
+  // EN: Natal & Réveillon: its two parts are the tabs (?parte=). PT: Natal & Réveillon: as duas partes são os separadores.
+  const parts = category.details!.parts;
+  const lines: { slug: string; name: string; children?: CategoryDTO[] }[] = parts.length
+    ? parts.map((p) => ({ slug: p.key, name: p.name }))
+    : (await Promise.all(category.details!.lines.map((s) => findCategory(s, locale)))).filter((c): c is CategoryDTO => !!c);
+  const current = lines.find((l) => l.slug === (parts.length ? query.parte : query.linha)) ?? lines[0];
+  const part = parts.find((p) => p.key === current?.slug);
+  const lineTypes = !parts.length && current?.children ? current.children.filter((c) => c.kind === "type").map((c) => c.slug) : undefined;
   const listing = await loadListing(
-    { filter: { category: category.slug }, path: categoryHref(category.slug, locale), keep: ["linha"], types: lineTypes, settings: category.listing },
+    {
+      filter: { category: category.slug, ...(part?.ids.length ? { ids: part.ids } : {}) },
+      path: categoryHref(category.slug, locale),
+      keep: [parts.length ? "parte" : "linha"],
+      types: lineTypes,
+      settings: category.listing,
+    },
     query,
     locale,
   );
-  const lineLink = (s: string) => `${categoryHref(category.slug, locale)}?linha=${s}`;
+  const lineLink = (s: string) => `${categoryHref(category.slug, locale)}?${parts.length ? "parte" : "linha"}=${s}`;
   // EN: The active special edition (drafts stay private until activated). PT: A edição especial activa (rascunhos não aparecem).
   const today = todayMaputo();
   const special = category.children

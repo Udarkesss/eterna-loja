@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { HeroSlides, HeroV3, type HeroSlide, type HeroV3Data } from "@/components/home/HomeInteractive";
 import { Acessorios, Colecao, Contactos, Entrada, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
 import { Parallax } from "@/components/home/Parallax";
+import { FestiveSection, SaleSection } from "@/components/home/HolidaySections";
 import { ScrollEffects } from "@/components/layout/Effects";
 import { SiteFooter } from "@/components/layout/Footer";
 import { resolveLocale } from "@/i18n/params";
@@ -13,7 +14,7 @@ import { contactsView } from "@/server/contacts";
 import { getFraming } from "@/server/framing";
 import { activeSeason } from "@/server/seasons";
 import { siteCampaign } from "@/server/campaigns";
-import { activeCollection, findCategory, listProducts, seasonalSlugs } from "@/server/catalog";
+import { activeCollection, activeCollections, findCategory, listProducts, seasonalSlugs } from "@/server/catalog";
 import { cardPriceVisible, getOccasionTiles, getPageSections, listStores } from "@/server/content";
 
 /**
@@ -32,7 +33,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const [campaign, season, framing, contacts] = await Promise.all([siteCampaign(locale), activeSeason(locale), getFraming(), contactsView("contacts")]);
   // EN: Cover picked from a video frame in Gestão → Enquadrar. PT: Capa escolhida de um fotograma em Enquadrar.
   const posterOf = (video: string | undefined, fallback: string) => (video && framing[video]?.poster) || fallback;
-  const [tiles, newProducts, stores, active, showPrice, seasonal, campaignProducts] = await Promise.all([
+  const [tiles, newProducts, stores, active, showPrice, seasonal, campaignProducts, actives] = await Promise.all([
     getOccasionTiles(locale),
     listProducts({ sort: "newest", limit: Number(novidades?.count) || 8 }, locale),
     listStores(locale),
@@ -40,7 +41,30 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     cardPriceVisible(),
     seasonalSlugs(),
     campaign && campaign.homePlacement !== "none" ? listProducts({ ids: campaign.productIds.slice(0, 40) }, locale) : Promise.resolve([]),
+    activeCollections(locale),
   ]);
+  // EN: Natal & Réveillon and Saldos collections (Gestão → Colecções): each active one draws its own section, newest
+  //     first, where the collection section is. PT: Cada colecção Natal & Réveillon ou Saldos activa desenha a sua secção.
+  const holidays = await Promise.all(
+    actives
+      .filter((c) => c.details?.collectionType === "festive" || c.details?.collectionType === "sale")
+      .map(async (c) => {
+        if (c.details!.collectionType === "festive") {
+          const partProducts = await Promise.all(c.details!.parts.slice(0, 2).map((p) => (p.ids.length ? listProducts({ ids: p.ids.slice(0, 40) }, locale) : Promise.resolve([]))));
+          return <FestiveSection key={c.slug} collection={c} partProducts={partProducts.map((l) => l.filter((x) => x.stock > 0))} locale={locale} />;
+        }
+        const [all, ...lineCats] = await Promise.all([listProducts({ category: c.slug }, locale), ...c.details!.lines.map((l) => findCategory(l, locale))]);
+        const lines = lineCats
+          .filter((l): l is NonNullable<typeof l> => !!l)
+          .map((l) => {
+            const types = new Set(l.children.filter((x) => x.kind === "type").map((x) => x.slug));
+            const products = all.filter((x) => x.type && types.has(x.type.slug));
+            const percent = Math.max(0, ...products.map((x) => (x.salePrice && x.salePrice < x.price ? Math.round(((x.price - x.salePrice) / x.price) * 100) : 0)));
+            return { slug: l.slug, name: l.name, products: products.filter((x) => x.stock > 0), count: products.length, percent };
+          });
+        return <SaleSection key={c.slug} collection={c} lines={lines} showPrice={showPrice} locale={locale} />;
+      }),
+  );
   // EN: Time of the year (Gestão → Conteúdo → Épocas do ano): section before or after the collection and the effect.
   // PT: Época do ano: secção antes ou depois da colecção e o efeito.
   // EN: Without chosen pieces, the newest of the button's category. PT: Sem peças escolhidas, as mais novas da categoria do botão.
@@ -58,7 +82,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     <CampaignBand campaign={campaign} products={campaign.productIds.map((id) => campaignProducts.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && p.stock > 0)} showPrice locale={locale} />
   );
   // EN: The active collection (Gestão → Colecções); otherwise the one chosen in the content. PT: A colecção activa.
-  const collection = active ?? (typeof colecao?.collection === "string" ? await findCategory(colecao.collection, locale) : null);
+  // PT: Com uma Natal & Réveillon ou Saldos activa sozinha, a secção dela ocupa o lugar da colecção.
+  const mainType = !active?.details?.collectionType || active.details.collectionType === "seasonal";
+  const collection = active ? (mainType ? active : null) : typeof colecao?.collection === "string" ? await findCategory(colecao.collection, locale) : null;
   // EN: Links to a seasonal collection follow the active one ("Comprar Essenza"). PT: Ligações a uma colecção seguem a activa.
   const shop = locale === "pt" ? "Comprar" : "Shop";
   const follow = <T extends { label: string; href: string } | undefined>(cta: T): T => {
@@ -91,6 +117,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <>
         {campaign?.homePlacement === "before" && band}
         {season?.placement === "before" && seasonBand}
+        {holidays}
         <Colecao data={d} collection={collection} locale={locale} />
         {season?.placement === "after" && seasonBand}
         {campaign?.homePlacement === "after" && band}

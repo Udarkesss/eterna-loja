@@ -114,12 +114,12 @@ export async function putInStore(db: Database, ids: string[]): Promise<number> {
 /**
  * EN: What a collection change would move, for the "Activar" dialog. PT: O que a mudança de colecção moveria.
  */
-export async function changePreview(id: string, previousId: string | null) {
+export async function changePreview(id: string, previousIds: string[]) {
   const db = await getDb();
   const [keep, pieces, previous, published] = await Promise.all([
     fixedProductIds(db),
     collectionPieceIds(db, id),
-    previousId ? collectionPieceIds(db, previousId) : Promise.resolve([] as string[]),
+    Promise.all(previousIds.map((p) => collectionPieceIds(db, p))).then((l) => [...new Set(l.flat())]),
     db.select({ id: products.id }).from(products).where(inArray(products.status, ["published", "scheduled"])),
   ]);
   const own = new Set(pieces);
