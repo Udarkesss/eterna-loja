@@ -73,7 +73,19 @@ export function MobileMenu({ collection, order, extras, hasCollection, email, ph
             <button type="button" className={styles.trigger} aria-label={dict.common.close} onClick={dismiss}>
               <IconSwap on={shown} off="menu" onIcon="close" size={22} />
             </button>
-            <Link href={href("/")} aria-label={dict.nav.home} className={styles.logo}>
+            <Link
+              href={href("/")}
+              aria-label={dict.nav.home}
+              className={styles.logo}
+              onClick={(e) => {
+                // EN: Like the header logo: close the drawer, then back to the top of the home page (hero), also when
+                //     already on it. PT: Como o logo do cabeçalho: fecha a gaveta e volta ao topo do Início (hero),
+                //     mesmo já estando nele.
+                e.preventDefault();
+                dismiss();
+                window.setTimeout(() => go(""), 80);
+              }}
+            >
               <Image src="/images/brand/eterna-logo.svg" alt="Eterna" width={105} height={24} unoptimized />
             </Link>
             <LanguageSwitcher />
