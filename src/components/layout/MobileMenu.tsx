@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { IconSwap } from "@/components/ui/IconSwap";
-import { navFor, storeSeeds, whatsappLink } from "@/data/site";
+import { GOLD_ITEMS, navFor, storeSeeds, whatsappLink, type MenuExtra } from "@/data/site";
 import { useI18n } from "@/i18n/I18nProvider";
 import { resolveHref } from "@/lib/links";
 import { useBackToClose } from "@/lib/useBackToClose";
@@ -21,7 +21,7 @@ import styles from "./MobileMenu.module.css";
  * PT: Menu do telemóvel do design V3: gaveta em ecrã inteiro com o menu principal (colecção activa assinalada),
  *     Conta / Favoritos e "Fale connosco". Escape ou o X fecham; o foco volta ao botão do menu.
  */
-export function MobileMenu({ collection, order, email, phone: phoneProp }: { collection?: string; order?: string[]; email?: string; phone?: string }) {
+export function MobileMenu({ collection, order, extras, hasCollection, email, phone: phoneProp }: { collection?: string; order?: string[]; extras?: MenuExtra[]; hasCollection?: boolean; email?: string; phone?: string }) {
   const { locale, dict, href } = useI18n();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -80,7 +80,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
           </div>
           <nav aria-label={dict.nav.main}>
             <ul className={styles.list}>
-              {navFor(order).map((item) => (
+              {navFor(order, extras, hasCollection).map((item) => (
                 <li key={item.href}>
                   <Link
                     href={resolveHref(item.href, locale)}
@@ -93,7 +93,7 @@ export function MobileMenu({ collection, order, email, phone: phoneProp }: { col
                     }}
                   >
                     <span>{item.href === "#colecao" && collection ? collection : item.label[locale]}</span>
-                    {item.href === "#colecao" && <span className={styles.tag}>{dict.nav.activeCollection}</span>}
+                    {GOLD_ITEMS.includes(item.href) && <span className={styles.tag}>{dict.nav.activeCollection}</span>}
                     <Icon name="chevronRight" size={18} />
                   </Link>
                 </li>

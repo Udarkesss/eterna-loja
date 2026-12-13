@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { navFor } from "@/data/site";
+import { GOLD_ITEMS, navFor, type MenuExtra } from "@/data/site";
 import { useI18n } from "@/i18n/I18nProvider";
 import { resolveHref } from "@/lib/links";
 import { useSectionNav } from "./useSectionNav";
@@ -13,16 +13,16 @@ import { useSectionNav } from "./useSectionNav";
  * PT: O menu principal do V3: cada item é uma secção do Início; no Início desliza até lá e a secção à vista fica
  *     sublinhada. O primeiro item (a colecção activa) é dourado.
  */
-export function NavLinks({ linkClassName, collectionClassName, collection, order }: { linkClassName: string; collectionClassName?: string; collection?: string; order?: string[] }) {
+export function NavLinks({ linkClassName, collectionClassName, collection, order, extras, hasCollection }: { linkClassName: string; collectionClassName?: string; collection?: string; order?: string[]; extras?: MenuExtra[]; hasCollection?: boolean }) {
   const { locale } = useI18n();
   const { active, go } = useSectionNav();
 
   return (
     <>
-      {navFor(order).map((item) => {
+      {navFor(order, extras, hasCollection).map((item) => {
         const id = item.href.replace(/^#/, "");
         const isCollection = item.href === "#colecao";
-        const className = isCollection && collectionClassName ? `${linkClassName} ${collectionClassName}` : linkClassName;
+        const className = GOLD_ITEMS.includes(item.href) && collectionClassName ? `${linkClassName} ${collectionClassName}` : linkClassName;
         return (
           <li key={item.href}>
             <Link

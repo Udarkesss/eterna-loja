@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 
 /** EN: Home sections the menu points to (design V3, "Início — navegação"). PT: Secções do Início ligadas no menu. */
-export const HOME_SECTIONS = ["colecao", "ocasioes", "noivas", "acessorios", "modeladores", "sobre", "contactos"] as const;
+export const HOME_SECTIONS = ["saldos", "natal-reveillon", "colecao", "ocasioes", "noivas", "acessorios", "modeladores", "sobre", "contactos"] as const;
 
 const headerHeight = () => document.querySelector("header")?.getBoundingClientRect().height ?? 0;
 

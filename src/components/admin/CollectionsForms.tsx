@@ -277,20 +277,23 @@ export function CollectionEditor(props: {
                   <Link href="/gestao/campanhas/nova">Campanha de preços</Link>
                 </div>
               )}
-              <div className={k.three}>
+              {/* EN: Natal & Réveillon and Saldos have no number («Colecção II»). PT: Natal & Réveillon e Saldos não têm número. */}
+              <div className={festive || sale ? c.half : k.three}>
                 <label className={c.field}>
                   <span className={c.lbl}>Nome</span>
                   <input className={c.input} value={d.name} onChange={(e) => set({ name: e.target.value })} />
                 </label>
-                <label className={c.field}>
-                  <span className={c.lbl}>Número</span>
-                  <select className={c.select} value={d.number} onChange={(e) => set({ number: e.target.value })}>
-                    <option value="">—</option>
-                    {NUMBERS.map((n) => (
-                      <option key={n}>{n}</option>
-                    ))}
-                  </select>
-                </label>
+                {!festive && !sale && (
+                  <label className={c.field}>
+                    <span className={c.lbl}>Número</span>
+                    <select className={c.select} value={d.number} onChange={(e) => set({ number: e.target.value })}>
+                      <option value="">—</option>
+                      {NUMBERS.map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className={c.field}>
                   <span className={c.lbl}>Ano</span>
                   <input className={`${c.input} ${c.num}`} inputMode="numeric" value={d.year || ""} onChange={(e) => set({ year: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
@@ -321,10 +324,12 @@ export function CollectionEditor(props: {
               {!d.history && (
                 <>
                   <label className={c.field}>
-                    <span className={c.lbl}>Texto curto</span>
+                    <span className={c.lbl}>{festive || sale ? "Texto da secção" : "Texto curto"}</span>
                     <textarea className={`${c.input} ${k.area}`} value={d.description} onChange={(e) => set({ description: e.target.value })} />
                   </label>
-                  {!special && (
+                  {/* EN: Only the seasonal collection feeds the home page's opening (Natal & Réveillon and Saldos have their own
+                      sections). PT: Só a sazonal alimenta a abertura do Início (Natal & Réveillon e Saldos têm secção própria). */}
+                  {!special && !festive && !sale && (
                     <div className={k.box}>
                       <span className={c.label}>Na página inicial · entrada</span>
                       <label className={c.field}>
@@ -404,7 +409,13 @@ export function CollectionEditor(props: {
                 <div className={c.note}>
                   <Icon name="info" size={16} />
                   <span className={c.xsMuted} style={{ color: "var(--ink)" }}>
-                    {d.history ? "Capa do arquivo: 3:4 · JPG ou WebP · até 2 MB." : "Banner da página inicial e topo da página da colecção: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."}
+                    {d.history
+                      ? "Capa do arquivo: 3:4 · JPG ou WebP · até 2 MB."
+                      : festive
+                        ? "Topo da página da colecção, e foto da noite que não tiver a sua: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
+                        : sale
+                          ? "Topo da página da colecção (na página inicial, Festa e Executiva mostram a foto da 1.ª peça): 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
+                          : "Banner da página inicial e topo da página da colecção: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."}
                   </span>
                 </div>
               </div>
@@ -449,7 +460,7 @@ export function CollectionEditor(props: {
                         }}
                       >
                         {p.imageUrl ? <Image src={p.imageUrl} alt="" fill sizes="320px" style={{ objectFit: "cover" }} /> : <Icon name="image" size={22} />}
-                        <span className={k.partCoverLabel}>{p.imageUrl ? "Mudar foto" : "Foto vertical · 4:5"}</span>
+                        <span className={k.partCoverLabel}>{p.imageUrl ? "Mudar foto" : "Foto ao alto · 4:5 · mín. 1200 × 1500"}</span>
                       </button>
                       <label className={c.field}>
                         <span className={c.lbl}>Nome</span>
@@ -757,7 +768,7 @@ export function CollectionEditor(props: {
               </div>
               <div className={k.body} style={{ gap: 8 }}>
                 {(festive
-                  ? [`Menu: “${d.name}”`, "Secção Natal & Réveillon na página inicial: duas noites, com contagem para o dia 24 e a meia-noite", "Página da colecção com Natal / Réveillon", "Entrada: mensagem e botão desta colecção"]
+                  ? [`Menu: “${d.name}”`, "Secção Natal & Réveillon na página inicial: duas noites, com contagem para o dia 24 e a meia-noite", "Página da colecção com Natal / Réveillon"]
                   : sale
                     ? [`Menu: “${d.name}”`, `Secção Saldos na página inicial: até −${Math.max(d.salePercent, ...Object.values(overrides))}%, Festa e Executiva`, "Preço riscado e selo −% em todo o site", "Página da colecção com Festa / Executiva", "Os preços voltam sozinhos ao desactivar"]
                     : [`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Entrada: mensagem e botão desta colecção", "Selo “Novo” ao entrar na colecção"]
@@ -787,7 +798,15 @@ export function CollectionEditor(props: {
                   </>
                 ) : (
                   <>
-                    Activar a <b>{d.name}</b> vai substituir a <b>{props.activeName}</b> no site, no menu e no botão da página inicial (“Comprar {d.name}”).
+                    {festive || sale ? (
+                      <>
+                        Activar a <b>{d.name}</b> vai desactivar a <b>{props.activeName}</b>: a secção dela sai da página inicial e do menu, e entra a da {d.name}.
+                      </>
+                    ) : (
+                      <>
+                        Activar a <b>{d.name}</b> vai substituir a <b>{props.activeName}</b> no site, no menu e no botão da página inicial (“Comprar {d.name}”).
+                      </>
+                    )}
                   </>
                 )}
               </p>

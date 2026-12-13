@@ -72,10 +72,19 @@ export const mainNav: { label: Localized; href: string }[] = [
  *     the menu. `order` = the visible section keys in order.
  * PT: O menu segue as secções do Início: a ordem, e uma secção desligada sai do menu.
  */
-export function navFor(order: string[] | undefined) {
-  if (!order) return mainNav;
-  return order.map((key) => mainNav.find((m) => m.href === `#${key}`)).filter((m): m is (typeof mainNav)[number] => !!m);
+export function navFor(order: string[] | undefined, extras: MenuExtra[] = [], hasCollection = true) {
+  const base = order ? order.map((key) => mainNav.find((m) => m.href === `#${key}`)).filter((m): m is (typeof mainNav)[number] => !!m) : mainNav;
+  // EN: Active Natal & Réveillon / Saldos come right before the collection, as on the home page; without an active
+  //     seasonal collection its item leaves. PT: Natal & Réveillon / Saldos activos vêm logo antes da colecção, como no
+  //     Início; sem colecção sazonal activa, o item dela sai.
+  return base.flatMap((m) => (m.href === "#colecao" ? [...extras.map((e) => ({ label: L(e.label, e.label), href: e.href })), ...(hasCollection ? [m] : [])] : [m]));
 }
+
+/** EN: A menu item for an active Natal & Réveillon or Saldos collection. PT: Item do menu de uma colecção festiva activa. */
+export type MenuExtra = { href: string; label: string };
+
+/** EN: Gold items: the collection and the festive ones. PT: Itens dourados: a colecção e as festivas. */
+export const GOLD_ITEMS = ["#colecao", "#saldos", "#natal-reveillon"];
 
 /** EN: Footer "Informações" links (pages to be written). PT: Ligações "Informações" do rodapé (páginas por escrever). */
 export const infoPages = ["tamanhos", "trocas-devolucoes", "reservas", "pagamentos", "envios", "perguntas-frequentes"] as const;

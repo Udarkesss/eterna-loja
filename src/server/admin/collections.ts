@@ -207,7 +207,8 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
     startsOn: input.startsOn || undefined,
     endsOn: input.endsOn || undefined,
     history: input.history || undefined,
-    edition: input.number ? { pt: `Colecção ${input.number} · ${input.year}`, en: `Collection ${input.number} · ${input.year}` } : keep.edition,
+    // EN: Natal & Réveillon and Saldos have no "Colecção II" line (the home page shows its own). PT: Sem «Colecção II».
+    edition: input.collectionType === "festive" || input.collectionType === "sale" ? undefined : input.number ? { pt: `Colecção ${input.number} · ${input.year}`, en: `Collection ${input.number} · ${input.year}` } : keep.edition,
     season: seasonText(input.startsOn, input.endsOn) ?? keep.season,
     // EN: Saldos keeps Festa / Executiva; Natal & Réveillon shows its two parts instead. PT: Saldos mantém Festa / Executiva.
     lines: input.collectionType === "festive" ? [] : input.collectionType === "sale" ? LINES : keep.lines?.length ? keep.lines : input.collectionType === "seasonal" ? LINES : undefined,
