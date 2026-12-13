@@ -5,7 +5,7 @@ import { maskMsisdn } from "@/lib/payments/msisdn";
 import { CAN_CREATE, canManage, listStaffFor } from "@/server/admin/staff";
 import { getDb } from "@/server/db";
 import { stores } from "@/server/db/schema";
-import { can, requireStaffPage } from "@/server/staff/access";
+import { accessOf, can, requireStaffPage } from "@/server/staff/access";
 import { redirect } from "next/navigation";
 
 export const metadata = { title: "Utilizadores internos" };
@@ -31,6 +31,7 @@ export default async function StaffPage() {
       <DemoTag show={list.some((u) => u.isDemo)} />
       <StaffManager
         me={{ id: me.id, roleKey: me.roleKey, storeCodes: me.storeCodes }}
+        ask={accessOf(me, "staff.access") === "Pd"}
         users={list.map((u) => ({
           id: u.id,
           name: u.name,

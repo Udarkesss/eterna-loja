@@ -289,6 +289,37 @@ export const clientChangeRequests = pgTable(
 );
 
 /**
+ * EN: Sensitive changes a store manager asks for and an administrator approves or refuses: price / sale price of a
+ *     piece, a refund, access to the back office (new person, driver invitation, reactivating, moving store).
+ *     `payload` holds what to apply.
+ * PT: Alterações sensíveis que a gestora pede e um administrador aprova ou recusa: preço / preço de saldo, devolução,
+ *     acesso à gestão (pessoa nova, convite de entregador, reactivar, mudar de loja). `payload` é o que se aplica.
+ */
+export const approvalRequests = pgTable(
+  "approval_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").$type<"price" | "refund" | "staff">().notNull(),
+    action: text("action").notNull(), // EN: what exactly (e.g. "create", "update"). PT: o quê ao certo.
+    targetId: text("target_id"),
+    targetLabel: text("target_label").notNull(), // EN: product code, order number, person. PT: código, número, pessoa.
+    summary: text("summary").notNull(), // EN: readable "before → after". PT: "antes → depois" legível.
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+    requestedById: uuid("requested_by_id").references(() => staffUsers.id, { onDelete: "set null" }),
+    requestedByName: text("requested_by_name").notNull(),
+    reviewedById: uuid("reviewed_by_id").references(() => staffUsers.id, { onDelete: "set null" }),
+    reviewedByName: text("reviewed_by_name"),
+    reviewNote: text("review_note"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("approval_requests_status_idx").on(t.status), index("approval_requests_target_idx").on(t.targetId)],
+);
+
+/**
  * EN: Loyalty points that do not come from online orders: purchases in the store, hand adjustments and the points
  *     imported from the old store. Online orders count by themselves (1 000 MT paid = 1 point).
  * PT: Pontos que não vêm das encomendas online: compras na loja, ajustes à mão e os pontos importados da loja antiga.

@@ -1,5 +1,6 @@
 import { asc } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import { approvalsList } from "@/server/admin/approvals";
 import { ProductEditor, type EditorProduct } from "@/components/admin/ProductEditor";
 import { PageTop } from "@/components/admin/ui";
 import { toMaputo } from "@/lib/time";
@@ -67,6 +68,9 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
     };
   }
 
+  const priceAccess = accessOf(staff, "products.price");
+  const pricePending = product.id ? await approvalsList({ pending: true, kinds: ["price"], targetId: product.id, limit: 1 }) : [];
+
   return (
     <>
       <PageTop
@@ -85,6 +89,8 @@ export default async function ProductEditPage({ params }: { params: Promise<{ id
         stores={storeRows.map((st) => ({ code: st.code, name: st.name, editable: !scope || scope.includes(st.id) }))}
         canPublish={accessOf(staff, "products.publish") === "T"}
         canEdit={canEdit(staff, "products.edit")}
+        priceAccess={priceAccess === "T" || priceAccess === "Pd" ? priceAccess : null}
+        pricePending={pricePending[0]?.summary ?? null}
       />
     </>
   );

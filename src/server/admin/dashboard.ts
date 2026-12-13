@@ -2,11 +2,12 @@ import "server-only";
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { addDays, fromMaputo, mondayOf, todayMaputo } from "@/lib/time";
 import { getDb } from "../db";
-import { productImages, products, productVariants, refunds, stores, clientChangeRequests } from "../db/schema";
+import { productImages, products, productVariants, stores } from "../db/schema";
 import { findCategory, getCategoryTree, listProducts } from "../catalog";
 import { deliveryEnabled } from "../content";
 import { listFittingsBetween } from "../fittings";
 import { storeScope, type StaffContext } from "../staff/access";
+import { pendingApprovalsFor } from "./approvals";
 import { listOrdersFor, METHOD_LABEL } from "./orders";
 
 /**
@@ -58,21 +59,15 @@ export async function dashboardFor(staff: StaffContext) {
   if (noPhoto.length) {
     attention.push({ tone: "warn", title: `${noPhoto.length} ${noPhoto.length === 1 ? "produto sem fotografia" : "produtos sem fotografia"}`, body: "Não aparecem na loja até terem pelo menos uma imagem.", href: "/gestao/produtos" });
   }
-  const openRefunds = await db.select().from(refunds).where(eq(refunds.status, "requested"));
-  if (openRefunds.length && staff.perms.refunds === "T") {
-    attention.push({ tone: "warn", title: `${openRefunds.length} ${openRefunds.length === 1 ? "devolução" : "devoluções"} à espera de aprovação`, body: "Pedidas pela gestora da loja.", href: `/gestao/encomendas/${openRefunds[0].orderId}` });
-  }
-  // EN: Customer card changes asked by a store manager. PT: Alterações de fichas pedidas pela gestora.
-  if (staff.perms["customers.edit"] === "T") {
-    const openChanges = await db.select({ id: clientChangeRequests.id }).from(clientChangeRequests).where(eq(clientChangeRequests.status, "pending"));
-    if (openChanges.length)
-      attention.push({
-        tone: "warn",
-        title: `${openChanges.length} ${openChanges.length === 1 ? "alteração de ficha" : "alterações de fichas"} à espera de aprovação`,
-        body: "Contacto, nível ou pontos de clientes, pedidos pela gestão das lojas.",
-        href: "/gestao/clientes",
-      });
-  }
+  // EN: Requests from the store managers (price, refund, team, customer cards). PT: Pedidos da gestão das lojas.
+  const waiting = await pendingApprovalsFor(staff);
+  if (waiting)
+    attention.push({
+      tone: "warn",
+      title: `${waiting} ${waiting === 1 ? "pedido" : "pedidos"} à espera de aprovação`,
+      body: "Preços, devoluções, equipa da loja e fichas de clientes, pedidos pela gestão das lojas.",
+      href: "/gestao/aprovacoes",
+    });
 
   const fittingsToday = await listFittingsBetween(today, addDays(today, 1), storeScope(staff, "fittings"));
   const fittingsWeek = (await listFittingsBetween(mondayOf(today), addDays(mondayOf(today), 7), storeScope(staff, "fittings"))).filter(

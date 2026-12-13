@@ -12,6 +12,8 @@ import { AppError } from "../errors";
 import { devOnly, sendMessage } from "../messaging";
 import { getSetting } from "../settings";
 import type { StaffContext } from "../staff/access";
+import { requestApproval } from "./approvalStore";
+import { asksApproval, type Why } from "./staff";
 
 /**
  * EN: "Entregas · Entregadores" of design V3-G-Entregadores and the driver's invitation (V3-E-Convite, V3-E-Primeiro-
@@ -104,7 +106,7 @@ async function issueInvite(id: string) {
   return token;
 }
 
-export async function inviteDriver(me: StaffContext, input: InviteInput) {
+export async function inviteDriver(me: StaffContext, input: InviteInput, why?: Why): Promise<{ whatsappUrl: string | null; requested?: boolean }> {
   const name = input.name.trim().slice(0, 80);
   const phone = normalizeMsisdn(input.phone);
   if (name.length < 2) throw new AppError("VALIDATION_ERROR", "Escreva o nome.", 400);
@@ -115,6 +117,20 @@ export async function inviteDriver(me: StaffContext, input: InviteInput) {
   if (!store) throw new AppError("VALIDATION_ERROR", "Escolha a loja de partida.", 400);
   const [taken] = await db.select({ id: staffUsers.id }).from(staffUsers).where(eq(staffUsers.phone, phone));
   if (taken) throw new AppError("CONFLICT", "Esse número já pertence a outra pessoa da equipa.", 409);
+  if (asksApproval(me)) {
+    if (!why?.reason) throw new AppError("VALIDATION_ERROR", "Escolha o motivo do pedido.", 400);
+    await requestApproval(me, {
+      kind: "staff",
+      action: "invite",
+      targetId: null,
+      targetLabel: name,
+      summary: `convite de entregador · ${input.vehicle} · loja ${input.storeCode}`,
+      payload: { input, driver: true },
+      reason: why.reason,
+      note: why.note,
+    });
+    return { whatsappUrl: null, requested: true };
+  }
   const role = await driverRole();
   const [row] = await db
     .insert(staffUsers)
@@ -157,8 +173,13 @@ export async function resendInvite(me: StaffContext, id: string) {
   return { whatsappUrl: row.phone ? whatsappLink(message, `258${row.phone}`) : null };
 }
 
-export async function setDriverActive(me: StaffContext, id: string, active: boolean) {
+export async function setDriverActive(me: StaffContext, id: string, active: boolean, why?: Why): Promise<boolean> {
   const row = await driverById(id);
+  if (active && asksApproval(me)) {
+    if (!why?.reason) throw new AppError("VALIDATION_ERROR", "Escolha o motivo do pedido.", 400);
+    await requestApproval(me, { kind: "staff", action: "reactivate", targetId: id, targetLabel: row.name, summary: "reactivar · Entregador", payload: { driver: true }, reason: why.reason, note: why.note });
+    return false;
+  }
   const db = await getDb();
   await db
     .update(staffUsers)
@@ -166,6 +187,7 @@ export async function setDriverActive(me: StaffContext, id: string, active: bool
     .where(eq(staffUsers.id, id));
   if (!active) await destroyAllSessions("staff", id);
   await audit({ actor: actor(me), action: active ? "Entregador activado" : "Entregador desactivado", detail: row.name });
+  return true;
 }
 
 // ── Public invitation / Convite (sem sessão) ──────────────────────────

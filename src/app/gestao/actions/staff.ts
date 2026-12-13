@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createStaff, deleteStaff, endSessions, newTemporaryPassword, setSuspended, updateStaff, type StaffInput } from "@/server/admin/staff";
+import { createStaff, deleteStaff, endSessions, newTemporaryPassword, setSuspended, updateStaff, type StaffInput, type Why } from "@/server/admin/staff";
 import { saveMatrix } from "@/server/admin/roles";
 import { AppError } from "@/server/errors";
 import { savePrivateUpload } from "@/server/uploads";
@@ -18,7 +18,11 @@ export interface StaffResult {
   password?: string;
   text?: string;
   whatsappUrl?: string | null;
+  /** EN: Sent for approval instead of done. PT: Enviado para aprovação em vez de feito. */
+  requested?: boolean;
 }
+
+const ASKED = "Pedido enviado. Fica à espera da aprovação de um administrador (em Aprovações).";
 
 async function me(): Promise<StaffContext> {
   const staff = await currentStaff();
@@ -37,16 +41,18 @@ async function run(fn: (s: StaffContext) => Promise<Partial<StaffResult> | void>
   }
 }
 
-export const createStaffAction = async (input: StaffInput, photo?: FormData) =>
+export const createStaffAction = async (input: StaffInput, photo?: FormData, why?: Why) =>
   run(async (s) => {
     // EN: Driver photo (V3 "Foto"), kept private. PT: Foto do entregador, guardada em privado.
     const file = photo?.get("photo");
     const photoUrl = file instanceof File && file.size ? await savePrivateUpload(file, "entregador") : null;
-    const r = await createStaff(s, { ...input, photoUrl });
+    const r = await createStaff(s, { ...input, photoUrl }, why);
+    if (r.requested) return { requested: true, message: ASKED };
     return { password: r.password, text: r.message, whatsappUrl: r.whatsappUrl };
   }, "Utilizador criado. Palavra-passe temporária pronta a enviar.");
 
-export const suspendStaffAction = async (id: string, suspended: boolean) => run((s) => setSuspended(s, id, suspended), suspended ? "Utilizador suspenso." : "Utilizador reactivado.");
+export const suspendStaffAction = async (id: string, suspended: boolean, why?: Why) =>
+  run(async (s) => ((await setSuspended(s, id, suspended, why)) ? {} : { requested: true, message: ASKED }), suspended ? "Utilizador suspenso." : "Utilizador reactivado.");
 
 export const resetStaffPasswordAction = async (id: string) =>
   run(async (s) => {
@@ -59,5 +65,10 @@ export const deleteStaffAction = async (id: string) => run((s) => deleteStaff(s,
 export const updateStaffAction = async (
   id: string,
   input: { name: string; email: string; storeCodes: string[]; phone?: string; vehicleType?: string; vehiclePlate?: string },
-) => run((s) => updateStaff(s, id, input), "Alterações guardadas.");
+  why?: Why,
+) =>
+  run(
+    async (s) => ((await updateStaff(s, id, input, why)) ? {} : { requested: true, message: "Guardado. A mudança de loja fica à espera da aprovação de um administrador." }),
+    "Alterações guardadas.",
+  );
 export const saveMatrixAction = async (matrix: Record<string, Record<string, string>>) => run((s) => saveMatrix(s, matrix), "Guardado e registado na auditoria.");

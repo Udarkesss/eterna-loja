@@ -122,6 +122,7 @@ export default async function DeliveriesPage({ searchParams }: Props) {
           general={team.general}
           stores={storeRows.map((st) => ({ code: st.code, label: `Loja ${Number(st.code)} · ${st.code === "22" ? "Eterna Bridal" : "Glória Mall"}` }))}
           canInvite={canEdit(staff, "users.staff")}
+          ask={accessOf(staff, "staff.access") === "Pd"}
           delivery={delivery}
         />
       )}

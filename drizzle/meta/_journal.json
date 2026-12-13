@@ -120,6 +120,13 @@
       "when": 1797186961583,
       "tag": "0016_client_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797188679146,
+      "tag": "0017_approval_requests",
+      "breakpoints": true
     }
   ]
 }

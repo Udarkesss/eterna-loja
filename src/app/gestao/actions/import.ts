@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { AppError } from "@/server/errors";
 import { auditImport, importShopifyBatch, readOldSite, type ImportBatch, type ImportOutcome, type OldSiteRequest } from "@/server/import/shopify";
-import { requireStaffAction } from "@/server/staff/access";
+import { accessOf, requireStaffAction } from "@/server/staff/access";
 
 /**
  * EN: Shopify import actions. Only people who can edit products import; publishing still needs "products.publish".
@@ -16,6 +16,9 @@ const message = (e: unknown, fallback: string) =>
 export async function importShopifyBatchAction(batch: ImportBatch): Promise<{ ok: boolean; message?: string; results?: ImportOutcome[] }> {
   try {
     const staff = await requireStaffAction("products.edit");
+    // EN: The import brings the old site's prices, so it needs the right to change prices.
+    // PT: A importação traz os preços do site antigo, por isso precisa do direito de mudar preços.
+    if (accessOf(staff, "products.price") !== "T") throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
     return { ok: true, results: await importShopifyBatch(staff, batch) };
   } catch (e) {
     return { ok: false, message: message(e, "Os dados deste lote não são válidos.") };

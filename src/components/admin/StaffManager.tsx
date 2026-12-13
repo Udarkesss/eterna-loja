@@ -11,6 +11,8 @@ import {
   type StaffResult,
 } from "@/app/gestao/actions/staff";
 import { Icon } from "@/components/ui/Icon";
+import { APPROVAL_REASONS } from "@/data/approvals";
+import { ReasonPicker, reasonReady } from "./ReasonPicker";
 import s from "./admin.module.css";
 
 /**
@@ -45,7 +47,23 @@ interface User {
   vehiclePlate: string;
 }
 
-export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: string; roleKey: string; storeCodes: string[] }; users: User[]; allowedRoles: string[]; stores: { code: string; name: string }[] }) {
+/**
+ * EN: "ask" = store manager: a new account, reactivating someone or moving store waits for an administrator, with a reason.
+ * PT: "ask" = gestora: conta nova, reactivar ou mudar de loja espera por um administrador, com motivo.
+ */
+export function StaffManager({
+  me,
+  users,
+  allowedRoles,
+  stores,
+  ask = false,
+}: {
+  me: { id: string; roleKey: string; storeCodes: string[] };
+  users: User[];
+  allowedRoles: string[];
+  stores: { code: string; name: string }[];
+  ask?: boolean;
+}) {
   const [pending, start] = useTransition();
   const [result, setResult] = useState<StaffResult | null>(null);
   const [filter, setFilter] = useState({ q: "", role: "todos", store: "todas" });
@@ -53,6 +71,9 @@ export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: st
   const defaultRole = allowedRoles[allowedRoles.length - 1] ?? "atendedor";
   const blank = { role: defaultRole, name: "", username: "", phone: "", email: "", stores: me.roleKey === "gestor" ? me.storeCodes : [stores[0]?.code].filter(Boolean) as string[], vehicleType: "Mota", vehiclePlate: "", ownCommission: false, commissionPct: "", photo: null as File | null, sendWhatsapp: true, sendEmail: true };
   const [f, setF] = useState(blank);
+  const [why, setWhy] = useState({ reason: "", note: "" });
+  const [reactivating, setReactivating] = useState<string | null>(null);
+  const [rWhy, setRWhy] = useState({ reason: "", note: "" });
 
   const run = (fn: () => Promise<StaffResult>) => start(async () => setResult(await fn()));
   const visible = useMemo(() => {
@@ -167,8 +188,12 @@ export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: st
                           <button className={`${s.btnOutline} ${s.small}`} onClick={() => setEditing(editing === u.id ? null : u.id)}>
                             Editar
                           </button>
-                          <button className={`${s.btnOutline} ${s.small}`} disabled={pending} onClick={() => run(() => suspendStaffAction(u.id, u.status !== "suspended"))}>
-                            {u.status === "suspended" ? "Reactivar" : "Suspender"}
+                          <button
+                            className={`${s.btnOutline} ${s.small}`}
+                            disabled={pending}
+                            onClick={() => (ask && u.status === "suspended" ? setReactivating(reactivating === u.id ? null : u.id) : run(() => suspendStaffAction(u.id, u.status !== "suspended")))}
+                          >
+                            {u.status === "suspended" ? (ask ? "Pedir reactivação" : "Reactivar") : "Suspender"}
                           </button>
                           <button className={`${s.btnOutline} ${s.small}`} disabled={pending} onClick={() => run(() => resetStaffPasswordAction(u.id))}>
                             Nova palavra-passe
@@ -185,7 +210,28 @@ export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: st
                               Apagar
                             </button>
                           )}
-                          {editing === u.id && <EditRow user={u} stores={stores} pending={pending} onSave={(input) => run(async () => { const r = await updateStaffAction(u.id, input); if (r.ok) setEditing(null); return r; })} />}
+                          {reactivating === u.id && (
+                            <span className={s.fieldset} style={{ width: "100%", padding: 10, background: "var(--ivory)", border: "1px solid var(--line)" }}>
+                              <ReasonPicker reasons={APPROVAL_REASONS.staff} reason={rWhy.reason} note={rWhy.note} onReason={(v) => setRWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setRWhy((w) => ({ ...w, note: v }))} />
+                              <button
+                                className={`${s.btn} ${s.small}`}
+                                disabled={pending || !reasonReady(rWhy.reason, rWhy.note)}
+                                onClick={() =>
+                                  run(async () => {
+                                    const r = await suspendStaffAction(u.id, false, rWhy);
+                                    if (r.ok) {
+                                      setReactivating(null);
+                                      setRWhy({ reason: "", note: "" });
+                                    }
+                                    return r;
+                                  })
+                                }
+                              >
+                                Pedir aprovação
+                              </button>
+                            </span>
+                          )}
+                          {editing === u.id && <EditRow user={u} stores={stores} pending={pending} ask={ask} onSave={(input, w) => run(async () => { const r = await updateStaffAction(u.id, input, w); if (r.ok) setEditing(null); return r; })} />}
                         </span>
                       ) : (
                         <span className={s.muted}>{u.id === me.id ? "É a sua conta" : "Sem permissão"}</span>
@@ -304,9 +350,15 @@ export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: st
                 </label>
               </div>
             </fieldset>
+            {ask && (
+              <fieldset className={s.fieldset}>
+                <legend className={s.legend}>Porquê esta conta? (vai para aprovação de um administrador)</legend>
+                <ReasonPicker reasons={APPROVAL_REASONS.staff} reason={why.reason} note={why.note} onReason={(v) => setWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setWhy((w) => ({ ...w, note: v }))} />
+              </fieldset>
+            )}
             <button
               className={s.btn}
-              disabled={pending || !f.name || !f.username || !f.phone}
+              disabled={pending || !f.name || !f.username || !f.phone || (ask && !reasonReady(why.reason, why.note))}
               onClick={() =>
                 run(async () => {
                   const r = await createStaffAction({
@@ -325,14 +377,17 @@ export function StaffManager({ me, users, allowedRoles, stores }: { me: { id: st
                     const fd = new FormData();
                     if (f.photo) fd.set("photo", f.photo);
                     return fd;
-                  })());
-                  if (r.ok) setF(blank);
+                  })(), ask ? why : undefined);
+                  if (r.ok) {
+                    setF(blank);
+                    setWhy({ reason: "", note: "" });
+                  }
                   return r;
                 })
               }
             >
               <Icon name="userPlus" size={16} />
-              Criar utilizador
+              {ask ? "Pedir aprovação" : "Criar utilizador"}
             </button>
           </section>
         )}
@@ -345,13 +400,16 @@ function EditRow({
   user,
   stores,
   pending,
+  ask,
   onSave,
 }: {
   user: User;
   stores: { code: string }[];
   pending: boolean;
-  onSave: (i: { name: string; email: string; storeCodes: string[]; phone?: string; vehicleType?: string; vehiclePlate?: string }) => void;
+  ask: boolean;
+  onSave: (i: { name: string; email: string; storeCodes: string[]; phone?: string; vehicleType?: string; vehiclePlate?: string }, why?: { reason: string; note: string }) => void;
 }) {
+  const [why, setWhy] = useState({ reason: "", note: "" });
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState("");
@@ -359,6 +417,7 @@ function EditRow({
   const [vehicleType, setVehicleType] = useState(user.vehicleType || "Mota");
   const [vehiclePlate, setVehiclePlate] = useState(user.vehiclePlate);
   const driver = user.roleKey === "entregador";
+  const movesStore = ask && [...codes].sort().join() !== [...user.storeCodes].sort().join();
   return (
     <span className={s.fieldset} style={{ width: "100%", padding: 10, background: "var(--ivory)", border: "1px solid var(--line)" }}>
       <label className={s.label}>
@@ -398,7 +457,17 @@ function EditRow({
           </label>
         ))}
       </span>
-      <button className={`${s.btn} ${s.small}`} disabled={pending} onClick={() => onSave({ name, email, storeCodes: codes, phone: phone || undefined, vehicleType, vehiclePlate })}>
+      {movesStore && (
+        <span className={s.fieldset}>
+          <span className={s.hint}>Mudar de loja fica à espera da aprovação de um administrador. Diga porquê:</span>
+          <ReasonPicker reasons={APPROVAL_REASONS.staff} reason={why.reason} note={why.note} onReason={(v) => setWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setWhy((w) => ({ ...w, note: v }))} />
+        </span>
+      )}
+      <button
+        className={`${s.btn} ${s.small}`}
+        disabled={pending || (movesStore && !reasonReady(why.reason, why.note))}
+        onClick={() => onSave({ name, email, storeCodes: codes, phone: phone || undefined, vehicleType, vehiclePlate }, movesStore ? why : undefined)}
+      >
         Guardar
       </button>
     </span>

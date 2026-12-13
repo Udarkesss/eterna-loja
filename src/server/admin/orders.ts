@@ -4,6 +4,7 @@ import { maskMsisdn } from "@/lib/payments/msisdn";
 import { fromMaputo } from "@/lib/time";
 import type { FulfillmentStatus, PaymentMethod, PaymentStatus } from "@/types";
 import { site } from "@/data/site";
+import { approvalReasonText } from "@/data/approvals";
 import { audit } from "../audit";
 import { sendMessage } from "../messaging";
 import { getOrderStatus } from "../checkout";
@@ -12,6 +13,7 @@ import { customers, orderEvents, orderLines, orders, products, refunds, staffUse
 import { AppError } from "../errors";
 import { orderLinesOf, settlePayment, updateOrder } from "../orders";
 import { accessOf, assertStoreAllowed, storeScope, type StaffContext } from "../staff/access";
+import { checkReason, requestApproval } from "./approvalStore";
 
 /**
  * EN: Orders in the back-office (design "Gestão · 2 Encomendas por cliente" and "3 Detalhe da encomenda").
@@ -73,6 +75,7 @@ const EVENT_LABEL: Record<string, string> = {
   cancelled: "Encomenda cancelada",
   refund_requested: "Devolução pedida (a aguardar aprovação)",
   refund_approved: "Devolução aprovada",
+  refund_rejected: "Devolução recusada",
   note: "Nota interna actualizada",
 };
 
@@ -238,47 +241,76 @@ export async function checkWithOperator(staff: StaffContext, id: string) {
   return status;
 }
 
-export async function cancelOrder(staff: StaffContext, id: string) {
+export async function cancelOrder(staff: StaffContext, id: string, reason: string, note?: string | null) {
   if (accessOf(staff, "orders.cancel") === "—") throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
+  const why = checkReason("cancel", reason, note);
   const order = await loadForEdit(staff, id, "orders.cancel");
   if (order.paymentStatus === "paid") throw new AppError("VALIDATION_ERROR", "Paid: register a refund instead", 400);
   if (order.paymentStatus === "pending") await settlePayment({ id }, "failed", "CANCELLED_BY_STAFF");
-  await updateOrder(id, { fulfillmentStatus: "cancelled" }, { type: "cancelled" });
-  await audit({ actor: actor(staff), action: "Encomenda cancelada", detail: order.number });
+  const text = approvalReasonText("cancel", why.reason, why.note);
+  await updateOrder(id, { fulfillmentStatus: "cancelled" }, { type: "cancelled", detail: text });
+  await audit({ actor: actor(staff), action: "Encomenda cancelada", detail: `${order.number} · ${text}` });
 }
 
 /**
- * EN: "Registar devolução". Access T → approved at once; Pd (store manager) → waits for an administrator.
- * PT: Acesso T → aprovada logo; Pd (gestora) → fica à espera de um administrador.
+ * EN: "Registar devolução": money going back. Access T → approved at once; Pd (store manager) → waits for an
+ *     administrator (Aprovações). Always with a reason from the list and an optional note.
+ * PT: Dinheiro devolvido. Acesso T → aprovada logo; Pd (gestora) → espera por um administrador (Aprovações).
+ *     Sempre com um motivo da lista e uma nota opcional.
  */
-export async function registerRefund(staff: StaffContext, id: string, amount: number, reason: string) {
+export async function registerRefund(staff: StaffContext, id: string, amount: number, reason: string, note?: string | null) {
   const access = accessOf(staff, "refunds");
   if (access === "—") throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
+  const why = checkReason("refund", reason, note);
   const order = await loadForEdit(staff, id, "refunds");
   if (order.paymentStatus !== "paid") throw new AppError("VALIDATION_ERROR", "Only paid orders", 400);
   if (!(amount > 0 && amount <= order.total)) throw new AppError("VALIDATION_ERROR", "Invalid amount", 400);
   const db = await getDb();
+  const [open] = await db.select({ id: refunds.id }).from(refunds).where(and(eq(refunds.orderId, id), eq(refunds.status, "requested")));
+  if (open) throw new AppError("CONFLICT", "Já há uma devolução desta encomenda à espera de aprovação.", 409);
   const approved = access === "T";
-  await db.insert(refunds).values({
-    orderId: id,
-    amount,
-    reason,
-    status: approved ? "approved" : "requested",
-    requestedById: staff.id,
-    approvedById: approved ? staff.id : null,
-  });
+  const text = approvalReasonText("refund", why.reason, why.note);
+  const [refund] = await db
+    .insert(refunds)
+    .values({
+      orderId: id,
+      amount,
+      reason: text,
+      status: approved ? "approved" : "requested",
+      requestedById: staff.id,
+      approvedById: approved ? staff.id : null,
+    })
+    .returning();
   if (approved && amount === order.total) {
     await db.update(orders).set({ paymentStatus: "refunded" }).where(eq(orders.id, id));
   }
-  await db.insert(orderEvents).values({ orderId: id, type: approved ? "refund_approved" : "refund_requested", detail: `${amount} MT`, actorName: staff.name });
-  await audit({ actor: actor(staff), action: approved ? "Reembolso aprovado" : "Reembolso pedido", detail: `${order.number} · ${amount} MT` });
+  await db.insert(orderEvents).values({ orderId: id, type: approved ? "refund_approved" : "refund_requested", detail: `${amount} MT · ${text}`, actorName: staff.name });
+  if (approved) {
+    await audit({ actor: actor(staff), action: "Reembolso aprovado", detail: `${order.number} · ${amount} MT · ${text}` });
+  } else {
+    await requestApproval(staff, {
+      kind: "refund",
+      action: "refund",
+      targetId: id,
+      targetLabel: order.number,
+      summary: `devolver ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} MT de ${String(order.total).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} MT`,
+      payload: { refundId: refund.id, orderId: id, amount },
+      reason: why.reason,
+      note: why.note,
+    });
+  }
+  return approved;
 }
 
 export async function approveRefund(staff: StaffContext, refundId: string) {
   if (accessOf(staff, "refunds") !== "T") throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
   const db = await getDb();
-  const [refund] = await db.update(refunds).set({ status: "approved", approvedById: staff.id }).where(eq(refunds.id, refundId)).returning();
-  if (!refund) throw new AppError("NOT_FOUND", "Refund not found", 404);
+  const [refund] = await db
+    .update(refunds)
+    .set({ status: "approved", approvedById: staff.id })
+    .where(and(eq(refunds.id, refundId), eq(refunds.status, "requested")))
+    .returning();
+  if (!refund) throw new AppError("CONFLICT", "Esta devolução já foi tratada.", 409);
   const [order] = await db.select().from(orders).where(eq(orders.id, refund.orderId));
   if (refund.amount === order.total) await db.update(orders).set({ paymentStatus: "refunded" }).where(eq(orders.id, order.id));
   await db.insert(orderEvents).values({ orderId: order.id, type: "refund_approved", detail: `${refund.amount} MT`, actorName: staff.name });

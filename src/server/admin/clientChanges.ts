@@ -196,15 +196,23 @@ export interface ChangeRequestRow {
  * EN: Requests: every pending one (for the approvals list) or the latest of one card.
  * PT: Pedidos: todos os pendentes (lista de aprovações) ou os últimos de uma ficha.
  */
-export async function clientChangeRequestsList(filter: { pending: true } | { customerId: string }): Promise<ChangeRequestRow[]> {
+export async function clientChangeRequestsList(filter: { pending: true } | { customerId: string } | { requestedById: string } | { done: true }): Promise<ChangeRequestRow[]> {
   const db = await getDb();
   const rows = await db
     .select({ r: clientChangeRequests, name: customers.name })
     .from(clientChangeRequests)
     .innerJoin(customers, eq(customers.id, clientChangeRequests.customerId))
-    .where("pending" in filter ? eq(clientChangeRequests.status, "pending") : eq(clientChangeRequests.customerId, filter.customerId))
-    .orderBy(desc(clientChangeRequests.createdAt))
-    .limit("pending" in filter ? 100 : 5);
+    .where(
+      "pending" in filter
+        ? eq(clientChangeRequests.status, "pending")
+        : "done" in filter
+          ? ne(clientChangeRequests.status, "pending")
+          : "requestedById" in filter
+            ? eq(clientChangeRequests.requestedById, filter.requestedById)
+            : eq(clientChangeRequests.customerId, filter.customerId),
+    )
+    .orderBy(desc("done" in filter ? clientChangeRequests.reviewedAt : clientChangeRequests.createdAt))
+    .limit("customerId" in filter ? 5 : "pending" in filter ? 100 : 20);
   return Promise.all(
     rows.map(async ({ r, name }) => ({
       id: r.id,

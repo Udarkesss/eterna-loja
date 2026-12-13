@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import { sizeParts } from "@/lib/sizes";
 import type { ColorFamily, Localized, ProductColor, ProductStatus } from "@/types";
+import { checkReason, requestApproval } from "./approvalStore";
 import { audit } from "../audit";
 import { getDb } from "../db";
 import { campaignItems, categories, productCategories, productImages, products, productVariants, reservations, stores } from "../db/schema";
@@ -182,10 +183,12 @@ export interface ProductInput {
   colors: { key: string; name: Localized; hex: string | null; family: ColorFamily | null }[];
   variants: { id?: string; size: string; color: string | null; storeCode: string; stock: number }[];
   images: { id?: string; url: string; alt: Localized; color: string | null }[];
+  /** EN: Reason when someone with "Pd" on "products.price" changes the price. PT: Motivo quando a gestora muda o preço. */
+  priceReason?: { reason: string; note?: string | null };
 }
 
 /** EN: Creates or updates a product with its variants, photos and categories. PT: Cria ou actualiza um produto. */
-export async function saveProduct(staff: StaffContext, input: ProductInput): Promise<string> {
+export async function saveProduct(staff: StaffContext, input: ProductInput): Promise<{ id: string; priceRequested: boolean }> {
   const canPublish = accessOf(staff, "products.publish") === "T";
   const db = await getDb();
   const code = input.code.trim().toUpperCase();
@@ -201,14 +204,30 @@ export async function saveProduct(staff: StaffContext, input: ProductInput): Pro
   const [dupe] = await db.select({ id: products.id }).from(products).where(eq(products.code, code));
   if (dupe && dupe.id !== input.id) throw new AppError("CONFLICT", "Já existe um produto com este código.", 409);
 
+  // EN: Changing the price of an existing piece: "T" applies it; "Pd" (store manager) keeps the old price and asks an
+  //     administrator, with a reason. A piece that had no price yet (photo import) gets its first price directly.
+  // PT: Mudar o preço de uma peça que já existe: "T" aplica; "Pd" (gestora) mantém o preço antigo e pede a um
+  //     administrador, com motivo. Uma peça ainda sem preço (importação de fotos) recebe o primeiro preço logo.
+  let price = Math.round(input.price);
+  let salePrice = input.salePrice ? Math.round(input.salePrice) : null;
+  let priceAsk: { price: number; salePrice: number | null; reason: string; note: string | null } | null = null;
+  const priceAccess = accessOf(staff, "products.price");
+  if (existing && existing.price > 0 && priceAccess !== "T" && (price !== existing.price || salePrice !== existing.salePrice)) {
+    if (priceAccess !== "Pd") throw new AppError("FORBIDDEN", "O seu papel não permite mudar o preço.", 403);
+    if (!input.priceReason) throw new AppError("VALIDATION_ERROR", "Escolha o motivo da mudança de preço.", 400);
+    priceAsk = { price, salePrice, ...checkReason("price", input.priceReason.reason, input.priceReason.note) };
+    price = existing.price;
+    salePrice = existing.salePrice;
+  }
+
   const values = {
     code,
     slug: code.toLowerCase(),
     name: input.name,
     description: input.description,
     composition: input.composition,
-    price: Math.round(input.price),
-    salePrice: input.salePrice ? Math.round(input.salePrice) : null,
+    price,
+    salePrice,
     status,
     publishAt: status === "scheduled" && input.publishAt ? new Date(`${input.publishAt}:00+02:00`) : null,
     isNew: input.isNew,
@@ -267,7 +286,24 @@ export async function saveProduct(staff: StaffContext, input: ProductInput): Pro
   });
 
   await audit({ actor: actor(staff), action: input.id ? "Produto actualizado" : "Produto criado", detail: `${code} · ${status}` });
-  return id;
+  if (priceAsk && existing) {
+    const fmt = (v: number | null) => (v ? `${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} MT` : "nenhum");
+    const parts = [
+      priceAsk.price !== existing.price && `preço: ${fmt(existing.price)} → ${fmt(priceAsk.price)}`,
+      priceAsk.salePrice !== existing.salePrice && `saldo: ${fmt(existing.salePrice)} → ${fmt(priceAsk.salePrice)}`,
+    ].filter(Boolean);
+    await requestApproval(staff, {
+      kind: "price",
+      action: "set",
+      targetId: id,
+      targetLabel: code,
+      summary: parts.join(" · "),
+      payload: { price: priceAsk.price, salePrice: priceAsk.salePrice, before: { price: existing.price, salePrice: existing.salePrice } },
+      reason: priceAsk.reason,
+      note: priceAsk.note,
+    });
+  }
+  return { id, priceRequested: !!priceAsk };
 }
 
 /** EN: Bulk actions of the product list. PT: Acções em massa da lista de produtos. */

@@ -9,7 +9,26 @@ import { getDb } from "../db";
 import { roles, staffUsers, staffUserStores, stores } from "../db/schema";
 import { AppError } from "../errors";
 import { sendMessage } from "../messaging";
-import type { StaffContext } from "../staff/access";
+import { accessOf, type StaffContext } from "../staff/access";
+import { requestApproval } from "./approvalStore";
+
+/** EN: Reason given by a store manager whose team changes wait for approval. PT: Motivo dado pela gestora. */
+export type Why = { reason: string; note?: string | null };
+
+/**
+ * EN: Giving access to the back office is sensitive: with "Pd" on "staff.access" (store manager) a new account,
+ *     reactivating someone or moving them to another store waits for an administrator. Suspending (protects the
+ *     store), new passwords and contact corrections stay direct.
+ * PT: Dar acesso à gestão é sensível: com "Pd" em "staff.access" (gestora) uma conta nova, reactivar alguém ou mudar
+ *     de loja espera por um administrador. Suspender (protege a loja), palavras-passe e correcções de contacto ficam
+ *     directos.
+ */
+export const asksApproval = (me: StaffContext) => accessOf(me, "staff.access") === "Pd";
+
+function needWhy(why: Why | undefined): Why {
+  if (!why?.reason) throw new AppError("VALIDATION_ERROR", "Escolha o motivo do pedido.", 400);
+  return why;
+}
 
 /**
  * EN: "Gestão · A1 Utilizadores internos". Rules from the design:
@@ -86,7 +105,7 @@ export interface StaffInput {
 }
 
 /** EN: Returns the temporary password ONCE, to show and send. PT: Devolve a palavra-passe temporária UMA vez. */
-export async function createStaff(me: StaffContext, input: StaffInput) {
+export async function createStaff(me: StaffContext, input: StaffInput, why?: Why) {
   if (!(CAN_CREATE[me.roleKey] ?? []).includes(input.role)) throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
   const phone = normalizeMsisdn(input.phone);
   if (!phone) throw new AppError("VALIDATION_ERROR", "Número de WhatsApp inválido.", 400);
@@ -106,6 +125,21 @@ export async function createStaff(me: StaffContext, input: StaffInput) {
   if (existing.some((e) => e.phone === phone)) throw new AppError("CONFLICT", "Esse número já pertence a outra pessoa da equipa.", 409);
   const email = input.email?.trim().toLowerCase() || null;
   if (email && existing.some((e) => e.email === email)) throw new AppError("CONFLICT", "Esse e-mail já pertence a outra pessoa da equipa.", 409);
+
+  if (asksApproval(me)) {
+    const w = needWhy(why);
+    await requestApproval(me, {
+      kind: "staff",
+      action: "create",
+      targetId: null,
+      targetLabel: input.name.trim(),
+      summary: `conta nova · ${role.name.pt} · loja ${input.storeCodes.join(", ")}`,
+      payload: { input: { ...input, sendWhatsapp: true } },
+      reason: w.reason,
+      note: w.note,
+    });
+    return { requested: true as const };
+  }
 
   const password = temporaryPassword();
   const [row] = await db
@@ -131,11 +165,16 @@ export async function createStaff(me: StaffContext, input: StaffInput) {
   if (input.sendWhatsapp) await sendMessage("whatsapp", phone, message);
   if (input.sendEmail && email) await sendMessage("email", email, message);
   await audit({ actor: actor(me), action: "Utilizador criado", detail: `${row.name} · ${role.name.pt}` });
-  return { id: row.id, password, message, whatsappUrl: whatsappLink(message, `258${phone}`) };
+  return { requested: false as const, id: row.id, password, message, whatsappUrl: whatsappLink(message, `258${phone}`) };
 }
 
-export async function setSuspended(me: StaffContext, id: string, suspended: boolean) {
+export async function setSuspended(me: StaffContext, id: string, suspended: boolean, why?: Why): Promise<boolean> {
   const u = await loadManageable(me, id);
+  if (!suspended && asksApproval(me)) {
+    const w = needWhy(why);
+    await requestApproval(me, { kind: "staff", action: "reactivate", targetId: id, targetLabel: u.name, summary: `reactivar · ${u.roleName}`, payload: { driver: false }, reason: w.reason, note: w.note });
+    return false;
+  }
   const db = await getDb();
   await db
     .update(staffUsers)
@@ -143,6 +182,7 @@ export async function setSuspended(me: StaffContext, id: string, suspended: bool
     .where(eq(staffUsers.id, id));
   if (suspended) await destroyAllSessions("staff", id);
   await audit({ actor: actor(me), action: suspended ? "Utilizador suspenso" : "Utilizador reactivado", detail: u.name });
+  return true;
 }
 
 export async function newTemporaryPassword(me: StaffContext, id: string) {
@@ -197,7 +237,8 @@ export async function updateStaff(
   me: StaffContext,
   id: string,
   input: { name: string; email: string; storeCodes: string[]; phone?: string; vehicleType?: string; vehiclePlate?: string },
-) {
+  why?: Why,
+): Promise<boolean> {
   const u = await loadManageable(me, id);
   const db = await getDb();
   // EN: New WhatsApp number (empty = keep). It is where the person gets codes and new deliveries.
@@ -207,6 +248,22 @@ export async function updateStaff(
   const storeRows = await db.select().from(stores);
   const storeIds = storeRows.filter((s) => input.storeCodes.includes(s.code)).map((s) => s.id);
   if (me.roleKey === "gestor" && storeIds.some((sid) => !me.storeIds.includes(sid))) throw new AppError("FORBIDDEN", "NO_ACCESS", 403);
+  // EN: Moving store waits for approval; the rest of the form is saved now. PT: Mudar de loja espera; o resto grava já.
+  const storesChange = [...storeIds].sort().join() !== [...u.storeIds].sort().join();
+  const ask = storesChange && asksApproval(me);
+  if (ask) {
+    const w = needWhy(why);
+    await requestApproval(me, {
+      kind: "staff",
+      action: "stores",
+      targetId: id,
+      targetLabel: u.name,
+      summary: `lojas ${u.storeCodes.join(", ") || "—"} → ${input.storeCodes.join(", ") || "—"}`,
+      payload: { input, driver: u.roleKey === "entregador" },
+      reason: w.reason,
+      note: w.note,
+    });
+  }
   await db.transaction(async (tx) => {
     await tx
       .update(staffUsers)
@@ -217,10 +274,13 @@ export async function updateStaff(
         ...(u.roleKey === "entregador" ? { vehicleType: input.vehicleType?.trim() || null, vehiclePlate: input.vehiclePlate?.trim().toUpperCase() || null } : {}),
       })
       .where(eq(staffUsers.id, id));
-    await tx.delete(staffUserStores).where(eq(staffUserStores.staffUserId, id));
-    if (storeIds.length) await tx.insert(staffUserStores).values(storeIds.map((storeId) => ({ staffUserId: id, storeId })));
+    if (!ask) {
+      await tx.delete(staffUserStores).where(eq(staffUserStores.staffUserId, id));
+      if (storeIds.length) await tx.insert(staffUserStores).values(storeIds.map((storeId) => ({ staffUserId: id, storeId })));
+    }
   });
-  await audit({ actor: actor(me), action: "Utilizador editado", detail: `${u.name} · lojas ${input.storeCodes.join(", ") || "—"}${phone ? " · WhatsApp alterado" : ""}` });
+  await audit({ actor: actor(me), action: "Utilizador editado", detail: `${u.name} · lojas ${(ask ? u.storeCodes : input.storeCodes).join(", ") || "—"}${phone ? " · WhatsApp alterado" : ""}` });
+  return !ask;
 }
 
 /**

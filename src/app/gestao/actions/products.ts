@@ -28,10 +28,12 @@ const fail = (e: unknown): ProductActionResult => {
 export async function saveProductAction(input: ProductInput): Promise<ProductActionResult> {
   try {
     const staff = await requireStaffAction("products.edit");
-    const id = await saveProduct(staff, input);
+    const { id, priceRequested } = await saveProduct(staff, input);
     revalidatePath("/gestao/produtos");
     revalidatePath("/", "layout");
-    return { ok: true, id, message: input.status === "published" ? "Publicado na loja." : "Guardado." };
+    revalidatePath("/gestao", "layout");
+    const saved = input.status === "published" ? "Publicado na loja." : "Guardado.";
+    return { ok: true, id, message: priceRequested ? `${saved} A mudança de preço fica à espera da aprovação de um administrador.` : saved };
   } catch (e) {
     return fail(e);
   }

@@ -6,16 +6,20 @@ import { infoSeeds } from "@/data/pages";
 import { deliveryZoneSeeds, paymentMethodSeeds, permissionMatrix, roleSeeds, settingSeeds, storeSeeds } from "@/data/site";
 import type { Database } from "./client";
 import {
+  approvalRequests,
   categories,
   contentSections,
   deliveryZones,
   occasionTiles,
+  orders,
   paymentMethodSettings,
   productVariants,
   products,
+  refunds,
   rolePermissions,
   roles,
   settings,
+  staffUsers,
   stores,
 } from "./schema";
 
@@ -426,6 +430,39 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
     // PT: Nova área "customers.edit": administradores alteram fichas, a gestora pede aprovação.
     name: "permissao-alterar-clientes",
     run: async (db) => seedRoles(db),
+  },
+  {
+    // EN: New areas "products.price" and "staff.access" (owner 2026-12-13): only sensitive changes wait for approval.
+    // PT: Novas áreas "products.price" e "staff.access": só as alterações sensíveis esperam aprovação.
+    name: "permissoes-aprovacoes",
+    run: async (db) => seedRoles(db),
+  },
+  {
+    // EN: Refunds asked before the Aprovações page get their request there. PT: Devoluções pedidas antes passam a Aprovações.
+    name: "devolucoes-em-aprovacoes",
+    run: async (db) => {
+      const open = await db
+        .select({ r: refunds, number: orders.number, total: orders.total, by: staffUsers.name })
+        .from(refunds)
+        .innerJoin(orders, eq(orders.id, refunds.orderId))
+        .leftJoin(staffUsers, eq(staffUsers.id, refunds.requestedById))
+        .where(eq(refunds.status, "requested"));
+      for (const o of open) {
+        await db.insert(approvalRequests).values({
+          kind: "refund",
+          action: "refund",
+          targetId: o.r.orderId,
+          targetLabel: o.number,
+          summary: `devolver ${o.r.amount} MT de ${o.total} MT`,
+          payload: { refundId: o.r.id, orderId: o.r.orderId, amount: o.r.amount },
+          reason: "outro",
+          note: o.r.reason || "Pedida antes da lista de Aprovações",
+          requestedById: o.r.requestedById,
+          requestedByName: o.by ?? "Gestão",
+          createdAt: o.r.createdAt,
+        });
+      }
+    },
   },
 ];
 

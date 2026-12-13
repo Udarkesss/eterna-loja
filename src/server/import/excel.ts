@@ -321,6 +321,8 @@ export async function runImport(staff: StaffContext, excel: Buffer, zip: Buffer 
       description: first.description ? { pt: first.description, en: p?.description.en || first.description } : (p?.description ?? { pt: "", en: "" }),
       composition: first.composition ? { pt: first.composition, en: p?.composition?.en || first.composition } : (p?.composition ?? null),
       price: first.price ?? p?.price ?? 0,
+      // EN: For a store manager a new price in the sheet becomes a request. PT: Para a gestora, um preço novo vira pedido.
+      priceReason: { reason: "outro", note: "Preço da folha de Excel importada" },
       salePrice: first.sale ?? (first.price ? null : (p?.salePrice ?? null)),
       status: wantsPublish ? "published" : (p?.status ?? "draft"),
       publishAt: null,

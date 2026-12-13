@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import {
-  approveRefundAction,
   cancelAction,
   cashAction,
   driverAction,
@@ -10,10 +9,13 @@ import {
   notesAction,
   operatorAction,
   refundAction,
+  reviewRefundAction,
   transferAction,
   type ActionResult,
 } from "@/app/gestao/actions/orders";
+import { APPROVAL_REASONS } from "@/data/approvals";
 import type { FulfillmentStatus, FulfillmentType, PaymentMethod, PaymentStatus } from "@/types";
+import { ReasonPicker, reasonReady } from "./ReasonPicker";
 import s from "./admin.module.css";
 import mob from "./Mobile.module.css";
 
@@ -53,6 +55,8 @@ export function OrderActions({
   can: { edit: boolean; validate: boolean; cancel: boolean; assign: boolean };
 }) {
   const { pending, run, feedback } = useAction();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelWhy, setCancelWhy] = useState({ reason: "", note: "" });
   const paidOrCod = o.paymentStatus === "paid" || (o.paymentMethod === "cod" && o.paymentStatus === "pending");
   const mobile = ["mpesa", "emola", "mkesh", "card"].includes(o.paymentMethod);
 
@@ -200,17 +204,24 @@ export function OrderActions({
         </span>
       )}
       {steps.length ? steps : <span className={s.muted}>Sem acções pendentes.</span>}
-      {cancellable && (
-        <button
-          className={`${s.linkBtn}`}
-          style={{ alignSelf: "flex-start", color: "var(--danger)" }}
-          disabled={pending}
-          onClick={() => {
-            if (window.confirm("Cancelar esta encomenda? As peças voltam ao stock.")) run(() => cancelAction(o.id));
-          }}
-        >
+      {cancellable && !cancelling && (
+        <button className={`${s.linkBtn}`} style={{ alignSelf: "flex-start", color: "var(--danger)" }} disabled={pending} onClick={() => setCancelling(true)}>
           Cancelar encomenda
         </button>
+      )}
+      {cancellable && cancelling && (
+        <div className={s.fieldset} style={{ padding: 16, border: "1px solid var(--line)", background: "var(--ivory)" }}>
+          <span className={s.hint}>As peças voltam ao stock. Diga porquê: fica no registo da encomenda.</span>
+          <ReasonPicker reasons={APPROVAL_REASONS.cancel} reason={cancelWhy.reason} note={cancelWhy.note} onReason={(v) => setCancelWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setCancelWhy((w) => ({ ...w, note: v }))} />
+          <div className={s.actions}>
+            <button className={s.btn} style={{ background: "var(--danger)" }} disabled={pending || !reasonReady(cancelWhy.reason, cancelWhy.note)} onClick={() => run(() => cancelAction(o.id, cancelWhy.reason, cancelWhy.note))}>
+              Confirmar cancelamento
+            </button>
+            <button className={s.btnOutline} onClick={() => setCancelling(false)}>
+              Voltar
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -253,7 +264,9 @@ export function OrderRefunds({
   const { pending, run, feedback } = useAction();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(String(total));
-  const [reason, setReason] = useState("");
+  const [why, setWhy] = useState({ reason: "", note: "" });
+  const [refusing, setRefusing] = useState<string | null>(null);
+  const [refuseNote, setRefuseNote] = useState("");
   const STATUS: Record<string, string> = { requested: "A aguardar aprovação", approved: "Aprovada", rejected: "Recusada" };
 
   return (
@@ -265,10 +278,26 @@ export function OrderRefunds({
             Devolução de {r.amount.toLocaleString("pt-PT")} MT · {STATUS[r.status]} · {r.at}
             {r.reason ? ` · ${r.reason}` : ""}
           </span>
-          {r.status === "requested" && canApprove && (
-            <button className={`${s.btn} ${s.small}`} disabled={pending} onClick={() => run(() => approveRefundAction(orderId, r.id))}>
-              Aprovar
-            </button>
+          {r.status === "requested" && canApprove && refusing !== r.id && (
+            <span className={s.actions}>
+              <button className={`${s.btn} ${s.small}`} disabled={pending} onClick={() => run(() => reviewRefundAction(orderId, r.id, true))}>
+                Aprovar
+              </button>
+              <button className={`${s.btnOutline} ${s.small}`} disabled={pending} onClick={() => setRefusing(r.id)}>
+                Recusar
+              </button>
+            </span>
+          )}
+          {r.status === "requested" && canApprove && refusing === r.id && (
+            <span className={s.actions}>
+              <input className={s.input} value={refuseNote} onChange={(e) => setRefuseNote(e.target.value)} placeholder="Porquê? (opcional)" maxLength={300} aria-label="Porquê recusar" />
+              <button className={`${s.btn} ${s.small}`} disabled={pending} onClick={() => run(() => reviewRefundAction(orderId, r.id, false, refuseNote))}>
+                Confirmar recusa
+              </button>
+              <button className={`${s.btnOutline} ${s.small}`} onClick={() => setRefusing(null)}>
+                Voltar
+              </button>
+            </span>
           )}
         </div>
       ))}
@@ -286,20 +315,20 @@ export function OrderRefunds({
               Valor (MT)
               <input className={s.input} inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
             </label>
-            <label className={s.label}>
-              Motivo
-              <input className={s.input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: tamanho errado" />
-            </label>
           </div>
-          {needsApproval && <span className={s.hint}>Como Gestora de loja, a devolução fica a aguardar aprovação de um Administrador.</span>}
+          <ReasonPicker reasons={APPROVAL_REASONS.refund} reason={why.reason} note={why.note} onReason={(v) => setWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setWhy((w) => ({ ...w, note: v }))} />
+          {needsApproval && <span className={s.hint}>A devolução fica à espera da aprovação de um administrador (em Aprovações).</span>}
           <div className={s.actions}>
             <button
               className={s.btn}
-              disabled={pending || !Number(amount)}
+              disabled={pending || !Number(amount) || !reasonReady(why.reason, why.note)}
               onClick={() =>
                 run(async () => {
-                  const r = await refundAction(orderId, Number(amount), reason);
-                  if (r.ok) setOpen(false);
+                  const r = await refundAction(orderId, Number(amount), why.reason, why.note);
+                  if (r.ok) {
+                    setOpen(false);
+                    setWhy({ reason: "", note: "" });
+                  }
                   return r;
                 })
               }

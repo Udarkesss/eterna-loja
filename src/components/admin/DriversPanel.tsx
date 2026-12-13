@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { APPROVAL_REASONS } from "@/data/approvals";
 import { inviteDriverAction, resendInviteAction, setDriverActiveAction } from "@/app/gestao/actions/drivers";
 import { Icon } from "@/components/ui/Icon";
 import type { DriverRow } from "@/server/admin/drivers";
 import c from "./AdminV3.module.css";
+import { ReasonPicker, reasonReady } from "./ReasonPicker";
 import k from "./Collections.module.css";
 import d3 from "./Dashboard.module.css";
 
@@ -27,7 +29,11 @@ const initials = (n: string) =>
     .toUpperCase();
 const phoneLabel = (p: string | null) => (p ? `+258 ${p.slice(0, 2)} ${p.slice(2, 5)} ${p.slice(5)}` : "—");
 
-export function DriversPanel(props: { drivers: DriverRow[]; general: number; stores: { code: string; label: string }[]; canInvite: boolean; delivery: boolean }) {
+/**
+ * EN: "ask" = store manager: invitations and reactivations wait for an administrator, with a reason.
+ * PT: "ask" = gestora: convites e reactivações esperam por um administrador, com motivo.
+ */
+export function DriversPanel(props: { drivers: DriverRow[]; general: number; stores: { code: string; label: string }[]; canInvite: boolean; delivery: boolean; ask?: boolean }) {
   const [pending, start] = useTransition();
   const [res, setRes] = useState<{ ok: boolean; message?: string } | null>(null);
   const [name, setName] = useState("");
@@ -37,6 +43,9 @@ export function DriversPanel(props: { drivers: DriverRow[]; general: number; sto
   const [own, setOwn] = useState(false);
   const [pct, setPct] = useState(String(props.general));
   const [store, setStore] = useState(props.stores[0]?.code ?? "02");
+  const [why, setWhy] = useState({ reason: "", note: "" });
+  const [back, setBack] = useState<{ id: string; name: string } | null>(null);
+  const [backWhy, setBackWhy] = useState({ reason: "", note: "" });
 
   const open = (url?: string | null) => {
     if (url) window.open(url, "_blank", "noopener");
@@ -142,7 +151,9 @@ export function DriversPanel(props: { drivers: DriverRow[]; general: number; sto
                         aria-label={`${d.name} activo`}
                         className={c.toggle}
                         disabled={!props.canInvite || pending}
-                        onClick={() => start(async () => setRes(await setDriverActiveAction(d.id, d.state === "suspended")))}
+                        onClick={() =>
+                          props.ask && d.state === "suspended" ? setBack({ id: d.id, name: d.name }) : start(async () => setRes(await setDriverActiveAction(d.id, d.state === "suspended")))
+                        }
                       />
                     </td>
                   </tr>
@@ -150,6 +161,36 @@ export function DriversPanel(props: { drivers: DriverRow[]; general: number; sto
               })}
             </tbody>
           </table>
+          {back && (
+            <div className={c.stack}>
+              <span className={c.small}>
+                Reactivar <strong style={{ fontWeight: 500 }}>{back.name}</strong> fica à espera da aprovação de um administrador. Diga porquê:
+              </span>
+              <ReasonPicker reasons={APPROVAL_REASONS.staff} reason={backWhy.reason} note={backWhy.note} onReason={(v) => setBackWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setBackWhy((w) => ({ ...w, note: v }))} />
+              <span className={c.row} style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className={`${c.btnPrimary} ${c.sm}`}
+                  disabled={pending || !reasonReady(backWhy.reason, backWhy.note)}
+                  onClick={() =>
+                    start(async () => {
+                      const r = await setDriverActiveAction(back.id, true, backWhy);
+                      setRes(r);
+                      if (r.ok) {
+                        setBack(null);
+                        setBackWhy({ reason: "", note: "" });
+                      }
+                    })
+                  }
+                >
+                  Pedir aprovação
+                </button>
+                <button type="button" className={`${c.btn} ${c.sm}`} onClick={() => setBack(null)}>
+                  Voltar
+                </button>
+              </span>
+            </div>
+          )}
           {!props.delivery && (
             <div className={c.note}>
               <Icon name="info" size={16} />
@@ -175,13 +216,14 @@ export function DriversPanel(props: { drivers: DriverRow[]; general: number; sto
             onSubmit={(e) => {
               e.preventDefault();
               start(async () => {
-                const r = await inviteDriverAction({ name, phone, vehicle, plate, commissionPct: own ? Number(pct) || 0 : null, storeCode: store });
+                const r = await inviteDriverAction({ name, phone, vehicle, plate, commissionPct: own ? Number(pct) || 0 : null, storeCode: store }, props.ask ? why : undefined);
                 setRes(r);
                 if (r.ok) {
                   open(r.whatsappUrl);
                   setName("");
                   setPhone("");
                   setPlate("");
+                  setWhy({ reason: "", note: "" });
                 }
               });
             }}
@@ -231,9 +273,15 @@ export function DriversPanel(props: { drivers: DriverRow[]; general: number; sto
                 ))}
               </select>
             </label>
-            <button type="submit" className={`${c.btnPrimary} ${c.full}`} disabled={pending}>
+            {props.ask && (
+              <div className={c.field}>
+                <span className={c.lbl}>Porquê? (vai para aprovação de um administrador)</span>
+                <ReasonPicker reasons={APPROVAL_REASONS.staff} reason={why.reason} note={why.note} onReason={(v) => setWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setWhy((w) => ({ ...w, note: v }))} />
+              </div>
+            )}
+            <button type="submit" className={`${c.btnPrimary} ${c.full}`} disabled={pending || (props.ask && !reasonReady(why.reason, why.note))}>
               <Icon name="whatsapp" size={16} />
-              Enviar convite por WhatsApp
+              {props.ask ? "Pedir aprovação do convite" : "Enviar convite por WhatsApp"}
             </button>
             <span className={c.xsMuted}>O entregador recebe um link válido 48 horas, confirma o número e cria a palavra-passe. Entra só na app do entregador.</span>
           </form>

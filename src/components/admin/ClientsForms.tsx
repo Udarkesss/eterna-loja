@@ -14,6 +14,7 @@ import { Icon } from "@/components/ui/Icon";
 import { CHANGE_REASONS, type ClientChangeKind } from "@/data/clientChanges";
 import type { ImportResult } from "@/server/admin/customers";
 import c from "./AdminV3.module.css";
+import { ReasonPicker } from "./ReasonPicker";
 
 /**
  * EN: Interactive parts of "Gestão · Clientes" (design V3): the card's three forms, "Avisar quem sobe" and the import.
@@ -41,32 +42,6 @@ const parsePoints = (v: string) => {
 };
 
 /** EN: Reason (pick list) + optional note, shared by the three changes. PT: Motivo (lista) + nota opcional. */
-function Why({ kind, reason, note, onReason, onNote }: { kind: ClientChangeKind; reason: string; note: string; onReason: (v: string) => void; onNote: (v: string) => void }) {
-  return (
-    <div className={c.pair}>
-      <select className={c.select} value={reason} onChange={(e) => onReason(e.target.value)} aria-label="Motivo" required>
-        <option value="" disabled>
-          Motivo…
-        </option>
-        {CHANGE_REASONS[kind].map((r) => (
-          <option key={r.key} value={r.key}>
-            {r.label}
-          </option>
-        ))}
-      </select>
-      <input
-        className={c.input}
-        value={note}
-        onChange={(e) => onNote(e.target.value)}
-        placeholder={reason === "outro" ? "Nota (obrigatória)" : "Nota (opcional)"}
-        aria-label="Nota"
-        maxLength={300}
-        required={reason === "outro"}
-      />
-    </div>
-  );
-}
-
 /**
  * EN: The card's forms. "edit": T = administrators change at once; Pd = store manager asks for approval; null = no
  *     changes (only the store purchase, which is daily sales work). "waiting" = kinds with a request already pending.
@@ -115,8 +90,8 @@ export function ClientCardForms(props: {
     });
   const fb = (form: ClientChangeKind | "store") => <Feedback result={res?.form === form ? res.result : null} />;
   const whyOf = (kind: ClientChangeKind) => (
-    <Why
-      kind={kind}
+    <ReasonPicker
+      reasons={CHANGE_REASONS[kind]}
       reason={why[kind].reason}
       note={why[kind].note}
       onReason={(v) => setWhy((w) => ({ ...w, [kind]: { ...w[kind], reason: v } }))}

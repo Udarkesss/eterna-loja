@@ -13,6 +13,8 @@ import d3 from "./Dashboard.module.css";
 import e from "./ProductEditor.module.css";
 import mob from "./Mobile.module.css";
 import { FrameButton } from "./FrameDialog";
+import { APPROVAL_REASONS } from "@/data/approvals";
+import { ReasonPicker, reasonReady } from "./ReasonPicker";
 
 /**
  * EN: "Gestão · Editar produto" of design V3-G-Produto-Editar: Informação (code, name, type, price · sale, description),
@@ -62,6 +64,10 @@ export function ProductEditor(props: {
   stores: { code: string; name: string; editable: boolean }[];
   canPublish: boolean;
   canEdit: boolean;
+  /** EN: "Pd" = changing the price of an existing piece goes for approval. PT: "Pd" = mudar o preço vai para aprovação. */
+  priceAccess?: "T" | "Pd" | null;
+  /** EN: Price request already waiting ("preço … → …"). PT: Pedido de preço já à espera. */
+  pricePending?: string | null;
 }) {
   const router = useRouter();
   const [p, setP] = useState(props.product);
@@ -79,6 +85,10 @@ export function ProductEditor(props: {
   const fileFor = useRef<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const ro = !props.canEdit;
+  const [why, setWhy] = useState({ reason: "", note: "" });
+  const saved = props.product;
+  const priceAsk = props.priceAccess !== "T" && !!saved.id && saved.price > 0 && (p.price !== saved.price || (p.salePrice ?? null) !== (saved.salePrice ?? null));
+  const priceLocked = props.priceAccess === null && !!saved.id && saved.price > 0;
   const storeEditable = !ro && (props.stores.find((x) => x.code === store)?.editable ?? false);
 
   const set = (patch: Partial<EditorProduct>) => {
@@ -141,10 +151,13 @@ export function ProductEditor(props: {
         variants: p.variants.filter((v) => onSizes.includes(v.size) || v.stock > 0),
         composition: p.composition.pt || p.composition.en ? p.composition : null,
         seoTitle: p.seoTitle || null,
+        priceReason: priceAsk ? why : undefined,
       });
       setResult(r);
       if (r.ok) {
         setDirty(false);
+        setWhy({ reason: "", note: "" });
+        if (priceAsk) setP((cur) => ({ ...cur, price: saved.price, salePrice: saved.salePrice }));
         if (!p.id && r.id) router.replace(`/gestao/produtos/${r.id}`);
         else router.refresh();
       }
@@ -190,7 +203,7 @@ export function ProductEditor(props: {
             </a>
           )}
           {props.canEdit && (
-            <button type="button" className={`${c.btnPrimary} ${c.sm}`} disabled={pending} onClick={save}>
+            <button type="button" className={`${c.btnPrimary} ${c.sm}`} disabled={pending || (priceAsk && !reasonReady(why.reason, why.note))} onClick={save}>
               Guardar
             </button>
           )}
@@ -231,9 +244,16 @@ export function ProductEditor(props: {
                 <label className={c.field}>
                   <span className={c.lbl}>Preço · saldo</span>
                   <span className={c.row} style={{ gap: 8 }}>
-                    <input className={`${c.input} ${c.num}`} inputMode="numeric" value={mt(p.price)} readOnly={ro} onChange={(ev) => set({ price: digits(ev.target.value) })} />
-                    <input className={`${c.input} ${c.num}`} inputMode="numeric" placeholder="Preço de saldo" value={mt(p.salePrice ?? 0)} readOnly={ro} onChange={(ev) => set({ salePrice: digits(ev.target.value) || null })} />
+                    <input className={`${c.input} ${c.num}`} inputMode="numeric" value={mt(p.price)} readOnly={ro || priceLocked} onChange={(ev) => set({ price: digits(ev.target.value) })} />
+                    <input className={`${c.input} ${c.num}`} inputMode="numeric" placeholder="Preço de saldo" value={mt(p.salePrice ?? 0)} readOnly={ro || priceLocked} onChange={(ev) => set({ salePrice: digits(ev.target.value) || null })} />
                   </span>
+                  {props.pricePending && <span className={c.help}>À espera de aprovação: {props.pricePending}.</span>}
+                  {priceAsk && (
+                    <span className={c.stack}>
+                      <span className={c.help}>A mudança de preço fica à espera da aprovação de um administrador; o resto guarda já. Diga porquê:</span>
+                      <ReasonPicker reasons={APPROVAL_REASONS.price} reason={why.reason} note={why.note} onReason={(v) => setWhy((w) => ({ ...w, reason: v }))} onNote={(v) => setWhy((w) => ({ ...w, note: v }))} />
+                    </span>
+                  )}
                 </label>
               </div>
               <label className={c.field}>

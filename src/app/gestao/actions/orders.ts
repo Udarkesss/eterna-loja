@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import type { FulfillmentStatus } from "@/types";
+import { reviewRefund } from "@/server/admin/approvals";
 import {
-  approveRefund,
   assignDriver,
   cancelOrder,
   checkWithOperator,
@@ -72,19 +72,23 @@ export async function operatorAction(id: string): Promise<ActionResult> {
   return r.ok ? { ok: true, message: `Estado na operadora: ${label[state] ?? state}.` } : r;
 }
 
-export async function cancelAction(id: string) {
+export async function cancelAction(id: string, reason: string, note?: string) {
   const staff = await requireStaffAction("orders.cancel");
-  return run(id, () => cancelOrder(staff, id), "Encomenda cancelada.");
+  return run(id, () => cancelOrder(staff, id, reason, note), "Encomenda cancelada.");
 }
 
-export async function refundAction(id: string, amount: number, reason: string) {
+export async function refundAction(id: string, amount: number, reason: string, note?: string) {
   const staff = await requireStaffAction("refunds");
-  return run(id, () => registerRefund(staff, id, amount, reason), "Devolução registada.");
+  let approved = false;
+  const r = await run(id, async () => {
+    approved = await registerRefund(staff, id, amount, reason, note);
+  });
+  return r.ok ? { ok: true, message: approved ? "Devolução registada." : "Pedido enviado. Fica à espera da aprovação de um administrador." } : r;
 }
 
-export async function approveRefundAction(orderId: string, refundId: string) {
+export async function reviewRefundAction(orderId: string, refundId: string, approve: boolean, note?: string) {
   const staff = await requireStaffAction("refunds");
-  return run(orderId, () => approveRefund(staff, refundId), "Devolução aprovada.");
+  return run(orderId, () => reviewRefund(staff, refundId, approve, note), approve ? "Devolução aprovada." : "Devolução recusada.");
 }
 
 export async function notesAction(id: string, notes: string) {

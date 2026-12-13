@@ -7,7 +7,9 @@ import { fittings, reservations } from "../db/schema";
 import { pendingCount } from "../assistant/chat";
 import { reservationSettings } from "../reservations";
 import { deliveryEnabled } from "../content";
-import { can, storeScope, type StaffContext } from "../staff/access";
+import { APPROVAL_AREAS } from "@/data/approvals";
+import { accessOf, can, storeScope, type StaffContext } from "../staff/access";
+import { pendingApprovalsFor } from "./approvals";
 import { listOrdersFor } from "./orders";
 
 /**
@@ -25,6 +27,7 @@ export const MENU: { group: NavItem["group"]; href: string; label: string; icon:
   { group: "Loja", href: "/gestao/provas", label: "Provas · Bridal", icon: "dress", area: "fittings" },
   { group: "Loja", href: "/gestao/clientes", label: "Clientes", icon: "users", area: "customers" },
   { group: "Loja", href: "/gestao/descontos", label: "Descontos e vouchers", icon: "ticket", area: "discounts" },
+  { group: "Loja", href: "/gestao/aprovacoes", label: "Aprovações", icon: "check", area: "approvals" },
   { group: "Catálogo", href: "/gestao/produtos", label: "Produtos", icon: "tag", area: "products.view" },
   { group: "Catálogo", href: "/gestao/tipos", label: "Tipos de peça", icon: "grid", area: "products.publish" },
   { group: "Catálogo", href: "/gestao/coleccoes", label: "Colecções", icon: "layers", area: "products.publish" },
@@ -47,7 +50,11 @@ export const MENU: { group: NavItem["group"]; href: string; label: string; icon:
 export function menuForAccess(cells: Record<string, string>, delivery: boolean) {
   const has = (area: string) => (cells[area] ?? "—") !== "—";
   return MENU.filter((m) => (m.href === "/gestao/entregas" ? delivery : true)).filter((m) =>
-    m.area === "users.staff" ? ["users.staff", "users.managers", "users.admins"].some(has) : has(m.area),
+    m.area === "users.staff"
+      ? ["users.staff", "users.managers", "users.admins"].some(has)
+      : m.area === "approvals"
+        ? APPROVAL_AREAS.some((a) => ["T", "Pd"].includes(cells[a] ?? "—"))
+        : has(m.area),
   );
 }
 
@@ -94,9 +101,12 @@ export async function navFor(staff: StaffContext): Promise<NavItem[]> {
   // EN: Conversations waiting for a person (Assistente · "Para a equipa"). PT: Conversas à espera de uma pessoa.
   if (can(staff, "content")) badges["/gestao/assistente"] = await pendingCount();
   const usersArea = ["users.staff", "users.managers", "users.admins"].some((a) => can(staff, a));
+  // EN: "Aprovações": for who approves (badge = waiting) or asks. PT: Para quem aprova (número = à espera) ou pede.
+  const approvalsArea = APPROVAL_AREAS.some((a) => ["T", "Pd"].includes(accessOf(staff, a)));
+  if (approvalsArea) badges["/gestao/aprovacoes"] = await pendingApprovalsFor(staff);
   // EN: "Entregas" only with the delivery module on. PT: "Entregas" só com o módulo de entregas ligado.
   const delivery = await deliveryEnabled();
   return MENU.filter((m) => (m.href === "/gestao/entregas" ? delivery : true))
-    .filter((m) => (m.area === "users.staff" ? usersArea : can(staff, m.area)))
+    .filter((m) => (m.area === "users.staff" ? usersArea : m.area === "approvals" ? approvalsArea : can(staff, m.area)))
     .map((m) => ({ ...m, badge: badges[m.href] }));
 }
