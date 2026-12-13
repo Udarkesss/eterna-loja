@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { closeChatAction, previewPiecesAction, replyChatAction, saveAssistantAction } from "@/app/gestao/actions/assistant";
 import { suggestKeywords, TOPIC_SOURCES, type AssistantSettings, type ChatCard, type Topic, type TopicKind } from "@/data/assistant";
@@ -19,6 +20,7 @@ export interface InboxItem {
   id: string;
   channel: "site" | "whatsapp";
   who: string;
+  clientHref?: string | null; // EN: customer card. PT: ficha da cliente.
   at: string;
   last: string;
   waiting?: boolean;
@@ -588,7 +590,15 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
         <div className={c.modalBack} onClick={(e) => e.target === e.currentTarget && setReply(null)}>
           <div className={c.modal} role="dialog" aria-modal="true" aria-label={`Responder · ${reply.who}`} style={{ width: 760 }}>
             <div className={c.panelH}>
-              <h3>{reply.who}</h3>
+              <h3>
+                {reply.clientHref ? (
+                  <Link href={reply.clientHref} className={c.clientLink} title="Abrir a ficha da cliente">
+                    {reply.who}
+                  </Link>
+                ) : (
+                  reply.who
+                )}
+              </h3>
               <button type="button" className={c.icoBtn} onClick={() => setReply(null)} aria-label="Fechar">
                 <Icon name="close" size={20} />
               </button>

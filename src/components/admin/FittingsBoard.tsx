@@ -15,6 +15,7 @@ import { FITTING_STATUS_LABELS } from "@/data/fittings";
 import type { FittingStatus } from "@/types";
 import s from "./admin.module.css";
 import d3 from "./Dashboard.module.css";
+import c from "./AdminV3.module.css";
 import b from "./FittingsBoard.module.css";
 
 /**
@@ -33,6 +34,7 @@ export interface BoardFitting {
   dayLabel: string;
   dayShort: string;
   client: string;
+  clientHref: string | null; // EN: customer card (roles with Clientes). PT: ficha da cliente.
   phone: string;
   kind: string;
   packageLine: string;
@@ -262,7 +264,15 @@ export function FittingsBoard(props: {
           {sel && (
             <section className={d3.panel}>
               <div className={d3.panelHead}>
-                <h2>{sel.client}</h2>
+                <h2>
+                  {sel.clientHref ? (
+                    <Link href={sel.clientHref} className={c.clientLink} title="Abrir a ficha da cliente">
+                      {sel.client}
+                    </Link>
+                  ) : (
+                    sel.client
+                  )}
+                </h2>
                 <span className={d3.muted}>
                   {sel.code}
                   {sel.isDemo ? " · exemplo" : ""}

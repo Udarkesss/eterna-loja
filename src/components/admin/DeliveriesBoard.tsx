@@ -9,6 +9,7 @@ import type { MapMarker } from "@/components/delivery/LiveMap";
 import { Icon } from "@/components/ui/Icon";
 import { STORE_ORIGIN } from "@/lib/delivery";
 import s from "./admin.module.css";
+import c from "./AdminV3.module.css";
 import mob from "./Mobile.module.css";
 
 const LiveMap = dynamic(() => import("@/components/delivery/LiveMap").then((m) => m.LiveMap), { ssr: false });
@@ -24,6 +25,7 @@ interface Row {
   id: string;
   number: string;
   client: string;
+  clientHref: string | null; // EN: customer card (roles with Clientes). PT: ficha da cliente.
   zone: string;
   pay: string;
   collect: boolean;
@@ -107,7 +109,14 @@ export function DeliveriesBoard({ rows, drivers, canAssign }: { rows: Row[]; dri
                           {r.number}
                         </Link>
                         <span className={s.muted}>
-                          {r.client} · {r.zone}
+                          {r.clientHref ? (
+                            <Link href={r.clientHref} className={c.clientLink} title="Abrir a ficha da cliente">
+                              {r.client}
+                            </Link>
+                          ) : (
+                            r.client
+                          )}{" "}
+                          · {r.zone}
                         </span>
                       </span>
                     </td>

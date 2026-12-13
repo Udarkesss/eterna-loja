@@ -8,9 +8,10 @@ import { addDays, formatLongDate, fromMaputo, monthName, shortWeekday, toMaputo,
 import { BRIDAL_FITTING_KINDS, type FittingKind } from "@/types";
 import { getDb } from "@/server/db";
 import { fittings, productImages, products, stores } from "@/server/db/schema";
+import { clientIdsFor } from "@/server/admin/customers";
 import { METHOD_LABEL } from "@/server/admin/orders";
 import { bridalSettings, customerWhatsapp, listFittingsBetween, reminderMessage } from "@/server/fittings";
-import { accessOf, requireStaffPage, storeScope } from "@/server/staff/access";
+import { accessOf, can, requireStaffPage, storeScope } from "@/server/staff/access";
 
 export const metadata = { title: "Provas · Bridal" };
 
@@ -69,6 +70,13 @@ export default async function FittingsPage({ searchParams }: Props) {
         .orderBy(asc(productImages.position))
     : [];
 
+  // EN: The name opens the customer's card. PT: O nome abre a ficha da cliente.
+  const cardIds = can(staff, "customers") ? await clientIdsFor(all.map((f) => ({ customerId: f.customerId, phone: f.phone }))) : [];
+  const clientHref = (id: string) => {
+    const c = cardIds[all.findIndex((f) => f.id === id)];
+    return c ? `/gestao/clientes?c=${c}` : null;
+  };
+
   const toBoard = (f: (typeof all)[number]): BoardFitting => {
     const w = toMaputo(f.startsAt);
     const pkg = settings.packages.find((x) => x.key === f.packageKey);
@@ -81,6 +89,7 @@ export default async function FittingsPage({ searchParams }: Props) {
       dayLabel: formatLongDate(w.date, "pt"),
       dayShort: `${shortWeekday(w.date, "pt")} ${Number(w.date.slice(8))}`,
       client: f.clientName,
+      clientHref: clientHref(f.id),
       phone: `+258 ${formatMsisdn(f.phone)}`,
       kind: FITTING_KIND_LABELS[f.kind as FittingKind].pt,
       packageLine: pkg ? `${pkg.name} · ${dresses}` : FITTING_KIND_LABELS[f.kind as FittingKind].pt,

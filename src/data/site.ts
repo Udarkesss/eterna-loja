@@ -137,6 +137,8 @@ export const permissionMatrix: [area: string, access: [string, string, string, s
   ["transfers.validate", ["T", "T", "L", "—", "—"]],
   ["customers", ["T", "T", "L", "L", "E"]],
   ["customers.export", ["T", "T", "—", "—", "—"]],
+  // EN: Contact, level by hand and points of a card; the store manager asks for approval. PT: A gestora pede aprovação.
+  ["customers.edit", ["T", "T", "Pd", "—", "—"]],
   ["discounts", ["T", "T", "—", "—", "—"]],
   ["deliveries.assign", ["T", "T", "L", "L", "—"]],
   ["deliveries.run", ["—", "—", "—", "—", "P"]],

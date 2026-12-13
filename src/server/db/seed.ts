@@ -421,6 +421,11 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       const topics = [...saved.topics, ...SITUATION_TOPICS.filter((x) => !saved.topics!.some((t) => t.id === x.id))];
       await db.update(settings).set({ value: { ...saved, topics }, updatedAt: new Date() }).where(eq(settings.key, "assistant"));
     },
+  },  {
+    // EN: New area "customers.edit" (owner 2026-12-13): administrators change cards, the store manager asks approval.
+    // PT: Nova área "customers.edit": administradores alteram fichas, a gestora pede aprovação.
+    name: "permissao-alterar-clientes",
+    run: async (db) => seedRoles(db),
   },
 ];
 

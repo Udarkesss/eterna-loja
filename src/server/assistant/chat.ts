@@ -280,6 +280,7 @@ export async function conversations(waiting: boolean) {
       channel: c.channel,
       who: name || (c.channel === "whatsapp" && c.phone ? `+${c.phone.slice(0, 3)} ${c.phone.slice(3, 5)} ••• ${c.phone.slice(-2)}` : "Visitante do site, sem nome"),
       registered: !!account,
+      customerId: c.customerId,
       phone: c.phone,
       at: c.lastMessageAt.toISOString(),
       waiting: c.needsTeam,

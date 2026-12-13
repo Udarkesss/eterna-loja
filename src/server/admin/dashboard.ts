@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { addDays, fromMaputo, mondayOf, todayMaputo } from "@/lib/time";
 import { getDb } from "../db";
-import { productImages, products, productVariants, refunds, stores } from "../db/schema";
+import { productImages, products, productVariants, refunds, stores, clientChangeRequests } from "../db/schema";
 import { findCategory, getCategoryTree, listProducts } from "../catalog";
 import { deliveryEnabled } from "../content";
 import { listFittingsBetween } from "../fittings";
@@ -61,6 +61,17 @@ export async function dashboardFor(staff: StaffContext) {
   const openRefunds = await db.select().from(refunds).where(eq(refunds.status, "requested"));
   if (openRefunds.length && staff.perms.refunds === "T") {
     attention.push({ tone: "warn", title: `${openRefunds.length} ${openRefunds.length === 1 ? "devolução" : "devoluções"} à espera de aprovação`, body: "Pedidas pela gestora da loja.", href: `/gestao/encomendas/${openRefunds[0].orderId}` });
+  }
+  // EN: Customer card changes asked by a store manager. PT: Alterações de fichas pedidas pela gestora.
+  if (staff.perms["customers.edit"] === "T") {
+    const openChanges = await db.select({ id: clientChangeRequests.id }).from(clientChangeRequests).where(eq(clientChangeRequests.status, "pending"));
+    if (openChanges.length)
+      attention.push({
+        tone: "warn",
+        title: `${openChanges.length} ${openChanges.length === 1 ? "alteração de ficha" : "alterações de fichas"} à espera de aprovação`,
+        body: "Contacto, nível ou pontos de clientes, pedidos pela gestão das lojas.",
+        href: "/gestao/clientes",
+      });
   }
 
   const fittingsToday = await listFittingsBetween(today, addDays(today, 1), storeScope(staff, "fittings"));

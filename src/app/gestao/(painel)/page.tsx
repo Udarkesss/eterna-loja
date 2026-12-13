@@ -3,12 +3,14 @@ import Link from "next/link";
 import s from "@/components/admin/admin.module.css";
 import d3 from "@/components/admin/Dashboard.module.css";
 import m from "@/components/admin/Mobile.module.css";
+import { ClientName } from "@/components/admin/ClientName";
 import { DeliveryOffNote } from "@/components/admin/ModuleOffNote";
 import { Chip, DemoTag, mzn, PageTop, when } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 import { FITTING_KIND_LABELS } from "@/data/fittings";
 import { formatLongDate, toMaputo } from "@/lib/time";
 import type { FittingKind } from "@/types";
+import { clientIdsFor } from "@/server/admin/customers";
 import { dashboardFor } from "@/server/admin/dashboard";
 import { listAdminReservations } from "@/server/admin/reservations";
 import { FULFILLMENT_LABEL, METHOD_LABEL, PAYMENT_LABEL } from "@/server/admin/orders";
@@ -25,6 +27,9 @@ export const metadata = { title: "Painel" };
 export default async function DashboardPage() {
   const staff = await requireStaffPage("dashboard");
   const d = await dashboardFor(staff);
+  // EN: Names open the customer's card. PT: Os nomes abrem a ficha da cliente.
+  const seeClients = can(staff, "customers");
+  const clientIds = seeClients ? await clientIdsFor(d.recent.map((r) => ({ customerId: r.order.customerId, phone: r.order.contact.phone }))) : [];
   // EN: "Reservas activas" and "Reservas a terminar" of design V3 (only for roles that see reservations).
   // PT: "Reservas activas" e "Reservas a terminar" do V3 (só para papéis que vêem reservas).
   const res = can(staff, "reservations") ? await listAdminReservations(staff, { view: "terminar" }) : null;
@@ -371,7 +376,7 @@ export default async function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {d.recent.map(({ order: o }) => (
+                  {d.recent.map(({ order: o }, i) => (
                     <tr key={o.id}>
                       <td>
                         <Link href={`/gestao/encomendas/${o.id}`} className={d3.strong}>
@@ -379,7 +384,9 @@ export default async function DashboardPage() {
                         </Link>
                         <span className={d3.muted}>{when(o.createdAt)}</span>
                       </td>
-                      <td>{o.contact.name}</td>
+                      <td>
+                        <ClientName id={clientIds[i]} name={o.contact.name} open={seeClients} />
+                      </td>
                       <td className={s.num}>{mzn(o.total)}</td>
                       <td>
                         <Chip tone={PAYMENT_LABEL[o.paymentStatus].tone}>

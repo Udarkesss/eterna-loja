@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
 import { LOYALTY_LEVELS, type LoyaltyLevel } from "@/data/help";
 import { levelFor } from "@/lib/loyalty";
-import { normalizeMsisdn } from "@/lib/payments/msisdn";
+import { formatMsisdn, normalizeMsisdn } from "@/lib/payments/msisdn";
 import { audit } from "../audit";
 import { getDb } from "../db";
-import { customers, loyaltyEntries, orders, stores } from "../db/schema";
+import { chatConversations, customers, fittings, loyaltyEntries, orders, reservations, stores } from "../db/schema";
 import { AppError } from "../errors";
 import { currentYear, levelInYear, loyaltyLevels, loyaltySettings, loyaltyYears, type YearPoints } from "../loyalty";
 import { sendMessage } from "../messaging";
@@ -28,7 +28,9 @@ export interface ClientRow {
   phone: string | null;
   email: string | null;
   since: Date;
-  origin: "site" | "import";
+  origin: "site" | "import" | "order";
+  hasAccount: boolean; // EN: can sign in to the site. PT: entra no site.
+  phoneVerified: boolean; // EN: signs in with this number (code). PT: entra com este número (código).
   level: LoyaltyLevel; // EN: this year. PT: deste ano.
   levelSetByHand: boolean;
   levelReason: string | null;
@@ -48,6 +50,7 @@ const fold = (v: string) =>
 
 /** EN: Every customer with this year's level and points. PT: Todas as clientes com o nível e os pontos deste ano. */
 export async function listClients(filter: { q?: string; level?: string } = {}): Promise<ClientRow[]> {
+  await syncGuestClients();
   const db = await getDb();
   const rows = await db.select().from(customers).orderBy(asc(customers.name));
   const ids = rows.map((r) => r.id);
@@ -76,8 +79,8 @@ export async function listClients(filter: { q?: string; level?: string } = {}): 
     const at = new Date(r.at);
     if (!latest.has(r.id) || latest.get(r.id)! < at) latest.set(r.id, at);
   }
-  const q = fold(filter.q ?? "");
-  return rows
+  return filterClients(
+    rows
     .map((c): ClientRow => {
       const y = years.get(c.id)?.get(year) ?? emptyYear();
       return {
@@ -87,6 +90,8 @@ export async function listClients(filter: { q?: string; level?: string } = {}): 
         email: c.email,
         since: c.createdAt,
         origin: c.origin,
+        hasAccount: !!c.passwordHash,
+        phoneVerified: !!c.passwordHash && !!c.phoneVerifiedAt,
         level: levelInYear(c, years.get(c.id), year, levels),
         levelSetByHand: c.levelOverrideYear === year && !!c.levelOverride,
         levelReason: c.levelOverrideYear === year ? c.levelReason : null,
@@ -96,14 +101,23 @@ export async function listClients(filter: { q?: string; level?: string } = {}): 
         isDemo: c.isDemo,
       };
     })
-    .filter((c) => !q || fold([c.name, c.phone ?? "", c.email ?? ""].join("")).includes(q))
-    .filter((c) => !filter.level || c.level.key === filter.level)
-    .sort((a, b) => (b.lastPurchase?.getTime() ?? 0) - (a.lastPurchase?.getTime() ?? 0) || a.name.localeCompare(b.name, "pt"));
+      .sort((a, b) => (b.lastPurchase?.getTime() ?? 0) - (a.lastPurchase?.getTime() ?? 0) || a.name.localeCompare(b.name, "pt")),
+    filter,
+  );
+}
+
+/** EN: Search (name, phone, e-mail) and level filter of the list. PT: Pesquisa (nome, telefone, e-mail) e filtro de nível. */
+export function filterClients(list: ClientRow[], filter: { q?: string; level?: string }): ClientRow[] {
+  const q = fold(filter.q ?? "");
+  return list
+    .filter((c) => !q || fold([c.name, c.phone ?? "", c.phone ? formatMsisdn(c.phone) : "", c.email ?? ""].join("")).includes(q))
+    .filter((c) => !filter.level || c.level.key === filter.level);
 }
 
 /** EN: "Origem" column: "32 online · 14 loja", or imported. PT: Coluna "Origem". */
 export function originText(c: ClientRow): string {
   if (c.origin === "import") return "Importada da loja antiga";
+  if (c.origin === "order" && !c.hasAccount && !c.year.online && !c.year.store) return "Sem conta no site";
   const parts = [c.year.online ? `${c.year.online} online` : null, c.year.store ? `${c.year.store} loja` : null].filter(Boolean);
   return parts.join(" · ") || "Sem compras este ano";
 }
@@ -131,26 +145,11 @@ export function reviewForecast(list: ClientRow[]) {
 }
 
 const staffActor = (staff: StaffContext) => ({ type: "staff" as const, id: staff.id, name: staff.name, role: staff.roleName });
-const levelByKey = async (key: string) => {
-  const l = (await loyaltyLevels()).find((x) => x.key === key);
-  if (!l) throw new AppError("VALIDATION_ERROR", "Nível desconhecido.", 400);
-  return l;
-};
-
 async function clientOrThrow(id: string) {
   const db = await getDb();
   const [c] = await db.select().from(customers).where(eq(customers.id, id));
   if (!c) throw new AppError("NOT_FOUND", "Cliente não encontrada.", 404);
   return c;
-}
-
-/** EN: "Guardar nível": this year's level by hand, with a reason. PT: Nível deste ano à mão, com motivo. */
-export async function setClientLevel(staff: StaffContext, id: string, levelKey: string, reason: string) {
-  const c = await clientOrThrow(id);
-  const level = await levelByKey(levelKey);
-  const db = await getDb();
-  await db.update(customers).set({ levelOverride: level.key, levelOverrideYear: currentYear(), levelReason: reason, updatedAt: new Date() }).where(eq(customers.id, id));
-  await audit({ actor: staffActor(staff), action: "Nível de cliente alterado", detail: `${c.name} → ${level.name.pt} (${level.pct}%) · ${reason}` });
 }
 
 /** EN: "Registar compra na loja": 1 000 MT = 1 point. PT: 1 000 MT = 1 ponto. */
@@ -163,14 +162,6 @@ export async function registerStorePurchase(staff: StaffContext, id: string, amo
   await db.insert(loyaltyEntries).values({ customerId: id, year: currentYear(), kind: "store", points, amount, storeId: store.id, actorName: staff.name });
   await audit({ actor: staffActor(staff), action: "Compra na loja associada", detail: `${c.name} · ${amount} MT · ${store.name} · +${points} pontos` });
   return points;
-}
-
-/** EN: "Guardar ajuste": + or − points with a reason. PT: Mais ou menos pontos, com motivo. */
-export async function adjustPoints(staff: StaffContext, id: string, points: number, reason: string) {
-  const c = await clientOrThrow(id);
-  const db = await getDb();
-  await db.insert(loyaltyEntries).values({ customerId: id, year: currentYear(), kind: "adjust", points, reason, actorName: staff.name });
-  await audit({ actor: staffActor(staff), action: "Pontos ajustados", detail: `${c.name} · ${points > 0 ? "+" : ""}${points} pontos · ${reason}` });
 }
 
 /** EN: "Avisar quem sobe": a WhatsApp to each customer going up on 1 January. PT: WhatsApp a cada cliente que sobe. */
@@ -190,6 +181,117 @@ export async function notifyLevelUps(staff: StaffContext) {
   }
   await audit({ actor: staffActor(staff), action: "Clientes avisadas da subida de nível", detail: `${sent} mensagens por WhatsApp` });
   return sent;
+}
+
+// ── Cards of people without an account / Fichas de quem não tem conta ──────
+
+/**
+ * EN: Orders, reservations and fittings made without an account get a card from their contact (name and phone; never
+ *     the e-mail, so it does not block an e-mail sign-up), so the team can find the person in Clientes and her purchases
+ *     count for her level. A card without an account is joined by phone; a number that already signs in to the site is
+ *     left alone (the order is shown on that card by its phone, never added to that account). Runs when Clientes or a
+ *     card opens, so it also covers everything made before this existed.
+ * PT: Encomendas, reservas e provas feitas sem conta ganham uma ficha a partir do contacto (nome e telefone; nunca o
+ *     e-mail, para não bloquear o registo com e-mail), para a equipa encontrar a pessoa em Clientes e as compras
+ *     contarem para o nível. Junta-se pelo telefone a uma ficha sem conta; um número que já entra no site fica como está
+ *     (a encomenda aparece nessa ficha pelo telefone, sem entrar na conta). Corre ao abrir Clientes ou uma ficha.
+ */
+export async function syncGuestClients() {
+  const db = await getDb();
+  const owned = (phone: ReturnType<typeof sql>) => sql`not exists (select 1 from customers c where c.phone = ${phone} and c.password_hash is not null)`;
+  const oPhone = sql`${orders.contact}->>'phone'`;
+  const rPhone = sql`${reservations.contact}->>'phone'`;
+  const nine = (phone: ReturnType<typeof sql>) => sql`${phone} ~ '^[0-9]{9}$'`;
+  const [o, r, f] = await Promise.all([
+    db
+      .select({ id: orders.id, phone: sql<string>`${oPhone}`, name: sql<string>`${orders.contact}->>'name'`, isDemo: orders.isDemo, at: orders.createdAt })
+      .from(orders)
+      .where(and(isNull(orders.customerId), nine(oPhone), owned(oPhone))),
+    db
+      .select({ id: reservations.id, phone: sql<string>`${rPhone}`, name: sql<string>`${reservations.contact}->>'name'`, isDemo: sql<boolean>`false`, at: reservations.createdAt })
+      .from(reservations)
+      .where(and(isNull(reservations.customerId), nine(rPhone), owned(rPhone))),
+    db
+      .select({ id: fittings.id, phone: fittings.phone, name: fittings.clientName, isDemo: sql<boolean>`false`, at: fittings.createdAt })
+      .from(fittings)
+      .where(and(isNull(fittings.customerId), nine(sql`${fittings.phone}`), owned(sql`${fittings.phone}`))),
+  ]);
+  if (!o.length && !r.length && !f.length) return;
+  const byPhone = new Map<string, { name: string; isDemo: boolean; at: Date }>();
+  for (const x of [...o, ...r, ...f]) {
+    const prev = byPhone.get(x.phone);
+    if (!prev || prev.at < x.at) byPhone.set(x.phone, { name: x.name?.trim() || "Cliente sem nome", isDemo: (prev?.isDemo ?? true) && x.isDemo, at: x.at });
+    else if (!x.isDemo) prev.isDemo = false;
+  }
+  const phones = [...byPhone.keys()];
+  const existing = await db.select({ id: customers.id, phone: customers.phone }).from(customers).where(inArray(customers.phone, phones));
+  const ids = new Map(existing.map((c) => [c.phone!, c.id]));
+  const fresh = phones.filter((p) => !ids.has(p));
+  if (fresh.length) {
+    const made = await db
+      .insert(customers)
+      .values(fresh.map((p) => ({ name: byPhone.get(p)!.name, phone: p, origin: "order" as const, isDemo: byPhone.get(p)!.isDemo })))
+      .onConflictDoNothing()
+      .returning({ id: customers.id, phone: customers.phone });
+    for (const m of made) ids.set(m.phone!, m.id);
+  }
+  for (const x of o) if (ids.has(x.phone)) await db.update(orders).set({ customerId: ids.get(x.phone)! }).where(eq(orders.id, x.id));
+  for (const x of r) if (ids.has(x.phone)) await db.update(reservations).set({ customerId: ids.get(x.phone)! }).where(eq(reservations.id, x.id));
+  for (const x of f) if (ids.has(x.phone)) await db.update(fittings).set({ customerId: ids.get(x.phone)! }).where(eq(fittings.id, x.id));
+}
+
+/**
+ * EN: Card id for each name shown in the back office (orders, reservations, fittings, conversations): the linked card,
+ *     else the card with that phone. Keys are "customerId|phone" as given.
+ * PT: Id da ficha para cada nome mostrado na gestão: a ficha ligada, senão a ficha com esse telefone.
+ */
+export async function clientIdsFor(rows: { customerId?: string | null; phone?: string | null }[]): Promise<(string | null)[]> {
+  const phones = [...new Set(rows.filter((r) => !r.customerId && r.phone).map((r) => normalizeMsisdn(r.phone!) ?? r.phone!))];
+  const db = await getDb();
+  const found = phones.length ? await db.select({ id: customers.id, phone: customers.phone }).from(customers).where(inArray(customers.phone, phones)) : [];
+  const byPhone = new Map(found.map((c) => [c.phone!, c.id]));
+  return rows.map((r) => r.customerId ?? (r.phone ? (byPhone.get(normalizeMsisdn(r.phone) ?? r.phone) ?? null) : null));
+}
+
+export interface ClientActivity {
+  orders: { id: string; number: string; total: number; status: string; paid: boolean; at: Date }[];
+  reservations: { id: string; number: string; name: string; status: string; at: Date }[];
+  fittings: { id: string; code: string; status: (typeof fittings.$inferSelect)["status"]; at: Date }[];
+  conversations: { id: string; at: Date; needsTeam: boolean }[];
+}
+
+/**
+ * EN: The card's latest activity, by link or by phone (a number that signs in elsewhere still shows its guest orders).
+ * PT: A actividade mais recente da ficha, pela ligação ou pelo telefone.
+ */
+export async function clientActivity(c: { id: string; phone: string | null }): Promise<ClientActivity> {
+  const db = await getDb();
+  const oWhere = c.phone ? or(eq(orders.customerId, c.id), sql`${orders.contact}->>'phone' = ${c.phone}`) : eq(orders.customerId, c.id);
+  const rWhere = c.phone ? or(eq(reservations.customerId, c.id), sql`${reservations.contact}->>'phone' = ${c.phone}`) : eq(reservations.customerId, c.id);
+  const fWhere = c.phone ? or(eq(fittings.customerId, c.id), eq(fittings.phone, c.phone)) : eq(fittings.customerId, c.id);
+  const cWhere = c.phone ? or(eq(chatConversations.customerId, c.id), sql`${chatConversations.phone} like ${`%${c.phone}`}`) : eq(chatConversations.customerId, c.id);
+  const [o, r, f, ch] = await Promise.all([
+    db
+      .select({ id: orders.id, number: orders.number, total: orders.total, status: orders.fulfillmentStatus, pay: orders.paymentStatus, at: orders.createdAt })
+      .from(orders)
+      .where(and(oWhere, eq(orders.kind, "purchase")))
+      .orderBy(desc(orders.createdAt))
+      .limit(6),
+    db.select({ id: reservations.id, number: reservations.number, name: reservations.name, status: reservations.status, at: reservations.createdAt }).from(reservations).where(rWhere).orderBy(desc(reservations.createdAt)).limit(4),
+    db.select({ id: fittings.id, code: fittings.code, status: fittings.status, at: fittings.startsAt }).from(fittings).where(fWhere).orderBy(desc(fittings.startsAt)).limit(4),
+    db
+      .select({ id: chatConversations.id, at: chatConversations.lastMessageAt, needsTeam: chatConversations.needsTeam })
+      .from(chatConversations)
+      .where(cWhere)
+      .orderBy(desc(chatConversations.lastMessageAt))
+      .limit(3),
+  ]);
+  return {
+    orders: o.map((x) => ({ id: x.id, number: x.number, total: x.total, status: x.status, paid: x.pay === "paid", at: x.at })),
+    reservations: r,
+    fittings: f,
+    conversations: ch,
+  };
 }
 
 // ── Excel ───────────────────────────────────────────────────────────────

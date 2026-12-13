@@ -2,7 +2,8 @@ import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
 import c from "@/components/admin/AdminV3.module.css";
-import { ClientCardForms, ImportClientsButton, NotifyUpsButton } from "@/components/admin/ClientsForms";
+import { ClientCardForms, ImportClientsButton, NotifyUpsButton, ReviewChangeButtons } from "@/components/admin/ClientsForms";
+import s from "@/components/admin/admin.module.css";
 import d3 from "@/components/admin/Dashboard.module.css";
 import mob from "@/components/admin/Mobile.module.css";
 import { DemoTag, PageTop } from "@/components/admin/ui";
@@ -11,17 +12,24 @@ import type { LoyaltyLevel } from "@/data/help";
 import { BAR_POINTS } from "@/lib/loyalty";
 import { formatMsisdn, maskMsisdn } from "@/lib/payments/msisdn";
 import { toMaputo } from "@/lib/time";
-import { clientHistory, listClients, originText, reviewForecast } from "@/server/admin/customers";
+import { CHANGE_KIND_LABEL } from "@/data/clientChanges";
+import { clientChangeRequestsList } from "@/server/admin/clientChanges";
+import { clientActivity, clientHistory, filterClients, listClients, originText, reviewForecast } from "@/server/admin/customers";
 import { getDb } from "@/server/db";
 import { stores } from "@/server/db/schema";
 import { currentYear } from "@/server/loyalty";
-import { accessOf, canEdit, requireStaffPage } from "@/server/staff/access";
+import { FITTING_STATUS_LABELS } from "@/data/fittings";
+import { FULFILLMENT_LABEL } from "@/server/admin/orders";
+import { accessOf, can, canEdit, requireStaffPage } from "@/server/staff/access";
 import { loyaltyLevels } from "@/server/loyalty";
 
 export const metadata = { title: "Clientes" };
 
-type Props = { searchParams: Promise<{ q?: string; nivel?: string; c?: string }> };
+type Props = { searchParams: Promise<{ q?: string; nivel?: string; c?: string; pagina?: string }> };
+// EN: Rows per page: the whole list made the page ~3 MB and slow to start. PT: Linhas por página (a lista inteira pesava ~3 MB).
+const PAGE = 40;
 
+const RESERVATION_STATUS: Record<string, string> = { pending: "por pagar o sinal", active: "activa", completed: "concluída", expired: "expirada", cancelled: "cancelada" };
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const day = (d: Date) => {
   const [y, m, dd] = toMaputo(d).date.split("-");
@@ -62,15 +70,28 @@ export default async function ClientsPage({ searchParams }: Props) {
   const level = levels.some((l) => l.key === p.nivel) ? p.nivel : undefined;
   const db = await getDb();
   const [all, storeRows] = await Promise.all([listClients(), db.select({ code: stores.code, name: stores.name }).from(stores).orderBy(asc(stores.position))]);
-  const list = await listClients({ q: p.q, level });
-  const current = list.find((x) => x.id === p.c) ?? list[0];
-  const history = current ? await clientHistory(current) : [];
+  const list = filterClients(all, { q: p.q, level });
+  const current = list.find((x) => x.id === p.c) ?? all.find((x) => x.id === p.c) ?? list[0];
+  const page = Math.max(1, Math.min(Math.ceil(list.length / PAGE) || 1, Number(p.pagina) || 1));
+  const visible = list.slice((page - 1) * PAGE, page * PAGE);
+  const editAccess = accessOf(staff, "customers.edit");
+  const editMode = editAccess === "T" || editAccess === "Pd" ? editAccess : null;
+  const [history, activity, requests, approvals] = await Promise.all([
+    current ? clientHistory(current) : [],
+    current ? clientActivity(current) : null,
+    current ? clientChangeRequestsList({ customerId: current.id }) : [],
+    editMode === "T" ? clientChangeRequestsList({ pending: true }) : [],
+  ]);
   const year = currentYear();
   const forecast = reviewForecast(all);
   const edit = canEdit(staff, "customers");
+  const seeOrders = can(staff, "orders.view");
+  const seeReservations = can(staff, "reservations");
+  const seeFittings = can(staff, "fittings");
+  const seeChats = can(staff, "content") || can(staff, "customers");
   const canExport = accessOf(staff, "customers.export") !== "—";
   const link = (patch: Record<string, string | undefined>) =>
-    `?${new URLSearchParams(Object.entries({ q: p.q, nivel: level, c: current?.id, ...patch }).filter((e): e is [string, string] => !!e[1]))}`;
+    `?${new URLSearchParams(Object.entries({ q: p.q, nivel: level, pagina: page > 1 ? String(page) : undefined, c: current?.id, ...patch }).filter((e): e is [string, string] => !!e[1]))}`;
 
   return (
     <>
@@ -93,6 +114,36 @@ export default async function ClientsPage({ searchParams }: Props) {
         }
       />
       <DemoTag show={all.some((x) => x.isDemo)} />
+
+      {approvals.length > 0 && (
+        <section className={c.approvals} aria-label="Alterações à espera de aprovação">
+          <div className={c.approvalsHead}>
+            <Icon name="shield" size={18} />
+            <b>
+              {approvals.length} {approvals.length === 1 ? "alteração à espera" : "alterações à espera"} de aprovação
+            </b>
+            <span className={c.xsMuted}>Pedidas pela gestão das lojas. Ao aprovar, a alteração aplica-se logo.</span>
+          </div>
+          <ul className={c.approvalsList}>
+            {approvals.map((r) => (
+              <li key={r.id}>
+                <span className={c.who}>
+                  <span>
+                    <Link href={link({ c: r.customerId, q: undefined, nivel: undefined })} className={c.clientLink}>
+                      {r.customerName}
+                    </Link>{" "}
+                    · <b>{CHANGE_KIND_LABEL[r.kind]}</b>: {r.what}
+                  </span>
+                  <span className={c.xsMuted}>
+                    {r.why} · pedido de {r.requestedByName} · {day(r.createdAt)}
+                  </span>
+                </span>
+                <ReviewChangeButtons id={r.id} own={r.requestedById === staff.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className={c.note}>
         <Icon name="calendar" size={18} />
@@ -160,7 +211,7 @@ export default async function ClientsPage({ searchParams }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((x) => {
+                  {visible.map((x) => {
                     const on = x.id === current?.id;
                     return (
                       <tr key={x.id} className={on ? c.hl : undefined}>
@@ -191,6 +242,25 @@ export default async function ClientsPage({ searchParams }: Props) {
                 </tbody>
               </table>
             )}
+            {list.length > PAGE && (
+              <div className={s.pager}>
+                <span>
+                  A mostrar {(page - 1) * PAGE + 1}–{Math.min(page * PAGE, list.length)} de {list.length}
+                </span>
+                <span style={{ display: "flex", gap: 8 }}>
+                  {page > 1 && (
+                    <Link href={link({ pagina: page > 2 ? String(page - 1) : undefined, c: undefined })} className={`${s.btnOutline} ${s.small}`}>
+                      Anterior
+                    </Link>
+                  )}
+                  {page * PAGE < list.length && (
+                    <Link href={link({ pagina: String(page + 1), c: undefined })} className={`${s.btnOutline} ${s.small}`}>
+                      Seguinte
+                    </Link>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -211,6 +281,10 @@ export default async function ClientsPage({ searchParams }: Props) {
                   <br />
                   <span className={c.xsMuted}>
                     {[`Cliente desde ${toMaputo(current.since).date.slice(0, 4)}`, current.email, current.phone ? `+258 ${formatMsisdn(current.phone)}` : null].filter(Boolean).join(" · ")}
+                  </span>
+                  <br />
+                  <span className={c.xsMuted}>
+                    {current.hasAccount ? "Tem conta no site" : current.origin === "import" ? "Importada da loja antiga · sem conta no site" : "Sem conta no site · ficha criada pela primeira compra, reserva ou prova"}
                   </span>
                 </span>
               </div>
@@ -239,6 +313,103 @@ export default async function ClientsPage({ searchParams }: Props) {
                 {current.levelSetByHand && current.levelReason && <span className={c.xsMuted}>Nível definido à mão · {current.levelReason}</span>}
               </div>
 
+              {requests.length > 0 && (
+                <div className={c.block}>
+                  <span className={c.label}>Pedidos de alteração</span>
+                  <ul className={c.requests}>
+                    {requests.map((r) => (
+                      <li key={r.id} data-status={r.status}>
+                        <span className={c.who}>
+                          <span>
+                            <b>{CHANGE_KIND_LABEL[r.kind]}</b>: {r.what}
+                          </span>
+                          <span className={c.xsMuted}>
+                            {r.why} · {r.requestedByName} · {day(r.createdAt)}
+                            {r.status === "approved" && ` · aprovado por ${r.reviewedByName}`}
+                            {r.status === "rejected" && ` · recusado por ${r.reviewedByName}${r.reviewNote ? ` (${r.reviewNote})` : ""}`}
+                          </span>
+                        </span>
+                        {r.status === "pending" ? (
+                          editMode === "T" ? (
+                            <ReviewChangeButtons id={r.id} own={r.requestedById === staff.id} />
+                          ) : (
+                            <span className={c.badge}>À espera de aprovação</span>
+                          )
+                        ) : (
+                          <span className={c.badge}>{r.status === "approved" ? "Aprovado" : "Recusado"}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {activity && (activity.orders.length > 0 || activity.reservations.length > 0 || activity.fittings.length > 0 || activity.conversations.length > 0) && (
+                <div className={c.block}>
+                  <span className={c.label}>Actividade</span>
+                  <ul className={c.activity}>
+                    {activity.orders.map((o) => (
+                      <li key={o.id}>
+                        <Icon name="bag" size={14} />
+                        {seeOrders ? (
+                          <Link href={`/gestao/encomendas/${o.id}`} className={c.clientLink}>
+                            {o.number}
+                          </Link>
+                        ) : (
+                          <b>{o.number}</b>
+                        )}
+                        <span className={c.xsMuted}>
+                          {day(o.at)} · {o.total.toLocaleString("pt-PT")} MT · {o.paid ? FULFILLMENT_LABEL[o.status as keyof typeof FULFILLMENT_LABEL] : "por pagar"}
+                        </span>
+                      </li>
+                    ))}
+                    {activity.reservations.map((r) => (
+                      <li key={r.id}>
+                        <Icon name="clock" size={14} />
+                        {seeReservations ? (
+                          <Link href={`/gestao/reservas?q=${encodeURIComponent(r.number)}&vista=todas`} className={c.clientLink}>
+                            {r.number}
+                          </Link>
+                        ) : (
+                          <b>{r.number}</b>
+                        )}
+                        <span className={c.xsMuted}>
+                          {r.name} · {day(r.at)} · {RESERVATION_STATUS[r.status] ?? r.status}
+                        </span>
+                      </li>
+                    ))}
+                    {activity.fittings.map((f) => (
+                      <li key={f.id}>
+                        <Icon name="calendar" size={14} />
+                        {seeFittings ? (
+                          <Link href={`/gestao/provas?inicio=${toMaputo(f.at).date}&sel=${f.id}`} className={c.clientLink}>
+                            Prova {f.code}
+                          </Link>
+                        ) : (
+                          <b>Prova {f.code}</b>
+                        )}
+                        <span className={c.xsMuted}>
+                          {day(f.at)} · {FITTING_STATUS_LABELS[f.status]}
+                        </span>
+                      </li>
+                    ))}
+                    {seeChats &&
+                      activity.conversations.map((x) => (
+                        <li key={x.id}>
+                          <Icon name="whatsapp" size={14} />
+                          <Link href="/gestao/assistente" className={c.clientLink}>
+                            Conversa
+                          </Link>
+                          <span className={c.xsMuted}>
+                            {day(x.at)}
+                            {x.needsTeam ? " · à espera da equipa" : ""}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
               <div>
                 <span className={c.label}>Histórico</span>
                 <table className={c.hist}>
@@ -264,11 +435,14 @@ export default async function ClientsPage({ searchParams }: Props) {
               <ClientCardForms
                 key={current.id}
                 id={current.id}
+                contact={{ name: current.name, phone: current.phone ? formatMsisdn(current.phone) : "", email: current.email ?? "" }}
+                phoneLocked={current.phoneVerified}
                 level={current.level.key}
-                reason={current.levelReason}
                 levels={levels.map((l) => ({ key: l.key, label: `${l.name.pt} · ${l.pct}%` }))}
                 stores={storeRows.map((x) => ({ code: x.code, name: `Loja ${Number(x.code)}` }))}
-                canEdit={edit}
+                canStore={edit}
+                edit={editMode}
+                waiting={requests.filter((r) => r.status === "pending").map((r) => r.kind)}
               />
             </div>
           </section>

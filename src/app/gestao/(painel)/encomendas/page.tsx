@@ -1,5 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ClientName } from "@/components/admin/ClientName";
+import { clientIdsFor } from "@/server/admin/customers";
 import s from "@/components/admin/admin.module.css";
 import d3 from "@/components/admin/Dashboard.module.css";
 import m from "@/components/admin/Mobile.module.css";
@@ -47,6 +49,10 @@ export default async function OrdersPage({ searchParams }: Props) {
     return `?${q}`;
   };
   const canEdit = can(staff, "orders.edit");
+  // EN: Names open the customer's card. PT: Os nomes abrem a ficha da cliente.
+  const seeClients = can(staff, "customers") && staff.roleKey !== "entregador";
+  const clientIds = seeClients ? await clientIdsFor(visible.map((r) => ({ customerId: r.order.customerId, phone: r.order.contact.phone }))) : [];
+  const clientOf = (id: string) => clientIds[visible.findIndex((r) => r.order.id === id)] ?? null;
 
   return (
     <>
@@ -182,7 +188,7 @@ export default async function OrdersPage({ searchParams }: Props) {
                         <span className={d3.muted}>{when(o.createdAt)}</span>
                       </td>
                       <td>
-                        {o.contact.name}
+                        <ClientName id={clientOf(o.id)} name={o.contact.name} open={seeClients} />
                         <span className={d3.muted}>{o.contact.phone ? `+258 ${o.contact.phone}` : o.contact.email ?? ""}</span>
                       </td>
                       <td>

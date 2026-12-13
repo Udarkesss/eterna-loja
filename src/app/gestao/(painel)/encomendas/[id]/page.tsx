@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { ClientName } from "@/components/admin/ClientName";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { notFound } from "next/navigation";
 import s from "@/components/admin/admin.module.css";
@@ -8,6 +9,7 @@ import { Icon } from "@/components/ui/Icon";
 import { site, whatsappLink } from "@/data/site";
 import { formatMsisdn } from "@/lib/payments/msisdn";
 import { eq } from "drizzle-orm";
+import { clientIdsFor } from "@/server/admin/customers";
 import { eventLabel, FULFILLMENT_LABEL, getOrderDetail, METHOD_LABEL, PAYMENT_LABEL } from "@/server/admin/orders";
 import { getDb } from "@/server/db";
 import { roles, staffUsers } from "@/server/db/schema";
@@ -28,6 +30,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const { order: o } = d;
   const phone = o.contact.phone ?? o.msisdn;
   const pay = PAYMENT_LABEL[o.paymentStatus];
+  // EN: The name opens the customer's card (roles with Clientes). PT: O nome abre a ficha (papéis com Clientes).
+  const seeClients = can(staff, "customers") && staff.roleKey !== "entregador";
+  const [clientId] = seeClients ? await clientIdsFor([{ customerId: o.customerId, phone }]) : [null];
 
   // EN: Drivers for the "Entregas" select. PT: Entregadores para atribuir.
   const db = await getDb();
@@ -43,7 +48,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageTop
-        crumbs={[{ href: "/gestao/encomendas", label: "Encomendas" }, { href: `/gestao/encomendas?q=${encodeURIComponent(o.contact.name)}`, label: o.contact.name }, { label: o.number }]}
+        crumbs={[{ href: "/gestao/encomendas", label: "Encomendas" }, { href: clientId ? `/gestao/clientes?c=${clientId}` : `/gestao/encomendas?q=${encodeURIComponent(o.contact.name)}`, label: o.contact.name }, { label: o.number }]}
         eyebrow={`${when(o.createdAt)} · loja online`}
         title={
           <>
@@ -200,11 +205,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <section className={s.card}>
             <h2 className={s.h2}>Cliente</h2>
             <div className={s.two}>
-              <span className={s.strong}>{o.contact.name}</span>
+              <ClientName id={clientId} name={o.contact.name} open={seeClients} className={s.strong} />
               {phone && <span>+258 {formatMsisdn(phone)}</span>}
               {o.contact.email && <span className={s.muted}>{o.contact.email}</span>}
               <span className={s.muted}>
-                {d.customerIndex}.ª encomenda{d.account ? ` · conta desde ${d.account.createdAt.getFullYear()}` : " · sem conta"}
+                {d.customerIndex}.ª encomenda{d.account?.passwordHash ? ` · conta desde ${d.account.createdAt.getFullYear()}` : " · sem conta"}
               </span>
             </div>
             {o.fulfillmentType === "pickup" && o.deliveryCode && (

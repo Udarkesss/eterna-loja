@@ -38,6 +38,7 @@ export interface AdminReservationRow {
   number: string;
   origin: string;
   customer: string;
+  customerId: string | null;
   phone: string | null;
   image: string | null;
   code: string;
@@ -104,6 +105,7 @@ export async function listAdminReservations(staff: StaffContext, filter: { q?: s
         number: r.number,
         origin: r.origin === "online" ? "Online" : "Na loja",
         customer: r.contact.name,
+        customerId: r.customerId,
         phone: r.contact.phone ?? null,
         image: r.imageUrl,
         code: r.code,

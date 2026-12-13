@@ -14,6 +14,7 @@ import { deliveryZones, roles, staffUsers, stores } from "@/server/db/schema";
 import { deliveryOrdersToday, driverMessage, earningsReport, livePositions, paymentLine, periodRange, type Period } from "@/server/delivery";
 import { orderLinesOf } from "@/server/orders";
 import { orderStoreId } from "@/server/admin/orders";
+import { clientIdsFor } from "@/server/admin/customers";
 import { getSetting } from "@/server/settings";
 import { listDrivers } from "@/server/admin/drivers";
 import { deliveryEnabled } from "@/server/content";
@@ -60,13 +61,16 @@ export default async function DeliveriesPage({ searchParams }: Props) {
     deliveryEnabled(),
   ]);
 
-  const rows = orders.map((o) => {
+  // EN: Names open the customer's card. PT: Os nomes abrem a ficha da cliente.
+  const cardIds = can(staff, "customers") ? await clientIdsFor(orders.map((o) => ({ customerId: o.customerId, phone: o.contact.phone }))) : [];
+  const rows = orders.map((o, i) => {
     const driver = drivers.find((d) => d.id === o.driverId);
     const pay = paymentLine(o);
     return {
       id: o.id,
       number: o.number,
       client: o.contact.name,
+      clientHref: cardIds[i] ? `/gestao/clientes?c=${cardIds[i]}` : null,
       zone: [o.deliveryNeighbourhood, o.deliveryAddress].filter(Boolean).join(" · ") || o.deliveryCity || "—",
       pay: pay.text,
       collect: pay.collect,

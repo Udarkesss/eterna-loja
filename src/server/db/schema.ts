@@ -239,8 +239,11 @@ export const customers = pgTable("customers", {
   passwordHash: text("password_hash"),
   locale: text("locale").$type<Locale>().notNull().default("pt"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
-  // EN: "site" (signed up online) or "import" (Excel of the old store). PT: "site" (conta online) ou "import" (loja antiga).
-  origin: text("origin").$type<"site" | "import">().notNull().default("site"),
+  // EN: "site" (signed up online), "import" (Excel of the old store) or "order" (bought, booked or reserved without an
+  //     account: the card is made from the contact so the team can find her; a WhatsApp sign-up later claims it).
+  // PT: "site" (conta online), "import" (loja antiga) ou "order" (comprou, marcou ou reservou sem conta: a ficha nasce
+  //     do contacto para a equipa a encontrar; ao criar conta com WhatsApp, fica dela).
+  origin: text("origin").$type<"site" | "import" | "order">().notNull().default("site"),
   // EN: Level set by hand in Gestão · Clientes for one year (else it comes from last year's points).
   // PT: Nível definido à mão em Gestão · Clientes para um ano (senão vem dos pontos do ano anterior).
   levelOverride: text("level_override"),
@@ -250,6 +253,40 @@ export const customers = pgTable("customers", {
   isDemo: boolean("is_demo").notNull().default(false),
   ...timestamps,
 });
+
+/**
+ * EN: Changes to a customer card (contact, level by hand, points) asked by someone whose role must have them approved
+ *     ("Pd", the store manager). An administrator approves (the change is applied then) or refuses. Every request keeps
+ *     the reason picked from the list and an optional note. Administrators' own changes are applied at once and only
+ *     go to the audit log.
+ * PT: Alterações à ficha da cliente (contacto, nível à mão, pontos) pedidas por quem precisa de aprovação ("Pd", a
+ *     gestora). Um administrador aprova (a alteração aplica-se nesse momento) ou recusa. Cada pedido guarda o motivo
+ *     escolhido da lista e uma nota opcional. As alterações dos administradores aplicam-se logo e vão para a auditoria.
+ */
+export const clientChangeRequests = pgTable(
+  "client_change_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"contact" | "level" | "points">().notNull(),
+    // EN: The new values and what they were. PT: Os valores novos e o que eram.
+    change: jsonb("change").$type<Record<string, string | number | null>>().notNull(),
+    before: jsonb("before").$type<Record<string, string | number | null>>().notNull(),
+    reason: text("reason").notNull(), // EN: key of the pick list. PT: chave da lista de motivos.
+    note: text("note"),
+    status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+    requestedById: uuid("requested_by_id").references(() => staffUsers.id, { onDelete: "set null" }),
+    requestedByName: text("requested_by_name").notNull(),
+    reviewedById: uuid("reviewed_by_id").references(() => staffUsers.id, { onDelete: "set null" }),
+    reviewedByName: text("reviewed_by_name"),
+    reviewNote: text("review_note"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("client_change_requests_status_idx").on(t.status), index("client_change_requests_customer_idx").on(t.customerId)],
+);
 
 /**
  * EN: Loyalty points that do not come from online orders: purchases in the store, hand adjustments and the points

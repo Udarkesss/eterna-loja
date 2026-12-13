@@ -2,17 +2,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
+import { ClientName } from "@/components/admin/ClientName";
 import c from "@/components/admin/AdminV3.module.css";
 import d3 from "@/components/admin/Dashboard.module.css";
 import { NewStoreReservation, ReservationActions } from "@/components/admin/ReservationsForms";
 import { PageTop } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 import { formatMZN } from "@/lib/format";
+import { clientIdsFor } from "@/server/admin/customers";
 import { customersForReservation, listAdminReservations, piecesInStock, RESERVATION_VIEWS, type ReservationView } from "@/server/admin/reservations";
 import { getDb } from "@/server/db";
 import { stores } from "@/server/db/schema";
 import { isBridalStore } from "@/server/reservations";
-import { canEdit, requireStaffPage, storeScope } from "@/server/staff/access";
+import { can, canEdit, requireStaffPage, storeScope } from "@/server/staff/access";
 
 export const metadata = { title: "Reservas" };
 
@@ -35,6 +37,9 @@ export default async function ReservationsPage({ searchParams }: Props) {
   ]);
   const myStores = storeRows.filter((s) => !scope || scope.includes(s.id));
   const edit = canEdit(staff, "reservations");
+  // EN: Names open the customer's card. PT: Os nomes abrem a ficha da cliente.
+  const seeClients = can(staff, "customers");
+  const cardIds = seeClients ? await clientIdsFor(list.map((r) => ({ customerId: r.customerId, phone: r.phone }))) : [];
   const link = (patch: Record<string, string | undefined>) =>
     `?${new URLSearchParams(Object.entries({ q: p.q, vista: p.vista, loja: p.loja, origem: p.origem, ...patch }).filter((e): e is [string, string] => !!e[1]))}`;
 
@@ -139,7 +144,7 @@ export default async function ReservationsPage({ searchParams }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {list.map((r) => (
+                {list.map((r, i) => (
                   <tr key={r.id} className={r.open && r.tone !== "ok" ? c.hl : undefined}>
                     <td>
                       <span className={c.who}>
@@ -149,7 +154,7 @@ export default async function ReservationsPage({ searchParams }: Props) {
                     </td>
                     <td>
                       <span className={c.who}>
-                        <span>{r.customer}</span>
+                        <ClientName id={cardIds[i]} name={r.customer} open={seeClients} />
                         <span className={c.xsMuted}>{r.phone ? `+258 ${r.phone.slice(0, 2)} ${r.phone.slice(2, 5)} ${r.phone.slice(5)}` : "—"}</span>
                       </span>
                     </td>
