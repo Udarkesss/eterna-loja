@@ -87,7 +87,8 @@ export async function requireStaffPage(area?: string, opts: { allowDriver?: bool
   const staff = await currentStaff();
   if (!staff) redirect("/gestao/entrar");
   if (staff.status === "temp_password") redirect("/gestao/entrar?primeiro=1");
-  if (staff.roleKey === "entregador" && !opts.allowDriver) redirect("/gestao/sem-acesso");
+  // EN: Drivers have their own area. PT: Os entregadores têm a sua área.
+  if (staff.roleKey === "entregador" && !opts.allowDriver) redirect("/gestao/entregador");
   if (area && !can(staff, area)) redirect("/gestao/sem-acesso");
   return staff;
 }

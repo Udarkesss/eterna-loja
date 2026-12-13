@@ -6,6 +6,8 @@ import s from "@/components/admin/admin.module.css";
 import { TopSearch } from "@/components/admin/TopSearch";
 import { Icon } from "@/components/ui/Icon";
 import { navFor } from "@/server/admin/nav";
+import { redirect } from "next/navigation";
+import { SessionWatch } from "@/components/admin/SessionWatch";
 import { requireStaffPage } from "@/server/staff/access";
 import { signOutStaff } from "../actions/auth";
 
@@ -16,8 +18,9 @@ import { signOutStaff } from "../actions/auth";
  *     A sessão é verificada aqui e cada página verifica também a sua área.
  */
 export default async function PainelLayout({ children }: { children: ReactNode }) {
-  // EN: Drivers may see the frame (for "Sem acesso"); every page checks its own area. PT: Cada página verifica a sua área.
+  // EN: Every page checks its own area; drivers go to their own app. PT: Cada página verifica a sua área; os entregadores vão para a sua app.
   const staff = await requireStaffPage(undefined, { allowDriver: true });
+  if (staff.roleKey === "entregador") redirect("/gestao/entregador");
   const items = await navFor(staff);
   const initials = staff.name
     .replace(/[[\]]/g, "")
@@ -32,6 +35,7 @@ export default async function PainelLayout({ children }: { children: ReactNode }
 
   return (
     <div className={s.shell}>
+      <SessionWatch id={staff.id} />
       <aside className={s.aside}>
         <Link href="/gestao" className={s.brand}>
           <span className={s.brandName}>ETERNA</span>

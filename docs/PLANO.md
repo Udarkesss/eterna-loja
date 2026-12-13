@@ -7,12 +7,15 @@ regras: [design-v3/ESPECIFICACAO.md](design-v3/ESPECIFICACAO.md). Migração do 
 | Fase (V3) | O que inclui | Estado |
 | --------- | ------------ | ------ |
 | **Base** | Base de dados, API /api/v1, contas, gestão com papéis e auditoria, entregas, M-Pesa (falta testar com as chaves) | ✅ Feito (versões 1–2) |
-| **Migração** | Produtos do Shopify (CSV + espelho do eterna.co.mz, fotos), categorias e conteúdo do site antigo | ✅ Feito |
-| **2. Loja** | Início (vídeo ou slides, efeitos), colecção Essenza, categorias e ocasiões, peça, pesquisa com sugestões, favoritos, conta com nível, fidelidade, como comprar, entrar | ✅ Feito |
-| **3. Compra e pagamentos** | Carrinho rápido e carrinho, checkout, voucher, termos obrigatórios, reservas (50%), provas Bridal pagas (Satin/Silk/Cashmere), desconto do nível no checkout, avisos | ⏳ Próxima |
-| **4. Gestão** | Ecrãs V3-G-* e V3-M-G-* (computador e telemóvel), campanhas e épocas, tipos de peça, contactos e redes, descontos e vouchers, reservas, importar Excel + ZIP | ⏳ |
-| **5. Lançamento** | Domínio, chaves reais, testes com a equipa, formação | ⏳ |
-| **Assistentes** | Chat no site e bot no WhatsApp | ⏳ |
+| **Migração** | Produtos do Shopify (CSV + espelho do eterna.co.mz, fotos), categorias e conteúdo do site antigo; Stock Total (Word) | ✅ Feito |
+| **2. Loja** | Início (vídeo ou slides, efeitos), colecção, Natal & Réveillon e Saldos, categorias e ocasiões, peça, pesquisa, favoritos, conta com nível, fidelidade, como comprar, ecrãs de entrada | ✅ Feito |
+| **3. Compra e pagamentos** | Carrinho rápido e carrinho, checkout, voucher, termos, reservas (50%), provas Bridal, desconto do nível, código de recepção | ✅ Feito (pagamentos simulados até haver chaves) |
+| **4. Gestão** | Ecrãs V3-G-* e V3-M-G-* (computador e telemóvel), colecções, campanhas e épocas, tipos de peça, contactos e redes, descontos e vouchers, reservas, provas, entregas e app do entregador, importar Excel + ZIP + Word | ✅ Feito |
+| **Assistentes** | Assistente no site (sugere peças, passa à equipa com conta) e conversas do site e do WhatsApp na gestão | ✅ Feito (WhatsApp real precisa das chaves da Meta) |
+| **5. Lançamento** | Domínio, chaves reais (M-Pesa, e-Mola, mKesh, cartão, WhatsApp, e-mail), mensagens a sair de verdade, testes com a equipa no telemóvel, formação | ⏳ A seguir |
+
+Actualizado a 13-12-2026. O que falta é sobretudo do lado da Eterna: chaves e contratos dos pagamentos e do WhatsApp,
+e as respostas em «Por confirmar».
 
 ## Decisões / Decisions
 
@@ -59,4 +62,4 @@ regras: [design-v3/ESPECIFICACAO.md](design-v3/ESPECIFICACAO.md). Migração do 
 - Dados de exemplo (só em local, com o servidor parado): `npm run db:demo`; apagam-se com `npm run db:demo -- clear`.
   A equipa de exemplo (demo.super, demo.admin, demo.gestora02, demo.gestora22, demo.atend02, demo.entregador) usa
   DEMO_PASSWORD do .env.local.
-- Mensagens (WhatsApp/SMS/e-mail) ainda não saem: em modo de demonstração os códigos aparecem no ecrã (fase 6).
+- Mensagens (WhatsApp/SMS/e-mail) ainda não saem: em modo de demonstração os códigos aparecem no ecrã (até ao Lançamento, com as chaves reais).

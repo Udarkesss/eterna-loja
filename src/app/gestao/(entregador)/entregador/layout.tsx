@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import s from "@/components/delivery/driver.module.css";
 import { Icon } from "@/components/ui/Icon";
 import { signOutStaff } from "@/app/gestao/actions/auth";
+import { SessionWatch } from "@/components/admin/SessionWatch";
 import { requireStaffPage } from "@/server/staff/access";
 
 export const metadata = { title: "As minhas entregas" };
@@ -12,9 +13,11 @@ export const metadata = { title: "As minhas entregas" };
  * PT: Moldura da app do entregador: tamanho de telemóvel, perfil à esquerda, logótipo ao centro, sair à direita.
  */
 export default async function DriverLayout({ children }: { children: ReactNode }) {
-  await requireStaffPage(undefined, { allowDriver: true });
+  // EN: The rest of the team may open it as a preview (Entregas → ver a app). PT: O resto da equipa pode abri-la para pré-visualizar.
+  const me = await requireStaffPage(undefined, { allowDriver: true });
   return (
     <div className={s.page}>
+      <SessionWatch id={me.id} />
       <header className={s.header}>
         <Link href="/gestao/entregador/perfil" aria-label="O meu perfil" className={s.headerBtn}>
           <Icon name="user" size={20} />
