@@ -50,7 +50,6 @@ const LABELS: Record<string, string> = {
   imageAlt: "Descrição da imagem (acessibilidade)",
   subtitle: "Subtítulo",
   count: "Quantas peças",
-  cue: "Convite para descer",
   collection: "Colecção (endereço, ex.: essenza)",
   lines: "Linhas",
   line: "Linha",
@@ -349,7 +348,7 @@ function Accordion({ items, initial = 0 }: { items: { title: string; body: React
  */
 export const GROUPS: Record<string, [string, string[]][]> = {
   colecao: [
-    ["Colecção", ["collection", "cue", "seconds"]],
+    ["Colecção", ["collection"]],
     ["Roupa de Festa e Roupa Executiva", ["lines"]],
   ],
   noivas: [

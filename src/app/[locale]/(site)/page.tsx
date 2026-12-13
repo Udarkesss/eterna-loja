@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { HeroSlides, HeroV3, type HeroSlide, type HeroV3Data } from "@/components/home/HomeInteractive";
-import { Acessorios, Colecao, Contactos, Entrada, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
+import { Acessorios, Contactos, Entrada, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
 import { Parallax } from "@/components/home/Parallax";
 import { FestiveSection, SaleSection } from "@/components/home/HolidaySections";
+import { SeasonCollection, type SeasonIntro, type SeasonLine } from "@/components/home/SeasonCollection";
 import { ScrollEffects } from "@/components/layout/Effects";
 import { SiteFooter } from "@/components/layout/Footer";
 import { resolveLocale } from "@/i18n/params";
@@ -94,6 +95,31 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     const label = cta.label.startsWith(`${shop} `) ? `${shop} ${active.name}` : cta.label;
     return { ...cta, href: cta.href.replace(`category:${slug}`, `category:${active.slug}`), label } as T;
   };
+  // EN: The "entrada" phrase now opens the collection section (owner 2026-12-13); the message and the button come from
+  //     the active collection. PT: A frase da entrada abre agora a secção da colecção; a mensagem e o botão vêm da activa.
+  type EntradaData = { eyebrow?: string; title?: string; body: string; cta: { label: string; href: string } };
+  const entradaOf = (d: EntradaData): EntradaData =>
+    active?.message
+      ? { ...d, body: active.message, cta: { label: active.buttonText ?? `${locale === "pt" ? "Descobrir" : "Discover"} ${active.name}`, href: active.buttonLink ?? `category:${active.slug}` } }
+      : { ...d, cta: follow(d.cta) };
+  const entrada = data("entrada") as EntradaData | undefined;
+  // EN: Festa and Executiva of the collection: the photo and words of the content, three pieces of each line.
+  // PT: Festa e Executiva da colecção: a foto e o texto do conteúdo, três peças de cada linha.
+  const seasonLines = async (lines: { eyebrow: string; title: string; image: string; imagePhone?: string; position: string; links: { label: string; href: string }[] }[]): Promise<SeasonLine[]> => {
+    if (!collection) return [];
+    const all = (await listProducts({ category: collection.slug }, locale)).filter((p) => p.stock > 0);
+    return Promise.all(
+      lines.map(async (l, i) => {
+        const first = l.links[0];
+        const slug = first?.href.match(/[?&]linha=([^&]+)/)?.[1] ?? collection.details?.lines[i];
+        const cat = slug ? await findCategory(slug, locale) : null;
+        const types = new Set((cat?.children ?? []).filter((x) => x.kind === "type").map((x) => x.slug));
+        return { ...l, href: first?.href ?? null, label: first?.label ?? null, products: all.filter((p) => p.type && types.has(p.type.slug)).slice(0, 3) };
+      }),
+    );
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- EN: content editor data. PT: dados do editor.
+  const lineData = await seasonLines(((colecao?.lines as any[]) ?? []));
   const hero = data("hero") as (HeroV3Data & { parallax?: boolean; parallaxIntensity?: number; progress?: boolean; reveal?: boolean }) | undefined;
   // EN: "Slides" or "Vídeo", chosen in Gestão; slides switched off are left out. PT: Slides desligados ficam de fora.
   const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean; slidesSeconds?: number }) => {
@@ -104,21 +130,14 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */
   const render: Record<string, (d: any) => ReactNode> = {
     hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), cta: follow(d.cta) }),
-    entrada: (d) =>
-      active?.message ? (
-        <Entrada
-          data={{ ...d, body: active.message, cta: { label: active.buttonText ?? `${locale === "pt" ? "Descobrir" : "Discover"} ${active.name}`, href: active.buttonLink ?? `category:${active.slug}` } }}
-          locale={locale}
-        />
-      ) : (
-        <Entrada data={{ ...d, cta: follow(d.cta) }} locale={locale} />
-      ),
-    colecao: (d) => (
+    // EN: Alone only when no seasonal collection is shown. PT: Sozinha só quando não há colecção sazonal à vista.
+    entrada: (d) => (collection && colecao ? null : <Entrada data={{ eyebrow: "", title: "", ...entradaOf(d) }} locale={locale} />),
+    colecao: () => (
       <>
         {campaign?.homePlacement === "before" && band}
         {season?.placement === "before" && seasonBand}
         {holidays}
-        <Colecao data={d} collection={collection} locale={locale} />
+        {collection && <SeasonCollection collection={collection} intro={entradaOf((entrada ?? { body: collection.description ?? "", cta: { label: collection.name, href: `category:${collection.slug}` } }) as EntradaData) as SeasonIntro} lines={lineData} locale={locale} />}
         {season?.placement === "after" && seasonBand}
         {campaign?.homePlacement === "after" && band}
       </>

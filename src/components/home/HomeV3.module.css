@@ -400,115 +400,6 @@
   color: var(--ink);
 }
 
-/* ── Colecção ── */
-.colecao {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.cover {
-  position: relative;
-  display: block;
-  height: var(--coll-h);
-  overflow: hidden;
-  background: var(--alt);
-}
-
-.coverText {
-  position: absolute;
-  left: var(--page-x);
-  right: var(--page-x);
-  bottom: 56px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  color: var(--on-contrast);
-}
-
-.coverMeta {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.coverSeason {
-  font-size: 13px;
-  line-height: 20px;
-  opacity: 0.9;
-}
-
-.cue {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.duo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  /* EN: No gap between Party and Business wear (owner 2026-12-10). PT: Sem espaço entre Festa e Executiva. */
-  gap: 0;
-}
-
-/* ── Colecção · revelar (computador, tablet e telemóvel) ── */
-/* EN: The cover and the two lines (Party / Business wear) fill the screen below the header, so each panel shows its
-       whole text and buttons on every laptop (owner 2026-11-10). PT: A capa e as duas linhas ocupam o ecrã abaixo do
-       cabeçalho, para cada painel mostrar o texto e os botões inteiros em qualquer portátil (dona 10-11-2026). */
-.stage {
-  --coll-h: max(420px, var(--screen-h));
-  position: relative;
-}
-
-.stageMark {
-  position: absolute;
-  left: 0;
-  top: var(--coll-h);
-  scroll-margin-top: var(--header-h);
-}
-
-/* EN: Phones too (owner 2026-12-09): the cover slides up and reveals the lines underneath, as on the computer.
-   PT: Também no telemóvel (dona 09-12-2026): a capa sobe e revela as linhas por baixo, como no computador. */
-.stage {
-  height: calc(2 * var(--coll-h));
-}
-
-.stage > .cover {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-}
-
-.duoSticky {
-  position: sticky;
-  top: var(--header-h);
-  z-index: 1;
-}
-
-/* EN: Dots of the phone carousel (Festa / Executivo); hidden where both lines sit side by side.
-   PT: Pontos do carrossel do telemóvel (Festa / Executivo); escondidos onde as duas linhas ficam lado a lado. */
-.duoDots {
-  display: none;
-}
-
-.duoPanel {
-  position: relative;
-  height: var(--coll-h);
-  overflow: hidden;
-  background: var(--alt);
-}
-
-.duoPanel img {
-  object-fit: cover;
-}
-
 /* EN: Photos that open a page (Collection lines, Accessories, Shapewear), with the Bridal cards' hover: the photo
        zooms in slowly, the gradient deepens and the link rises from below. Touch screens always show the link.
    PT: Fotos que abrem uma página (linhas da Colecção, Acessórios, Modeladores), com o efeito das Noivas: a foto
@@ -579,59 +470,6 @@
   }
   .photoShade {
     opacity: 0.6;
-  }
-}
-
-.duoText {
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: var(--on-contrast);
-}
-
-.duoTitle {
-  font-family: var(--font-serif);
-  font-weight: 300;
-  font-size: 36px;
-  line-height: 1.12;
-}
-
-/* EN: At rest the texts sit low, with no empty space for the button (owner 2026-11-13). On hover the button rises
-       from below and the texts lift just enough to make room; when the mouse leaves it goes back down. Touch screens
-       always show it.
-   PT: Em repouso os textos ficam em baixo, sem espaço vazio para o botão (dona 13-11-2026). Ao passar o rato o botão
-       sobe de baixo e os textos sobem só o necessário para lhe dar lugar; quando o rato sai, volta a descer. Em ecrãs
-       de toque está sempre à vista. */
-.duoLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  max-height: 0;
-  margin-top: -12px;
-  opacity: 0;
-  transform: translateY(24px);
-  transition: max-height 0.5s var(--ease-out), margin-top 0.5s var(--ease-out), opacity 0.4s ease,
-    transform 0.5s var(--ease-out);
-}
-
-.duoPanel:hover .duoLinks,
-.duoPanel:focus-within .duoLinks {
-  max-height: 60px;
-  margin-top: 6px;
-  opacity: 1;
-  transform: none;
-}
-
-@media (hover: none) {
-  .duoLinks {
-    max-height: none;
-    margin-top: 6px;
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -1582,83 +1420,6 @@
     align-self: stretch;
   }
 
-  /* EN: Phone: the cover and each line fill the screen below the header; the lines are a carousel (swipe sideways)
-         with dots, revealed under the cover as it slides up (owner 2026-12-09).
-     PT: Telemóvel: a capa e cada linha ocupam o ecrã abaixo do cabeçalho; as linhas são um carrossel (deslizar para o
-         lado) com pontos, reveladas por baixo da capa quando esta sobe (dona 09-12-2026). */
-  .stage {
-    --coll-h: var(--screen-h);
-  }
-
-  .coverText {
-    bottom: 32px;
-  }
-
-  .duo {
-    display: flex;
-    gap: 0;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  .duo::-webkit-scrollbar {
-    display: none;
-  }
-
-  .duoPanel {
-    flex: 0 0 100%;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
-  }
-
-  .duoText {
-    left: 16px;
-    right: 16px;
-    bottom: 56px;
-    gap: 8px;
-  }
-
-  .duoDots {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 20px;
-    display: flex;
-    justify-content: center;
-    gap: 4px;
-    pointer-events: none;
-  }
-
-  .duoDots button {
-    pointer-events: auto;
-    width: 32px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    background: none;
-    display: grid;
-    place-items: center;
-  }
-
-  .duoDots button::before {
-    content: "";
-    width: 18px;
-    height: 2px;
-    background: rgba(250, 247, 242, 0.45);
-    transition: background var(--dur-fast) ease, width var(--dur-ui) var(--ease-out);
-  }
-
-  .duoDots button[aria-current="true"]::before {
-    width: 28px;
-    background: var(--on-contrast);
-  }
-
-  .duoTitle {
-    font-size: 26px;
-  }
-
   .occGrid {
     grid-template-columns: 1fr 1fr;
     grid-auto-rows: 230px;
@@ -2110,11 +1871,6 @@
   .splitAlt {
     min-height: 460px;
   }
-
-  /* EN: Collection cover and lines keep their design height on tall screens. PT: Capa e linhas mantêm a altura do design. */
-  .stage {
-    --coll-h: max(420px, min(52.8vw, 760px));
-  }
 }
 
 /* ── Short laptop screens / Portáteis com ecrã baixo ──
@@ -2238,12 +1994,10 @@
        deles, para não ficar no ecrã um restinho do bloco de cima (dona 10-12-2026). "proximity": só quando pára perto
        de um; as secções longas continuam a deslizar livremente. Nunca com "reduzir movimento". */
 @media (prefers-reduced-motion: no-preference) {
-  :global(html):has(.stage) {
+  :global(html):has(.split) {
     scroll-snap-type: y proximity;
   }
 
-  .stage,
-  .stageMark,
   .band,
   .split,
   .splitAlt,

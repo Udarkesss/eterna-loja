@@ -7,8 +7,8 @@ import { SiteImage } from "@/components/ui/SiteImage";
 import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
-import type { CardPrice, CategoryDTO, Locale, OccasionTileDTO, ProductDTO, StoreDTO } from "@/types";
-import { AccessoriesTabs, Carousel, DuoCarousel, MoreOccasions, VideoBand, type AccessoryTab } from "./HomeInteractive";
+import type { CardPrice, Locale, OccasionTileDTO, ProductDTO, StoreDTO } from "@/types";
+import { AccessoriesTabs, Carousel, MoreOccasions, VideoBand, type AccessoryTab } from "./HomeInteractive";
 import styles from "./HomeV3.module.css";
 import type { ContactsView, SocialLink } from "@/data/contacts";
 import { SocialIcon } from "@/components/ui/SocialIcon";
@@ -37,57 +37,6 @@ export function Entrada({ data, locale }: { data: { eyebrow: string; title: stri
         <Link href={resolveHref(data.cta.href, locale)} className={styles.btnDark}>
           {data.cta.label}
         </Link>
-      </div>
-    </section>
-  );
-}
-
-// ── Colecção activa ───────────────────────────────────────────────────
-interface Line {
-  eyebrow: string;
-  title: string;
-  image: string;
-  imagePhone?: string;
-  position: string;
-  links: Cta[];
-}
-export function Colecao({ data, collection, locale }: { data: { cue: string; seconds?: number; lines: Line[] }; collection: CategoryDTO | null; locale: Locale }) {
-  if (!collection) return null;
-  return (
-    <section id="colecao" className={styles.colecao}>
-      {/* EN: Design V3 reveal: the two lines stay pinned under the header while the cover slides up over them (on
-          scroll, or on a click on the cover). PT: As duas linhas ficam presas por baixo do cabeçalho enquanto a capa
-          sobe por cima delas (ao descer ou ao clicar na capa). */}
-      <div className={styles.stage}>
-      {collection.imageUrl && (
-        <a href="#colecao-linhas" className={styles.cover} aria-label={data.cue}>
-          <div className={styles.parallaxLayer} data-parallax="">
-            <Image src={collection.imageUrl} alt={collection.name} fill sizes="100vw" style={{ objectPosition: "center 45%" }} />
-          </div>
-          <span className={styles.scrim} aria-hidden="true" />
-          <div className={styles.coverText}>
-            <div className={styles.coverMeta}>
-              {collection.details?.edition && <span className={styles.eyebrowLight}>{collection.details.edition}</span>}
-              {collection.details?.season && <span className={styles.coverSeason}>{collection.details.season}</span>}
-            </div>
-            <span className={styles.cue}>
-              {data.cue}
-              <Icon name="chevronDown" size={18} />
-            </span>
-          </div>
-        </a>
-      )}
-      <div className={styles.duoSticky}>
-      <DuoCarousel labels={data.lines.map((l) => l.eyebrow)} seconds={data.seconds ?? 5}>
-        {data.lines.map((line) => (
-          // EN: The whole panel opens the line (owner 2026-11-22), like the Bridal cards: one button only, the first link
-          //     of the line in Gestão → Conteúdo → Colecção activa (owner 2026-11-13).
-          // PT: O painel inteiro abre a linha (dona 22-11-2026), como nas Noivas: só um botão, a primeira ligação da linha.
-          <DuoPanel key={line.eyebrow} line={line} locale={locale} />
-        ))}
-      </DuoCarousel>
-      </div>
-      <span id="colecao-linhas" className={styles.stageMark} aria-hidden="true" />
       </div>
     </section>
   );
@@ -276,33 +225,6 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
         <span className={styles.darkNote}>{data.band.note}</span>
       </div>
     </section>
-  );
-}
-
-function DuoPanel({ line, locale }: { line: Line; locale: Locale }) {
-  const first = line.links[0];
-  const inner = (
-    <>
-      <SiteImage src={line.image} phone={line.imagePhone} alt={line.eyebrow} fill sizes="(min-width: 768px) 50vw, 100vw" style={{ objectPosition: line.position }} />
-      <span className={styles.scrim} aria-hidden="true" />
-      <span className={styles.photoShade} aria-hidden="true" />
-      <span className={styles.duoText}>
-        <span className={styles.eyebrowLight}>{line.eyebrow}</span>
-        <span className={styles.duoTitle}>{line.title}</span>
-        {first && (
-          <span className={styles.duoLinks}>
-            <span className={styles.btnLine}>{first.label}</span>
-          </span>
-        )}
-      </span>
-    </>
-  );
-  return first ? (
-    <Link href={resolveHref(first.href, locale)} className={`${styles.duoPanel} ${styles.photoLink}`}>
-      {inner}
-    </Link>
-  ) : (
-    <div className={styles.duoPanel}>{inner}</div>
   );
 }
 

@@ -53,8 +53,8 @@ const FIXED = ["announcement", "hero"];
 const INFO: Record<string, { name: string; menu: string; desc: string }> = {
   announcement: { name: "Barra de anúncio", menu: "—", desc: "Mostra a campanha activa ou a mensagem normal" },
   hero: { name: "Hero · vídeo ou slides", menu: "— (logótipo)", desc: "Sempre no topo · vídeo inteiro, sem corte · etiqueta, frase e botão (ou só etiqueta)" },
-  entrada: { name: "Entrada · frase", menu: "—", desc: "Frase fixa; a mensagem e o botão vêm da colecção activa" },
-  colecao: { name: "Colecção activa", menu: "(automático)", desc: "Capa de ponta a ponta que sobe e revela Festa / Executiva" },
+  entrada: { name: "Entrada · frase", menu: "—", desc: "Frase que abre a secção da colecção (de cada lado do arco); a mensagem e o botão vêm da colecção activa" },
+  colecao: { name: "Colecção activa", menu: "(automático)", desc: "A capa abre-se a partir de um arco, com a frase da entrada; depois Festa / Executiva em arcos com três peças" },
   ocasioes: { name: "Ocasiões", menu: "Ocasiões", desc: "Ocasiões em mosaico · por baixo, acabadas de chegar (automático)" },
   novidades: { name: "Acabadas de chegar", menu: "—", desc: "As últimas peças publicadas (automático)" },
   noivas: { name: "Noivas · Eterna Bridal", menu: "Noivas", desc: "Faixa (vídeo ou foto) · duas colecções · experiência · faixa escura com o único “Marcar prova”" },
@@ -535,8 +535,8 @@ export function HomeContentEditor(props: {
             <div className={k.body}>
               {(
                 [
-                  ["colecao", "Colecção activa · capa", "De ponta a ponta · ao clicar ou descer, sobe e revela Festa / Executiva", props.collection?.imageUrl ?? null, "cover"],
-                  ["colecao", "Roupa de Festa e Roupa Executiva · painéis revelados", "Metade do ecrã · mínimo 1600 × 1700 px · etiqueta, frase e dois botões editáveis", null, "cover"],
+                  ["colecao", "Colecção activa · capa", "Abre-se a partir de um arco até ao ecrã inteiro · ao alto 900 × 1600 px ou maior", props.collection?.imageUrl ?? null, "cover"],
+                  ["colecao", "Roupa de Festa e Roupa Executiva · arcos", "Em arco (4:5) · mínimo 1200 × 1500 px · etiqueta, frase e uma ligação editáveis", null, "cover"],
                   ["noivas", "Eterna Bridal · faixa (vídeo ou foto)", "Faixa 1440 × 520 · só a etiqueta “Eterna Bridal · The White Collection”", str(sec("noivas")?.data.video) || null, "video"],
                   ["acessorios", "Acessórios · de festa / executivos", "Slides Festa e Executivos · trocam sozinhos · mínimo 1600 × 1600 px", null, "cover"],
                   ["modeladores", "Modeladores · imagem", "Faixa simples: texto e uma imagem", str(sec("modeladores")?.data.image) || null, "cover"],
