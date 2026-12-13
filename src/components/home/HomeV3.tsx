@@ -308,7 +308,19 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
         </div>
       </div>
 
-      {/* EN: Order (owner 2026-12-10): founder, team, mission / vision / values, figures, social. PT: Ordem da dona. */}
+      {/* EN: Order (owner 2026-12-13): founder, mission / vision / values, team, figures, social. PT: Ordem da dona: fundadora, missão / visão / valores, equipa, números, redes. */}
+      <div className={styles.three}>
+        {data.values.map((v) => (
+          <div key={v.title} className={styles.value}>
+            <span className={styles.iconCircle}>
+              <Icon name={v.icon} size={20} />
+            </span>
+            <span className={styles.subtitle}>{v.title}</span>
+            <p className={styles.muted}>{v.body}</p>
+          </div>
+        ))}
+      </div>
+
       {/* EN: Team: title above, text below it, then the photo inside the page margins (owner 2026-12-10).
           PT: Equipa: título em cima, texto por baixo, depois a foto dentro das margens (dona 10-12-2026). */}
       <figure className={styles.team}>
@@ -324,18 +336,6 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
           </div>
         </div>
       </figure>
-
-      <div className={styles.three}>
-        {data.values.map((v) => (
-          <div key={v.title} className={styles.value}>
-            <span className={styles.iconCircle}>
-              <Icon name={v.icon} size={20} />
-            </span>
-            <span className={styles.subtitle}>{v.title}</span>
-            <p className={styles.muted}>{v.body}</p>
-          </div>
-        ))}
-      </div>
 
       <div className={styles.three}>
         {data.figures.map((f) => (

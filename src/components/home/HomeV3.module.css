@@ -1499,6 +1499,16 @@
     gap: 12px;
   }
 
+  /* EN: Centred when all cards fit (phone on its side); auto margins drop to 0 once the row scrolls.
+     PT: Ao centro quando os cartões cabem todos (telemóvel deitado); as margens auto passam a 0 quando a fila desliza. */
+  .bridalCard:first-child {
+    margin-left: auto;
+  }
+
+  .bridalCard:last-child {
+    margin-right: auto;
+  }
+
   .bridalImage {
     aspect-ratio: 3 / 5;
   }
@@ -2004,5 +2014,46 @@
   .team {
     scroll-snap-align: start;
     scroll-margin-top: var(--header-h);
+  }
+}
+
+/* ── Phone on its side / Telemóvel deitado ──
+   EN: Low, wide screens: the hero fills exactly one screen with the video covering it, smaller title, and the button
+       keeps its own width (owner 2026-12-13).
+   PT: Ecrãs baixos e largos: o topo ocupa exactamente um ecrã com o vídeo a cobri-lo, título menor e o botão com a sua
+       própria largura (dona 13-12-2026). */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 540px) {
+  .hero,
+  .slides {
+    min-height: 0;
+  }
+
+  .heroBlur {
+    display: none;
+  }
+
+  .heroVideo {
+    top: 0;
+    bottom: 0;
+    height: 100%;
+    transform: none;
+    aspect-ratio: auto;
+    object-fit: cover;
+  }
+
+  .heroText {
+    left: 24px;
+    right: 24px;
+    bottom: 28px;
+    gap: 8px;
+  }
+
+  .heroTitle {
+    font-size: 30px;
+    line-height: 34px;
+  }
+
+  .heroText .btnLight {
+    align-self: flex-start;
   }
 }

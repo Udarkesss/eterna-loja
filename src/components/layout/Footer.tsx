@@ -62,7 +62,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
               </Link>
             ))}
           </nav>
-          <div className={styles.col}>
+          <div className={`${styles.col} ${styles.contactCol}`}>
             <h2 className={styles.heading}>{f.contacts}</h2>
             {contacts.phones.map((c) => (
               <a key={c.value} href={`tel:${c.value.replace(/\s/g, "")}`}>

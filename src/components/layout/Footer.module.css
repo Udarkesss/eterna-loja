@@ -138,33 +138,44 @@
   color: var(--accent);
 }
 
-/* EN: Tablet (768–1279 px): three link columns; brand and news on their own rows. PT: Tablet: três colunas de links. */
+/* EN: Tablet and phone on its side (600–1279 px): three columns — brand · Comprar · Ajuda, then Contactos · Novidades
+       (two columns wide); social links and copyright on one line each. Less empty space (owner 2026-12-13).
+   PT: Tablet e telemóvel deitado (600–1279 px): três colunas — marca · Comprar · Ajuda, depois Contactos · Novidades
+       (duas colunas); redes e direitos numa linha cada. Menos espaço vazio (dona 13-12-2026). */
 @media (max-width: 1279px) {
-  .columns {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .inner {
+    padding-top: 48px;
+    padding-bottom: 28px;
+    gap: 32px;
   }
 
-  .brandCol,
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 28px;
+  }
+
   .newsCol {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 }
 
-/* EN: Phone footer (design "Telemóvel · Início 2/2"): one column. PT: Rodapé do telemóvel: uma coluna. */
-@media (max-width: 767px) {
+/* EN: Phone held upright (< 600 px): brand on top, Comprar | Ajuda side by side, then Contactos and Novidades.
+   PT: Telemóvel ao alto (< 600 px): marca em cima, Comprar | Ajuda lado a lado, depois Contactos e Novidades. */
+@media (max-width: 599px) {
   .inner {
     padding-top: 44px;
-    padding-bottom: 28px;
     gap: 28px;
   }
 
   .columns {
-    grid-template-columns: 1fr;
-    gap: 28px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 20px;
   }
 
-  .brand {
-    font-size: 24px;
+  .brandCol,
+  .newsCol,
+  .contactCol {
+    grid-column: 1 / -1;
   }
 
   .row {
@@ -173,8 +184,7 @@
   }
 
   .social {
-    flex-direction: column;
-    gap: 6px;
+    gap: 10px 20px;
   }
 
   .bottom {
