@@ -58,6 +58,8 @@ export const pt = {
     nextSlide: "Slide seguinte",
     pauseSlides: "Pausar os slides",
     playSlides: "Retomar os slides",
+    seasonPieces: "{n} peças nesta colecção",
+    seasonPiece: "1 peça nesta colecção",
   },
   product: {
     new: "Novo",

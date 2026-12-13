@@ -105,9 +105,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const entrada = data("entrada") as EntradaData | undefined;
   // EN: Festa and Executiva of the collection: the photo and words of the content, three pieces of each line.
   // PT: Festa e Executiva da colecção: a foto e o texto do conteúdo, três peças de cada linha.
+  // EN: The collection's pieces in stock (their count closes the section). PT: As peças em stock (o número fecha a secção).
+  const seasonPieces = collection ? listProducts({ category: collection.slug }, locale).then((ps) => ps.filter((p) => p.stock > 0)) : Promise.resolve([]);
   const seasonLines = async (lines: { eyebrow: string; title: string; image: string; imagePhone?: string; position: string; links: { label: string; href: string }[] }[]): Promise<SeasonLine[]> => {
     if (!collection) return [];
-    const all = (await listProducts({ category: collection.slug }, locale)).filter((p) => p.stock > 0);
+    const all = await seasonPieces;
     return Promise.all(
       lines.map(async (l, i) => {
         const first = l.links[0];
@@ -120,6 +122,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- EN: content editor data. PT: dados do editor.
   const lineData = await seasonLines(((colecao?.lines as any[]) ?? []));
+  const pieceCount = (await seasonPieces).length;
   const hero = data("hero") as (HeroV3Data & { parallax?: boolean; parallaxIntensity?: number; progress?: boolean; reveal?: boolean }) | undefined;
   // EN: "Slides" or "Vídeo", chosen in Gestão; slides switched off are left out. PT: Slides desligados ficam de fora.
   const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean; slidesSeconds?: number }) => {
@@ -137,7 +140,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         {campaign?.homePlacement === "before" && band}
         {season?.placement === "before" && seasonBand}
         {holidays}
-        {collection && <SeasonCollection collection={collection} intro={entradaOf((entrada ?? { body: collection.description ?? "", cta: { label: collection.name, href: `category:${collection.slug}` } }) as EntradaData) as SeasonIntro} lines={lineData} locale={locale} />}
+        {collection && <SeasonCollection collection={collection} intro={entradaOf((entrada ?? { body: collection.description ?? "", cta: { label: collection.name, href: `category:${collection.slug}` } }) as EntradaData) as SeasonIntro} lines={lineData} pieces={pieceCount} locale={locale} />}
         {season?.placement === "after" && seasonBand}
         {campaign?.homePlacement === "after" && band}
       </>

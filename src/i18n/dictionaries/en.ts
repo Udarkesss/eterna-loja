@@ -56,6 +56,8 @@ export const en: Dictionary = {
     nextSlide: "Next slide",
     pauseSlides: "Pause the slides",
     playSlides: "Resume the slides",
+    seasonPieces: "{n} pieces in this collection",
+    seasonPiece: "1 piece in this collection",
   },
   product: {
     new: "New",

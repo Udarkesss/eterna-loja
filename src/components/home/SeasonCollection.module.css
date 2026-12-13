@@ -106,19 +106,12 @@
   margin-top: calc(-1 * max(460px, var(--screen-h)));
   height: max(460px, var(--screen-h));
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 32px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
   padding-bottom: clamp(32px, 5vw, 64px);
   color: var(--on-contrast);
   pointer-events: none;
-}
-
-.revealText {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-width: 560px;
 }
 
 .edition {
@@ -134,36 +127,6 @@
   font-size: 13px;
   line-height: 20px;
   opacity: 0.75;
-}
-
-.cta {
-  pointer-events: auto;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 52px;
-  padding: 0 32px;
-  border-radius: var(--radius-sm);
-  background: var(--on-contrast);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: transform 160ms var(--ease-out), background-color 200ms ease;
-}
-
-.cta:active {
-  transform: scale(0.97);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .cta:hover {
-    background: var(--champagne);
-  }
 }
 
 /* ── Cena ligada ao scroll: o arco abre-se ───────────────────────────── */
@@ -572,15 +535,228 @@
   }
 }
 
-/* ── Telemóvel ──────────────────────────────────────────────────────── */
-@media (max-width: 767px) {
-  .reveal {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-end;
-    gap: 20px;
+/* ── A porta: o botão fecha a secção ────────────────────────────────── */
+.finale {
+  display: flex;
+  justify-content: center;
+  padding-bottom: clamp(88px, 10vw, 144px);
+}
+
+.door {
+  position: relative;
+  display: block;
+  width: min(100%, 440px);
+  aspect-ratio: 4 / 5;
+  border-radius: 999px 999px 0 0;
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.door:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 20px;
+}
+
+/* EN: The cover waits below the arch; it rises when the door opens. PT: A capa espera por baixo; sobe quando a porta abre. */
+.doorPhoto {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
+  background: var(--alt);
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 450ms var(--ease-out);
+}
+
+.doorPhoto img {
+  object-fit: cover;
+  transform: scale(1.1);
+  transition: transform 450ms var(--ease-out);
+}
+
+.doorPhoto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(22, 16, 10, 0.78) 0%, rgba(22, 16, 10, 0.4) 45%, rgba(22, 16, 10, 0.12) 100%);
+}
+
+.doorThread {
+  position: absolute;
+  inset: -14px -14px 0;
+  width: calc(100% + 28px);
+  height: calc(100% + 14px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.doorThread path {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1800ms var(--ease-out);
+}
+
+[data-seen] .doorThread path {
+  stroke-dashoffset: 0;
+}
+
+.doorText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 0 24px clamp(40px, 5vw, 64px);
+  text-align: center;
+}
+
+.doorText > * {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out), color 300ms ease;
+}
+
+.doorName {
+  transition-delay: 70ms;
+}
+
+.doorCount {
+  transition-delay: 150ms;
+}
+
+[data-seen] .doorText > * {
+  opacity: 1;
+  transform: none;
+}
+
+.doorEyebrow {
+  font-family: var(--font-caps);
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+
+.doorName {
+  font-family: var(--font-serif);
+  font-weight: 300;
+  font-size: clamp(44px, 5vw, 72px);
+  line-height: 1;
+}
+
+.doorCount {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+[data-seen] .doorCount {
+  opacity: 0.75;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  margin-top: 14px;
+  padding: 0 32px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-contrast);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: opacity 600ms var(--ease-out) 260ms, transform 160ms var(--ease-out), background-color 300ms ease, color 300ms ease;
+}
+
+.door:active .cta {
+  transform: scale(0.97);
+}
+
+/* EN: The door opens: slowly on the way in, quickly on the way out. On touch screens it opens by itself once the
+       thread is drawn. PT: A porta abre-se: devagar a entrar, depressa a sair. Nos ecrãs de toque abre sozinha
+       depois de o fio estar desenhado. */
+@media (hover: hover) and (pointer: fine) {
+  .door:hover .doorPhoto,
+  .door:focus-visible .doorPhoto {
+    clip-path: inset(0 0 0 0);
+    transition-duration: 800ms;
+    transition-timing-function: var(--ease-in-out);
   }
 
+  .door:hover .doorPhoto img,
+  .door:focus-visible .doorPhoto img {
+    transform: none;
+    transition-duration: 1200ms;
+  }
+
+  .door:hover .doorText,
+  .door:focus-visible .doorText {
+    color: var(--on-contrast);
+  }
+
+  /* EN: The cover carries its own lettering: the name steps aside. PT: A capa tem as suas letras: o nome sai. */
+  .door:hover .doorEyebrow,
+  .door:focus-visible .doorEyebrow,
+  .door:hover .doorName,
+  .door:focus-visible .doorName {
+    opacity: 0;
+    transform: translateY(-10px);
+    transition-delay: 0ms;
+  }
+
+  .door:hover .cta,
+  .door:focus-visible .cta {
+    background: var(--on-contrast);
+    color: var(--ink);
+  }
+}
+
+@media (hover: none) {
+  [data-seen] .doorPhoto {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 1000ms var(--ease-in-out) 1400ms;
+  }
+
+  [data-seen] .doorPhoto img {
+    transform: none;
+    transition: transform 1600ms var(--ease-out) 1400ms;
+  }
+
+  [data-seen] .doorText {
+    color: var(--on-contrast);
+    transition: color 400ms ease 1800ms;
+  }
+
+  [data-seen] .doorText > * {
+    transition-property: opacity, transform;
+  }
+
+  [data-seen] .doorEyebrow,
+  [data-seen] .doorName {
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 400ms ease 1500ms, transform 400ms var(--ease-out) 1500ms;
+  }
+
+  [data-seen] .cta {
+    background: var(--on-contrast);
+    color: var(--ink);
+    transition: opacity 600ms var(--ease-out) 260ms, transform 160ms var(--ease-out), background-color 400ms ease 1800ms, color 400ms ease 1800ms;
+  }
+}
+
+/* ── Telemóvel ──────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
   .lines {
     grid-template-columns: minmax(0, 1fr);
     gap: 72px;
@@ -588,6 +764,11 @@
 
   .line:nth-child(2) {
     margin-top: 0;
+  }
+
+  .doorText {
+    gap: 10px;
+    padding-bottom: 28px;
   }
 
   @supports (animation-timeline: view()) {
@@ -638,14 +819,21 @@
   .word > span,
   .lineArch,
   .lineArch img,
-  .thumbs li {
+  .thumbs li,
+  .doorText > * {
     transform: none;
     opacity: 1;
     clip-path: none;
     transition: none;
   }
 
-  .thread path {
+  .doorPhoto,
+  .doorPhoto img {
+    transition: none;
+  }
+
+  .thread path,
+  .doorThread path {
     stroke-dashoffset: 0;
     transition: none;
   }

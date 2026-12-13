@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment, type CSSProperties } from "react";
 import { SiteImage } from "@/components/ui/SiteImage";
+import { getDictionary } from "@/i18n";
 import { productHref, resolveHref } from "@/lib/links";
 import type { CategoryDTO, Locale, ProductDTO } from "@/types";
 import { InView } from "./HolidayInteractive";
@@ -11,12 +12,14 @@ import styles from "./SeasonCollection.module.css";
  * EN: The seasonal collection on the home page, one section with the "entrada" phrase (owner 2026-12-13: "they should
  *     be together"). The photo opens from an arch, like the arcades of the Essenza shoot, while the phrase parts to
  *     each side, and the collection's message and button rise on the photo. Then Festa and Executiva, each in its own
- *     arch traced by a gold thread, with three pieces. The scroll scene needs scroll-driven animations; without them,
+ *     arch traced by a gold thread, with three pieces. The button closes the section, in a gold "door" that opens on
+ *     hover, after she has seen it all (owner 2026-12-13: a button on the photo sent her away too soon). The scroll scene needs scroll-driven animations; without them,
  *     or with "reduce motion", the same content is shown still: the phrase, the photo with the message, the arches.
  * PT: A colecção sazonal no Início, numa só secção com a frase da entrada (dona 13-12-2026: «deveriam estar juntas»).
  *     A foto abre-se a partir de um arco, como as arcadas da sessão Essenza, enquanto a frase se afasta para os lados,
  *     e a mensagem e o botão da colecção sobem na foto. Depois Festa e Executiva, cada uma no seu arco desenhado por um
- *     fio dourado, com três peças. Sem animações ligadas ao scroll, ou com «reduzir movimento», fica tudo parado.
+ *     fio dourado, com três peças. O botão fecha a secção, numa «porta» dourada que se abre ao passar o rato, depois de
+ *     ver tudo (dona 13-12-2026: o botão na foto mandava-a embora cedo demais). Sem animações ligadas ao scroll, ou com «reduzir movimento», fica tudo parado.
  */
 
 export interface SeasonIntro {
@@ -68,7 +71,8 @@ function Words({ text, start }: { text: string; start: number }) {
 
 const photoOf = (p: ProductDTO) => p.images[0]?.url ?? null;
 
-export function SeasonCollection({ collection, intro, lines, locale }: { collection: CategoryDTO; intro: SeasonIntro; lines: SeasonLine[]; locale: Locale }) {
+export function SeasonCollection({ collection, intro, lines, pieces, locale }: { collection: CategoryDTO; intro: SeasonIntro; lines: SeasonLine[]; pieces: number; locale: Locale }) {
+  const t = getDictionary(locale).home;
   const [a, b] = halves(intro.title || collection.name);
   const edition = collection.details?.edition;
   const season = collection.details?.season;
@@ -95,15 +99,12 @@ export function SeasonCollection({ collection, intro, lines, locale }: { collect
               </span>
             </h2>
           </div>
-          <div className={`page-x ${styles.reveal}`}>
-            <div className={styles.revealText}>
+          {(edition || season) && (
+            <div className={`page-x ${styles.reveal}`}>
               {edition && <span className={styles.edition}>{edition}</span>}
               {season && <span className={styles.seasonLine}>{season}</span>}
             </div>
-            <Link href={resolveHref(intro.cta.href, locale)} className={styles.cta}>
-              {intro.cta.label}
-            </Link>
-          </div>
+          )}
         </div>
       </InView>
 
@@ -168,6 +169,27 @@ export function SeasonCollection({ collection, intro, lines, locale }: { collect
           })}
         </div>
       )}
+
+      {/* EN: The door: the button comes last, once the section has been seen; on hover the cover rises inside the arch.
+          PT: A porta: o botão vem no fim, depois de ver a secção; ao passar o rato a capa sobe dentro do arco. */}
+      <InView className={`page-x ${styles.finale}`}>
+        <Link href={resolveHref(intro.cta.href, locale)} className={styles.door}>
+          {collection.imageUrl && (
+            <span className={styles.doorPhoto} aria-hidden="true">
+              <Image src={collection.imageUrl} alt="" fill sizes="(min-width: 768px) 440px, 90vw" style={{ objectPosition: "center 42%" }} />
+            </span>
+          )}
+          <svg className={styles.doorThread} viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M1 125 V50 A49 49 0 0 1 99 50 V125" pathLength={1} />
+          </svg>
+          <span className={styles.doorText}>
+            {edition && <span className={styles.doorEyebrow}>{edition}</span>}
+            <span className={styles.doorName}>{collection.name}</span>
+            {pieces > 0 && <span className={styles.doorCount}>{pieces === 1 ? t.seasonPiece : t.seasonPieces.replace("{n}", String(pieces))}</span>}
+            <span className={styles.cta}>{intro.cta.label}</span>
+          </span>
+        </Link>
+      </InView>
     </section>
   );
 }

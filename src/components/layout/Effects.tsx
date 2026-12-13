@@ -56,7 +56,9 @@ export function ScrollEffects({ progress, reveal }: { progress: boolean; reveal:
           observer.unobserve(e.target);
         }
       },
-      { threshold: 0.12 },
+      // EN: When the top passes 88% of the screen, whatever the height (a 12% threshold never fired on very tall
+      //     sections). PT: Quando o topo passa 88% do ecrã, seja qual for a altura (12% nunca chegava nas muito altas).
+      { rootMargin: "0px 0px -12% 0px" },
     );
     for (const el of items) if (!("in" in el.dataset)) observer.observe(el);
     document.documentElement.classList.add("reveal-on");
