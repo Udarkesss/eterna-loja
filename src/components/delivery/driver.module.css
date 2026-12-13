@@ -33,10 +33,6 @@
 
 .brand {
   justify-self: center;
-  font-family: var(--font-serif);
-  font-size: 22px;
-  letter-spacing: 0.3em;
-  padding-left: 0.3em;
 }
 
 .body {

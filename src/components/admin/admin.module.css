@@ -37,10 +37,9 @@
   color: var(--on-privee);
 }
 
+/* EN: Real logo (white on the dark sidebar). PT: Logo verdadeiro (branco na barra escura). */
 .brandName {
-  font-family: var(--font-serif);
-  font-size: 26px;
-  letter-spacing: 0.32em;
+  margin-bottom: 4px;
 }
 
 .brandSub {
@@ -951,14 +950,6 @@
   gap: 2px;
 }
 
-.mWord b {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: 17px;
-  line-height: 20px;
-  letter-spacing: 0.32em;
-}
-
 .mWord span {
   font-size: 9px;
   line-height: 10px;
@@ -1112,15 +1103,41 @@
 }
 
 /* EN: "Imprimir talão": only the page content. PT: Só o conteúdo da página. */
+/* EN: Receipt header (printed order). PT: Cabeçalho do talão (encomenda impressa). */
+.printHead {
+  display: none;
+}
+
 @media print {
   .aside,
   .topbar,
-  .actions button {
+  .mtop,
+  .mnav,
+  .actions button,
+  .main button,
+  .main textarea,
+  .main input,
+  .main select,
+  .main a[href^="https://wa.me"],
+  .main a[href^="tel:"],
+  .main a[href^="sms:"] {
     display: none !important;
   }
 
   .shell {
     display: block;
+  }
+
+  .printHead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #000;
+    font-size: 11px;
+    letter-spacing: 0.08em;
   }
 }
 

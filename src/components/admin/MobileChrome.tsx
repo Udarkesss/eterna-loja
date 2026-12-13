@@ -7,9 +7,10 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import type { NavItem } from "./AdminNav";
 import s from "./admin.module.css";
 import { TopSearch } from "./TopSearch";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 /**
- * EN: Phone frame of design V3-M-G-*: black top bar (menu · ETERNA Gestão · search · notices) and the bottom tab bar
+ * EN: Phone frame of design V3-M-G-*: black top bar (menu · Eterna logo + Gestão · search · notices) and the bottom tab bar
  *     (Painel · Encomendas · Reservas · Provas · Menu). Tabs the role cannot see are left out (server already filtered).
  * PT: Moldura do telemóvel do V3: barra preta no topo e barra de separadores em baixo. Os separadores que o papel não vê
  *     não aparecem (o servidor já os filtrou).
@@ -32,7 +33,7 @@ export function MobileTop({ notices }: { notices: number }) {
           </Link>
         </span>
         <Link href="/gestao" className={s.mWord}>
-          <b>ETERNA</b>
+          <BrandLogo tone="light" height={15} />
           <span>Gestão</span>
         </Link>
         <span className={s.mRight}>

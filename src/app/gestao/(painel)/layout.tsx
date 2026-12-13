@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { SessionWatch } from "@/components/admin/SessionWatch";
 import { requireStaffPage } from "@/server/staff/access";
 import { signOutStaff } from "../actions/auth";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 /**
  * EN: Frame of every back-office page: black sidebar with the role's menu, the person and "Ver a loja · Sair".
@@ -38,7 +39,7 @@ export default async function PainelLayout({ children }: { children: ReactNode }
       <SessionWatch id={staff.id} />
       <aside className={s.aside}>
         <Link href="/gestao" className={s.brand}>
-          <span className={s.brandName}>ETERNA</span>
+          <BrandLogo tone="light" height={26} className={s.brandName} />
           <span className={s.brandSub}>Gestão interna</span>
         </Link>
         <AdminNav items={items} />

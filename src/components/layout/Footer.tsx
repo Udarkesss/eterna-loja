@@ -11,6 +11,7 @@ import { resolveHref } from "@/lib/links";
 import type { Locale } from "@/types";
 import { NewsletterForm } from "./NewsletterForm";
 import styles from "./Footer.module.css";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 const year = new Date().getFullYear();
 
@@ -42,7 +43,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
       <div className={`page-x ${styles.inner}`}>
         <div className={styles.columns}>
           <div className={styles.brandCol}>
-            <span className={styles.brand}>ETERNA</span>
+            <BrandLogo tone="light" height={30} className={styles.brand} />
             <p className={styles.tagline}>{t(f.tagline, { year: site.foundedYear })}</p>
           </div>
           <nav aria-label={f.shop} className={styles.col}>

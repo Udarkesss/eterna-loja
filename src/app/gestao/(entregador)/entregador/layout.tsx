@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { signOutStaff } from "@/app/gestao/actions/auth";
 import { SessionWatch } from "@/components/admin/SessionWatch";
 import { requireStaffPage } from "@/server/staff/access";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export const metadata = { title: "As minhas entregas" };
 
@@ -22,7 +23,7 @@ export default async function DriverLayout({ children }: { children: ReactNode }
         <Link href="/gestao/entregador/perfil" aria-label="O meu perfil" className={s.headerBtn}>
           <Icon name="user" size={20} />
         </Link>
-        <span className={s.brand}>ETERNA</span>
+        <BrandLogo height={20} className={s.brand} />
         <form action={signOutStaff}>
           <button type="submit" aria-label="Sair" className={s.headerBtn}>
             <Icon name="logout" size={20} />

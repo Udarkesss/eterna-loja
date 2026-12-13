@@ -4,6 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { navFor } from "@/server/admin/nav";
 import { requireStaffPage } from "@/server/staff/access";
 import { signOutStaff } from "../../actions/auth";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export const metadata = { title: "Menu" };
 
@@ -39,7 +40,7 @@ export default async function MenuPage() {
           <Icon name="close" size={22} />
         </Link>
         <span className={s.mWord}>
-          <b>ETERNA</b>
+          <BrandLogo tone="light" height={15} />
           <span>Gestão interna</span>
         </span>
         <span />

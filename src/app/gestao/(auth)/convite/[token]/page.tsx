@@ -6,6 +6,7 @@ import { focusPosition } from "@/data/authScreens";
 import { invitationView } from "@/server/admin/drivers";
 import { authPhotos } from "@/server/authScreens";
 import { currentStaff } from "@/server/staff/access";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export const metadata: Metadata = { title: "Convite · equipa de entregas" };
 
@@ -26,7 +27,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     <div className={s.page}>
       <header className={s.header}>
         <span />
-        <span className={s.brand}>ETERNA</span>
+        <BrandLogo height={20} className={s.brand} />
         <span />
       </header>
       <div className={s.invitePhoto}>

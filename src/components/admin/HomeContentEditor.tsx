@@ -13,6 +13,7 @@ import mob from "./Mobile.module.css";
 import { FieldEditor, MediaBlock, MediaField } from "./FieldEditor";
 import { FrameButton } from "./FrameDialog";
 import { SeasonsPanel } from "./SeasonsPanel";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 /**
  * EN: "Gestão · Conteúdo do site" of design V3-G-Conteudo: the home sections (their order is the menu order; switching
@@ -586,7 +587,9 @@ export function HomeContentEditor(props: {
             </div>
             <div className={k.body}>
               <div style={{ border: "1px solid var(--line)", background: "var(--surface)", padding: 14, textAlign: "center" }}>
-                <span style={{ fontFamily: "var(--font-caps, var(--font-serif))", letterSpacing: "0.3em", fontSize: 18 }}>ETERNA</span>
+                <span style={{ display: "flex", justifyContent: "center" }}>
+                  <BrandLogo height={18} />
+                </span>
                 <div className={c.row} style={{ justifyContent: "center", gap: 12, marginTop: 10, flexWrap: "wrap", fontSize: 10.5, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase" }}>
                   {menu.map((m, i) => (
                     <span key={m} style={i === 0 && sec("colecao")?.visible ? { color: "var(--accent-ink)" } : undefined}>

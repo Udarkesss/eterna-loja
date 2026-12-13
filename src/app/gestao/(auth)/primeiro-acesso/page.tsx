@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { FirstAdminForm } from "@/components/admin/FirstAdminForm";
 import styles from "@/app/[locale]/(auth)/sign-in/sign-in.module.css";
 import { needsFirstAdmin, setupCodeRequired } from "@/server/staff/auth";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export const metadata: Metadata = { title: "Primeiro acesso" };
 
@@ -18,7 +19,9 @@ export default async function FirstAccessPage() {
     <main className={styles.page} style={{ gridTemplateColumns: "1fr" }}>
       <div className={styles.side} style={{ margin: "0 auto" }}>
         <div className={styles.head}>
-          <span className={styles.logo}>ETERNA</span>
+          <span className={styles.logo}>
+            <BrandLogo height={34} />
+          </span>
           <span className="eyebrow">Gestão interna · primeiro acesso</span>
         </div>
         <h1 className={styles.title}>

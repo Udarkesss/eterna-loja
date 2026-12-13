@@ -6,7 +6,8 @@ import s from "@/components/admin/admin.module.css";
 import { OrderActions, OrderNotes, OrderRefunds } from "@/components/admin/OrderActions";
 import { Chip, mzn, PageTop, when } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
-import { site, whatsappLink } from "@/data/site";
+import { site, storeSeeds, whatsappLink } from "@/data/site";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { formatMsisdn } from "@/lib/payments/msisdn";
 import { eq } from "drizzle-orm";
 import { clientIdsFor } from "@/server/admin/customers";
@@ -47,6 +48,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   return (
     <>
+      {/* EN: Receipt header, only on paper: the real logo and the shop. PT: Cabeçalho do talão, só no papel: o logo verdadeiro e a loja. */}
+      <div className={s.printHead}>
+        <BrandLogo height={30} />
+        <span>
+          {storeSeeds[0].location} · {storeSeeds[0].phone}
+        </span>
+      </div>
       <PageTop
         crumbs={[{ href: "/gestao/encomendas", label: "Encomendas" }, { href: clientId ? `/gestao/clientes?c=${clientId}` : `/gestao/encomendas?q=${encodeURIComponent(o.contact.name)}`, label: o.contact.name }, { label: o.number }]}
         eyebrow={`${when(o.createdAt)} · loja online`}

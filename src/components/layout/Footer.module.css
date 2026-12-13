@@ -30,12 +30,7 @@
 }
 
 .brand {
-  font-family: var(--font-serif);
-  font-size: 28px;
-  font-weight: 300;
-  letter-spacing: 0.34em;
-  padding-left: 0.34em;
-  line-height: 1;
+  align-self: flex-start;
 }
 
 .tagline,
