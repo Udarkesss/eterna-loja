@@ -136,6 +136,7 @@ const COLORS: Record<string, C> = {
   BRANCO: ["Branco", "White", "#FFFFFF", "off_white"],
   ROSA: ["Rosa", "Pink", "#E8A3B8", "fuchsia"],
   MARFIM: ["Marfim", "Ivory", "#F4EFE2", "off_white"],
+  IVORY: ["Marfim", "Ivory", "#F4EFE2", "off_white"],
   DOURADO: ["Dourado", "Gold", "#C8A24A", "gold"],
   DOURADA: ["Dourado", "Gold", "#C8A24A", "gold"],
   VINHO: ["Vinho", "Burgundy", "#6B1E2E", "red"],
@@ -274,23 +275,44 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * EN: Shopify titles are only the reference, so the name is built: "Vestido longo preto" / "Black long dress".
- *     Handbags use the short first sentence of the description ("Carteira flor").
+ *     Handbags and jewellery use the short first sentence of the description ("Carteira flor", "Brinco preto dourado").
  * PT: No Shopify o título é só a referência, por isso o nome é construído: "Vestido longo preto".
- *     As carteiras usam a primeira frase curta da descrição ("Carteira flor").
+ *     Carteiras e bijuteria usam a primeira frase curta da descrição ("Carteira flor", "Brinco preto dourado").
  */
 export function buildName(type: string | null, text: string, colors: ProductColor[]): Localized {
   const node = type ? CATS.get(type)?.node : null;
   const one = node?.singular ?? { pt: "Peça", en: "Piece" };
   const color = colors.length === 1 ? colors[0].name : null;
   const en = color ? `${cap(color.en.toLowerCase())} ${one.en.toLowerCase()}` : one.en;
-  const first = text.split(/[.\n]/)[0].trim();
-  if (first.length <= 40 && /^carteira\b/i.test(first)) {
-    const base = cap(first.toLowerCase());
-    return { pt: color && !base.includes(color.pt.toLowerCase()) ? `${base} ${agree(color.pt, "f", false)}` : base, en };
+  const first = text.split(/[.\n]/)[0].replace(/&amp;/g, "&").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  // EN: Handbags and jewellery keep the words that say what they are ("Carteira flor", "Brinco preto dourado"; Word
+  //     «Stock Total», owner 2026-12-14). PT: Carteiras e bijuteria ficam com as palavras que dizem o que são.
+  const piece = first.match(/^(carteira|pochette|brincos?|colar(es)?|pulseiras?|fio|conjunto|anel|aneis|gargantilha|broche|alfinete|tiara|gancho)\b/i);
+  if (piece && first.length <= 40 && !/\d/.test(first)) {
+    const base = cap(tidy(first));
+    const g = /^(carteira|pochette|pulseira|gargantilha|tiara)/i.test(piece[1]) ? "f" : "m";
+    const stem = (w: string) => fold(w).slice(0, Math.max(4, fold(w).length - 2));
+    const has = color && fold(base).includes(stem(color.pt));
+    return { pt: color && !has ? `${base} ${agree(color.pt.toLowerCase(), g, false)}` : base, en };
   }
   const [g, plural] = GENDER[type ?? ""] ?? ["m", false];
   return { pt: color ? `${one.pt} ${agree(color.pt, g, plural)}` : one.pt, en };
 }
+
+const fold = (w: string) => w.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+// EN: Words the Word writes without accents or with typos, and brands written in capitals. PT: Palavras do Word sem
+//     acento ou com gralhas, e marcas escritas em maiúsculas.
+const WORD_FIX: Record<string, string> = {
+  perola: "pérola", perolas: "pérolas", lilas: "lilás", coracao: "coração", coracoes: "corações", laco: "laço", lacos: "laços",
+  relogio: "relógio", doirado: "dourado", doirada: "dourada", dourad: "dourado", veder: "verde", rosegold: "rose gold",
+  dkny: "DKNY", michael: "Michael", kors: "Kors", kate: "Kate", spade: "Spade", guess: "Guess", steve: "Steve", madden: "Madden",
+  calvin: "Calvin", klein: "Klein", anne: "Anne", nine: "Nine", west: "West", adrianna: "Adrianna", papell: "Papell",
+};
+const tidy = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[a-zà-ÿ]+/g, (w) => WORD_FIX[fold(w)] ?? w);
 
 /** EN: Grammatical gender and plural of each type's noun. PT: Género e número do nome de cada tipo. */
 const GENDER: Record<string, ["m" | "f", boolean]> = {

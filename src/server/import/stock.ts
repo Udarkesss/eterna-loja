@@ -294,6 +294,25 @@ function partOf(lines: StockLine[]) {
 const withPart = (name: { pt: string; en: string }, part: { pt: string; en: string } | null) =>
   part && !fold(name.pt).includes(fold(part.pt)) ? { pt: `${name.pt} ${part.pt}`, en: `${name.en} ${part.en}` } : name;
 
+/**
+ * EN: What the Word fills in on a product that already exists (owner 2026-12-14):
+ *     - the colour, when the product has none and the Word gives one ("8J1J9 … LILÁS" was a "Vestido longo" without colour);
+ *     - the name, when it is still only the type or a shorter generic name ("Vestido longo" → "Vestido longo lilás",
+ *       "Bijuteria" → "Brinco preto dourado"). A name edited by hand that says more is kept.
+ * PT: O que o Word completa num produto que já existe (dona 14-12-2026): a cor, quando o produto não tem nenhuma e o Word
+ *     dá uma; o nome, quando ainda é só o tipo ou um nome genérico mais curto. Um nome escrito à mão que diz mais fica.
+ */
+function fillIn(p: Loaded["rows"][number], t: Target, want: ReturnType<typeof wanted>, typeSlug: string | null, bySize: boolean) {
+  const newColor = bySize && p.colors.length === 0 && want.colors.length === 1 ? want.colors[0] : null;
+  const part = partOf(t.lines);
+  const named = withPart(p.name, part);
+  if (!typeSlug) return { newColor, name: named };
+  const built = withPart(buildName(typeSlug, t.lines[0].desc, newColor ? [newColor] : p.colors), part);
+  const bare = fold(buildName(typeSlug, "", []).pt);
+  const generic = fold(named.pt).startsWith(bare) && fold(built.pt) !== fold(named.pt) && built.pt.length > named.pt.length;
+  return { newColor, name: generic ? built : named };
+}
+
 /** EN: The most frequent model of a product's rows. PT: O modelo mais frequente das linhas do produto. */
 function modelOfLines(lines: StockLine[]) {
   const count = new Map<string, number>();
@@ -471,8 +490,9 @@ function buildPlan(lines: StockLine[], data: Loaded) {
     }
     const model = modelOfLines(t.lines);
     if (model && p.model !== model) changes.push(`Modelo/marca ${p.model ?? "—"} → ${model}`);
-    const named = withPart(p.name, partOf(t.lines));
-    if (named !== p.name) changes.push(`Nome ${p.name.pt} → ${named.pt}`);
+    const fill = fillIn(p, t, want, type?.slug ?? null, m.bySize);
+    if (fill.newColor) changes.push(`Cor — → ${fill.newColor.name.pt}`);
+    if (fill.name.pt !== p.name.pt) changes.push(`Nome ${p.name.pt} → ${fill.name.pt}`);
     if (changes.length) plan.updates.push({ key: t.key, code: t.code, name: p.name.pt, section: t.section, changes });
     else plan.unchanged++;
   }
@@ -624,8 +644,9 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
       if (colors.length !== p.colors.length) set.colors = colors;
       const model = modelOfLines(t.lines);
       if (model && p.model !== model) set.model = model;
-      const named = withPart(p.name, partOf(t.lines));
-      if (named !== p.name) set.name = named;
+      const fill = fillIn(p, t, want, type?.slug ?? null, m.bySize);
+      if (fill.newColor) set.colors = [fill.newColor];
+      if (fill.name.pt !== p.name.pt) set.name = fill.name;
       if (Object.keys(set).length) await tx.update(products).set(set).where(eq(products.id, p.id));
       if (newType) {
         if (currentType) await tx.delete(productCategories).where(and(eq(productCategories.productId, p.id), eq(productCategories.categoryId, currentType.id)));
@@ -635,14 +656,15 @@ export async function applyStockSync(staff: StaffContext, lines: StockLine[], in
       for (const v of current) {
         const n = m.stock.get(v.id) ?? 0;
         const size = m.resize.get(v.id);
-        if (n !== v.stock || size) await tx.update(productVariants).set(size ? { stock: n, size } : { stock: n }).where(eq(productVariants.id, v.id));
+        const color = fill.newColor && !v.color ? fill.newColor.key : undefined;
+        if (n !== v.stock || size || color) await tx.update(productVariants).set({ stock: n, ...(size ? { size } : {}), ...(color ? { color } : {}) }).where(eq(productVariants.id, v.id));
       }
       if (m.add.length) {
         await tx.insert(productVariants).values(
           m.add.map((a, i) => ({
             productId: p.id,
-            sku: skuOf(p.code, a.color, a.size, (storeId && storeCode.get(storeId)) || "00"),
-            color: a.color,
+            sku: skuOf(p.code, a.color ?? fill.newColor?.key ?? null, a.size, (storeId && storeCode.get(storeId)) || "00"),
+            color: a.color ?? fill.newColor?.key ?? null,
             size: a.size,
             storeId,
             stock: a.n,
