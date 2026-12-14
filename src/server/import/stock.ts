@@ -402,6 +402,16 @@ function matchVariants(current: Loaded["variantRows"], productColors: ProductCol
   return { stock, add, resize, bySize };
 }
 
+/**
+ * EN: Codes of the products the Word has (for `npm run transfer:export -- --word`: only these go online).
+ * PT: Códigos dos produtos que estão no Word (para `npm run transfer:export -- --word`: só estes vão para o site online).
+ */
+export async function wordProductCodes(lines: StockLine[]): Promise<string[]> {
+  const data = await load();
+  const { targets } = targetsOf(lines.filter((l) => !l.returned), data.rows);
+  return data.rows.filter((r) => targets.has(plainCode(r.code))).map((r) => r.code);
+}
+
 export async function planStockSync(lines: StockLine[]): Promise<StockPlan> {
   const data = await load();
   return buildPlan(lines, data).plan;

@@ -4,24 +4,45 @@
  *     online"). Test data stays here: orders, reservations, fittings, test campaigns, staff, demo customers, payment
  *     settings and counters. Run with the local server stopped (the local database allows one program at a time):
  *       npm run transfer:export
+ *     Only the pieces of the owner's Word "Stock Total" (owner 2026-12-14: "os produtos têm de ser os do Word"):
+ *       npm run transfer:export -- --word "D:\\…\\Stock Total.docx"
  *     File format: first line = header length in bytes; then the header (JSON); then the photos one after the other.
  * PT: Junta o site deste computador (catálogo, fotos, conteúdo, definições e clientes importadas) num ficheiro para o
  *     site online: Gestão → Definições → "Trazer os dados do computador". Os dados de teste ficam cá: encomendas,
  *     reservas, provas, campanhas de teste, equipa, clientes de demonstração, pagamentos e contadores. Correr com o
- *     servidor local parado.
+ *     servidor local parado. Com `--word "<Stock Total.docx>"` só vão as peças que estão no Word.
  */
 import { createWriteStream } from "node:fs";
+import { createRequire } from "node:module";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
+// EN: Runs outside Next: the "server-only" guard has nothing to guard here (and the Word reader needs plain React).
+// PT: Corre fora do Next: a protecção "server-only" não tem nada a proteger aqui (e o leitor do Word precisa do React normal).
+const require = createRequire(import.meta.url);
+require.cache[require.resolve("server-only")] = { exports: {} } as NodeJS.Module;
+
 // EN: Settings that belong to this computer, payments, or the Google / Facebook keys (set in the online back-office;
 //     secrets never travel in the file).
 // PT: Definições deste computador, dos pagamentos ou as chaves do Google / Facebook (definem-se na gestão online; os
 //     segredos nunca viajam no ficheiro).
 const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*|auth\.social)$/;
+
+type Details = Record<string, unknown> & { parts?: { ids?: string[] }[]; saleItems?: Record<string, number>; listing?: { featured?: string[] } };
+
+/** EN: Product ids inside category details → product codes. PT: Ids das peças nos detalhes da categoria → códigos. */
+function piecesByCode(details: unknown, codeOf: Map<string, string>) {
+  if (!details) return details;
+  const d = { ...(details as Details) };
+  const codes = (ids: string[] = []) => ids.map((id) => codeOf.get(id)).filter((x): x is string => !!x);
+  if (d.parts) d.parts = d.parts.map((p) => ({ ...p, ids: codes(p.ids) }));
+  if (d.saleItems) d.saleItems = Object.fromEntries(Object.entries(d.saleItems).flatMap(([id, n]) => (codeOf.get(id) ? [[codeOf.get(id)!, n]] : [])));
+  if (d.listing?.featured) d.listing = { ...d.listing, featured: codes(d.listing.featured) };
+  return d;
+}
 
 async function main() {
   if (process.env.DATABASE_URL) throw new Error("DATABASE_URL is set: this script only reads the local database.");
@@ -35,7 +56,17 @@ async function main() {
   const slugOf = new Map(cats.map((c) => [c.id, c.slug]));
   const storeRows = await db.select().from(s.stores);
   const storeCode = new Map(storeRows.map((r) => [r.id, r.code]));
-  const prods = (await db.select().from(s.products)).filter((p) => p.status !== "archived");
+  // EN: --word <docx>: only the products of the Word "Stock Total". PT: --word <docx>: só os produtos do Word.
+  const wordAt = process.argv.indexOf("--word");
+  let onlyCodes: Set<string> | null = null;
+  if (wordAt > 0) {
+    const docx = process.argv[wordAt + 1];
+    if (!docx) throw new Error("--word needs the path of the Word file / --word precisa do caminho do Word");
+    const { readStockTotal, wordProductCodes } = await import("../src/server/import/stock");
+    onlyCodes = new Set(await wordProductCodes(readStockTotal(await readFile(docx))));
+    if (!onlyCodes.size) throw new Error("No product of this Word exists here / Nenhum produto deste Word existe cá");
+  }
+  const prods = (await db.select().from(s.products)).filter((p) => p.status !== "archived" && (!onlyCodes || onlyCodes.has(p.code)));
   const codeOf = new Map(prods.map((p) => [p.id, p.code]));
   const [variants, images, links] = await Promise.all([db.select().from(s.productVariants), db.select().from(s.productImages), db.select().from(s.productCategories)]);
 
@@ -48,7 +79,12 @@ async function main() {
   const header = {
     version: 1,
     createdAt: new Date().toISOString(),
-    categories: cats.map((c) => ({ slug: c.slug, kind: c.kind, parent: c.parentId ? slugOf.get(c.parentId) ?? null : null, name: c.name, singular: c.singular, description: c.description, imageUrl: c.imageUrl, details: c.details, position: c.position })),
+    onlyWord: !!onlyCodes,
+    // EN: Pieces named inside a category (Natal / Réveillon parts, Saldos %, featured order) travel by code: ids differ
+    //     online (pieceCodes tells the site to turn them back into its own ids).
+    // PT: As peças nomeadas dentro de uma categoria (partes Natal / Réveillon, % dos Saldos, ordem em destaque) vão pelo
+    //     código: os ids são outros online (pieceCodes diz ao site para as voltar a ligar às suas peças).
+    categories: cats.map((c) => ({ slug: c.slug, kind: c.kind, parent: c.parentId ? slugOf.get(c.parentId) ?? null : null, name: c.name, singular: c.singular, description: c.description, imageUrl: c.imageUrl, details: piecesByCode(c.details, codeOf), pieceCodes: true, position: c.position })),
     stores: storeRows.map((r) => ({ code: r.code, name: r.name, location: r.location, phone: r.phone, hours: r.hours, lat: r.lat, lng: r.lng, position: r.position })),
     products: prods.map((p) => ({
       code: p.code,
@@ -124,7 +160,7 @@ async function main() {
   for (const f of header.files) await write(await readFile(path.join(PUBLIC_DIR, f.path.replace(/^\/uploads\//, ""))));
   await new Promise<void>((ok) => stream.end(ok));
 
-  console.log(`✓ ${out}`);
+  console.log(`✓ ${out}${onlyCodes ? " (só as peças do Word / Word pieces only)" : ""}`);
   console.log(
     `  ${header.categories.length} categorias · ${header.products.length} peças · ${header.files.length} fotos (${(offset / 1024 / 1024).toFixed(0)} MB) · ${header.sections.length} secções · ${header.tiles.length} ocasiões · ${header.settings.length} definições · ${header.customers.length} clientes · dados ${(json.length / 1024).toFixed(0)} KB`,
   );

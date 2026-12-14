@@ -15,6 +15,8 @@ import c from "./AdminV3.module.css";
 interface Header {
   version: number;
   createdAt: string;
+  /** EN: Only the pieces of the Word "Stock Total". PT: Só as peças do Word. */
+  onlyWord?: boolean;
   categories: unknown[];
   stores: unknown[];
   products: { code: string; images?: { url: string }[] }[];
@@ -35,6 +37,9 @@ export function TransferImport() {
   const [errors, setErrors] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  // EN: Delete online the pieces that are not in the file (owner 2026-12-14). PT: Apagar online as peças fora do ficheiro.
+  const [prune, setPrune] = useState(false);
+  const [pruned, setPruned] = useState<number | null>(null);
 
   async function pick(f: File | undefined) {
     setErrors([]);
@@ -47,6 +52,8 @@ export function TransferImport() {
     const h = JSON.parse(new TextDecoder().decode(await f.slice(nl, nl + len).arrayBuffer())) as Header;
     setFile(f);
     setHead({ h, start: nl + len });
+    setPrune(!!h.onlyWord);
+    setPruned(null);
   }
 
   async function run() {
@@ -95,11 +102,20 @@ export function TransferImport() {
     await send("Categorias", "categories", h.categories, 500);
     await send("Lojas", "stores", h.stores, 50);
     await send("Peças", "products", h.products, 15, { urls });
+    // EN: Again, now that the pieces exist (Natal / Réveillon parts, Saldos %). PT: Outra vez, agora com as peças cá.
+    await send("Colecções e as suas peças", "categories", h.categories, 500);
+    // EN: Only when every piece arrived, so a failed part never deletes a piece. PT: Só se todas as peças entraram.
+    if (prune && !fails.some((f) => f.startsWith("Peças"))) {
+      setStep("Apagar as peças que não estão no ficheiro");
+      const r = await transferPartAction(JSON.stringify({ part: "prune", codes: h.products.map((p) => p.code) })).catch((e: unknown) => ({ ok: false as const, message: String(e) }));
+      if (r.ok) setPruned(r.count ?? 0);
+      else fails.push(`Apagar: ${r.message}`);
+    } else if (prune) fails.push("Apagar: nada foi apagado porque algumas peças não entraram. Repita.");
     await send("Conteúdo do site", "sections", h.sections, 6);
     await send("Ocasiões", "tiles", h.tiles, 50);
     await send("Definições", "settings", h.settings, 4);
     await send("Clientes", "customers", h.customers, 50);
-    const summary = `${h.products.length} peças · ${Object.keys(urls).length} fotos · ${h.sections.length} secções · ${h.customers.length} clientes · ficheiro de ${h.createdAt.slice(0, 10)}`;
+    const summary = `${h.products.length} peças${prune ? " (só estas ficam no site)" : ""} · ${Object.keys(urls).length} fotos · ${h.sections.length} secções · ${h.customers.length} clientes · ficheiro de ${h.createdAt.slice(0, 10)}`;
     await transferPartAction(JSON.stringify({ part: "done", summary }));
     setErrors(fails);
     setStep("");
@@ -126,7 +142,16 @@ export function TransferImport() {
         <p className={c.small}>
           Ficheiro de {new Date(h.createdAt).toLocaleString("pt-PT")}: {h.products.length} peças, {h.files.length} fotos, {h.categories.length} categorias, {h.sections.length} secções do
           site, {h.tiles.length} ocasiões, {h.settings.length} definições e {h.customers.length} clientes. O que já existe aqui com o mesmo código é actualizado.
+          {h.onlyWord ? " As peças são só as do Word «Stock Total»." : ""}
         </p>
+      )}
+      {h && !finished && (
+        <label className={c.small} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <input type="checkbox" checked={prune} disabled={running} onChange={(e) => setPrune(e.target.checked)} style={{ marginTop: 3 }} />
+          <span>
+            Apagar do site as peças que não estão neste ficheiro (ficam só as {h.products.length}). As encomendas já feitas mantêm as suas linhas. Não se pode desfazer.
+          </span>
+        </label>
       )}
       {running && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -139,7 +164,7 @@ export function TransferImport() {
       )}
       {finished && errors.length === 0 && (
         <span role="status" className={c.ok}>
-          Dados trazidos. Abra o site para confirmar.
+          Dados trazidos{pruned !== null ? ` · ${pruned} peças apagadas do site` : ""}. Abra o site para confirmar.
         </span>
       )}
       {errors.length > 0 && (

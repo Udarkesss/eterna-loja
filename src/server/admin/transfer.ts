@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import type { CategoryDetails, Localized, ProductColor } from "@/types";
 import { audit } from "../audit";
 import { getDb } from "../db";
@@ -57,6 +57,8 @@ interface CategoryRow {
   description: Localized | null;
   imageUrl: string | null;
   details: CategoryDetails | null;
+  /** EN: Pieces inside details are codes (newer files). PT: As peças nos detalhes vêm pelo código (ficheiros novos). */
+  pieceCodes?: boolean;
   position: number;
 }
 interface StoreRow {
@@ -127,6 +129,7 @@ export type TransferPart =
   | { part: "tiles"; rows: TileRow[] }
   | { part: "settings"; rows: { key: string; value: unknown }[] }
   | { part: "customers"; rows: CustomerRow[] }
+  | { part: "prune"; codes: string[] }
   | { part: "done"; summary: string };
 
 const date = (v: string | null) => (v ? new Date(v) : null);
@@ -138,9 +141,24 @@ export async function receivePart(staff: StaffContext, input: TransferPart): Pro
   const now = new Date();
 
   if (input.part === "categories") {
+    // EN: Codes → this site's product ids (pieces not here yet are left out; the file sends the categories again after
+    //     the pieces). PT: Códigos → ids das peças daqui (as que ainda não existem ficam de fora; o ficheiro volta a
+    //     enviar as categorias depois das peças).
+    const named = input.rows.some((c) => c.pieceCodes)
+      ? new Map((await db.select({ id: products.id, code: products.code }).from(products)).map((p) => [p.code, p.id]))
+      : null;
+    const ids = (codes: string[] = []) => codes.map((code) => named!.get(code)).filter((x): x is string => !!x);
+    const detailsOf = (c: CategoryRow): CategoryDetails | null => {
+      if (!c.pieceCodes || !c.details || !named) return c.details;
+      const d = { ...c.details };
+      if (d.parts) d.parts = d.parts.map((p) => ({ ...p, ids: ids(p.ids) }));
+      if (d.saleItems) d.saleItems = Object.fromEntries(Object.entries(d.saleItems).flatMap(([code, n]) => (named.get(code) ? [[named.get(code)!, n]] : [])));
+      if (d.listing?.featured) d.listing = { ...d.listing, featured: ids(d.listing.featured) };
+      return d;
+    };
     // EN: First every category, then the parents (a parent may come later in the list). PT: Primeiro todas, depois os pais.
     for (const c of input.rows) {
-      const values = { slug: c.slug, kind: c.kind, name: c.name, singular: c.singular, description: c.description, imageUrl: c.imageUrl, details: c.details, position: c.position, updatedAt: now };
+      const values = { slug: c.slug, kind: c.kind, name: c.name, singular: c.singular, description: c.description, imageUrl: c.imageUrl, details: detailsOf(c), position: c.position, updatedAt: now };
       await db.insert(categories).values(values).onConflictDoUpdate({ target: categories.slug, set: values });
     }
     const rows = await db.select({ id: categories.id, slug: categories.slug }).from(categories);
@@ -253,6 +271,19 @@ export async function receivePart(staff: StaffContext, input: TransferPart): Pro
       if (c.loyalty.length) await db.insert(loyaltyEntries).values(c.loyalty.map((e) => ({ customerId: id!, year: e.year, kind: "import" as const, points: e.points, reason: e.reason, actorName: e.actorName })));
     }
     return input.rows.length;
+  }
+
+  if (input.part === "prune") {
+    // EN: "Apagar do site as peças que não estão no ficheiro" (owner 2026-12-14: "apaga os que tem lá actual"). Orders keep
+    //     their lines (name, price and photo are copied into the order). Refused with an empty or tiny list, so a bad
+    //     file can never empty the shop.
+    // PT: "Apagar do site as peças que não estão no ficheiro". As encomendas guardam as suas linhas (nome, preço e foto
+    //     ficam copiados na encomenda). Recusado com uma lista vazia ou muito pequena: um ficheiro errado nunca esvazia a loja.
+    const codes = [...new Set(input.codes.filter((c) => typeof c === "string" && c.trim()))];
+    if (codes.length < 50) throw new AppError("VALIDATION_ERROR", "O ficheiro tem poucas peças: nada foi apagado.", 400);
+    const gone = await db.delete(products).where(notInArray(products.code, codes)).returning({ code: products.code });
+    await audit({ actor: actor(staff), action: "Peças apagadas (não estão no ficheiro do computador)", detail: `${gone.length} peças: ${gone.slice(0, 40).map((g) => g.code).join(", ")}`.slice(0, 300) });
+    return gone.length;
   }
 
   await audit({ actor: actor(staff), action: "Dados trazidos do computador da equipa", detail: input.summary.slice(0, 300) });
