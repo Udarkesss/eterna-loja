@@ -6,10 +6,8 @@ import { createMockGateway } from "./mock";
 export type { GatewayMethod, PaymentGateway } from "./gateway";
 
 /**
- * EN: Which methods use the real provider:
- *     PAYMENTS_MODE=live → all of them · PAYMENTS_LIVE_METHODS=mpesa,emola → only those · otherwise the simulator.
- * PT: Que métodos usam o fornecedor real:
- *     PAYMENTS_MODE=live → todos · PAYMENTS_LIVE_METHODS=mpesa,emola → só esses · caso contrário o simulador.
+ * EN: Real provider or simulator: PAYMENTS_MODE=live or PAYMENTS_LIVE_METHODS=mpesa → real M-Pesa; otherwise the simulator.
+ * PT: Fornecedor real ou simulador: PAYMENTS_MODE=live ou PAYMENTS_LIVE_METHODS=mpesa → M-Pesa real; senão o simulador.
  */
 function isLive(method: GatewayMethod): boolean {
   if (process.env.PAYMENTS_MODE === "live") return true;

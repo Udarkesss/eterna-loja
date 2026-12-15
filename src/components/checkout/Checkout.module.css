@@ -200,16 +200,11 @@
   gap: 8px;
 }
 
-.hint,
-.hintBlock {
+.hint {
   font-weight: 300;
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink-muted);
-}
-
-.hintBlock {
-  margin-top: -6px;
 }
 
 .input {
@@ -477,8 +472,6 @@
   align-items: center;
 }
 
-.visa,
-.mastercard,
 .opLogo {
   width: 40px;
   height: 40px;
@@ -490,18 +483,7 @@
   justify-content: center;
 }
 
-.visa {
-  background: #1a1f71;
-  color: #ffffff;
-  font-family: Arial, Helvetica, sans-serif;
-  font-style: italic;
-  font-weight: 700;
-  font-size: 12px;
-}
 
-.mastercard {
-  background: #231f20;
-}
 
 .opLogo img {
   width: 100%;
@@ -513,13 +495,7 @@
   background: #e31e27;
 }
 
-.op-emola {
-  background: #f37227;
-}
 
-.op-mkesh {
-  background: #f1cf00;
-}
 
 @media (max-width: 599px) {
   .logos {
@@ -536,39 +512,9 @@
   gap: 16px;
 }
 
-.cardNumber {
-  position: relative;
-  display: flex;
-}
 
-.cardNumber .input {
-  padding-right: 96px;
-  letter-spacing: 0.06em;
-}
 
-.brand {
-  position: absolute;
-  right: 14px;
-  top: 16px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--ink-muted);
-}
 
-.help {
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--ink-muted);
-  border-radius: var(--radius-full);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  letter-spacing: 0;
-  color: var(--ink-muted);
-}
 
 .note {
   display: flex;
@@ -647,84 +593,15 @@
   font-weight: 500;
 }
 
-.switch {
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--danger);
-  font-size: 12px;
-  white-space: nowrap;
-}
 
-.bank {
-  margin: 0;
-}
 
-.bankRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
 
-.bankRow dt {
-  width: 110px;
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
 
-.bankRow dd {
-  flex-grow: 1;
-  font-size: 15px;
-}
 
-.copy {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--white);
-  font-size: 12px;
-}
 
-.upload {
-  position: relative;
-  min-height: 96px;
-  padding: 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--white);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  cursor: pointer;
-  text-transform: none;
-  letter-spacing: 0;
-}
 
-.fileInput {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
 
-.codText {
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 300;
-}
 
-.codText strong {
-  font-weight: 500;
-}
 
 .formError {
   padding: 12px 14px;
@@ -780,9 +657,6 @@
   gap: 18px;
 }
 
-.stateNeutral {
-  background: var(--blush-light);
-}
 
 .stateWarning {
   background: var(--warning-soft);

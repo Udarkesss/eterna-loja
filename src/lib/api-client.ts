@@ -107,11 +107,6 @@ export function createApiClient(baseUrl = "") {
     cancelOrderPayment(id: string) {
       return request<OrderStatusDTO>(`/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" });
     },
-    uploadTransferProof(id: string, file: File) {
-      const form = new FormData();
-      form.set("file", file);
-      return request<OrderStatusDTO>(`/orders/${encodeURIComponent(id)}/proof`, { method: "POST", body: form });
-    },
     subscribeNewsletter(email: string, locale: Locale) {
       return request<{ subscribed: boolean }>("/newsletter", { method: "POST", body: JSON.stringify({ email, locale }) });
     },

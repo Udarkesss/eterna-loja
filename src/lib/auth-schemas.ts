@@ -71,7 +71,7 @@ export const bridalBookingSchema = z.object({
   phone: phoneSchema,
   weddingDate: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal("")]).optional(),
   notes: z.string().trim().max(500).optional(),
-  method: z.enum(["card", "mpesa", "emola", "mkesh", "test"]),
+  method: z.enum(["mpesa"]), // EN: M-Pesa only (15-12-2026). PT: Só M-Pesa (15-12-2026).
   msisdn: z.string().max(20).optional(),
   acceptTerms: z.boolean(),
 });

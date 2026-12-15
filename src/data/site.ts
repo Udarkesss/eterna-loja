@@ -1,4 +1,4 @@
-import type { Localized, PaymentMethod } from "@/types";
+import type { Localized, ShopPaymentMethod } from "@/types";
 import { FITTING_SETTINGS_DEFAULT } from "./fittings";
 
 /**
@@ -92,16 +92,9 @@ export const infoPages = ["tamanhos", "trocas-devolucoes", "reservas", "pagament
 /** EN: Legal pages linked from the checkout (not in the footer). PT: Páginas legais ligadas no checkout. */
 export const legalPages = ["termos", "privacidade"] as const;
 
-/** EN: Payment methods (Gestão · 10). All enabled in development, as in the checkout design. */
-export const paymentMethodSeeds: { method: PaymentMethod; environment: "production" | "test" | "unconfigured"; note: string }[] = [
-  { method: "card", environment: "unconfigured", note: "[Banco ou gateway a escolher]" },
-  { method: "paypal", environment: "test", note: "Simulado · precisa de conta PayPal Business" },
+/** EN: Payment methods (Gestão · Pagamentos): M-Pesa only (owner's decision, 15-12-2026). PT: Só M-Pesa. */
+export const paymentMethodSeeds: { method: ShopPaymentMethod; environment: "production" | "test" | "unconfigured"; note: string }[] = [
   { method: "mpesa", environment: "test", note: "API C2B da Vodacom" },
-  { method: "emola", environment: "test", note: "Contrato de comerciante Movitel" },
-  { method: "mkesh", environment: "unconfigured", note: "Contrato de comerciante Tmcel" },
-  { method: "transfer", environment: "production", note: "Validação manual no painel" },
-  { method: "cod", environment: "production", note: "Limite por encomenda: [valor]" },
-  { method: "test", environment: "test", note: "Só para demonstração · remover antes de abrir" },
 ];
 
 /** EN: Delivery zones (Gestão · 4). Fees are still "[valor]" in the design → null. PT: Taxas ainda por definir → null. */
@@ -174,8 +167,6 @@ export const settingSeeds: Record<string, unknown> = {
   "notifications.events": {
     newPaidOrder: true,
     pendingOver10Min: true,
-    transferProof: true,
-    cashOnDelivery: true,
     customerConfirmed: false,
   },
   "payments.mobileTimeoutSeconds": 90,

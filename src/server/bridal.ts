@@ -22,8 +22,8 @@ import { getPaymentGateway } from "./payments";
 
 const BRIDAL_STORE = "22";
 const DAYS_SHOWN = 14;
-/** EN: Payment methods of the fitting (design: "M-Pesa, e-Mola ou cartão"). PT: Métodos da prova. */
-export const FITTING_METHODS = ["mpesa", "emola", "mkesh", "card", "test"] as const;
+/** EN: Payment of the fitting: M-Pesa only (owner's decision, 15-12-2026). PT: Pagamento da prova: só M-Pesa. */
+export const FITTING_METHODS = ["mpesa"] as const;
 
 const isoWeekday = (date: string) => toMaputo(fromMaputo(date, "12:00")).weekday || 7;
 
@@ -69,9 +69,8 @@ export async function createBridalBooking(input: BridalBookingInput & { phone: s
 
   const methods = await enabledPaymentMethods();
   if (!methods.includes(input.method)) throw new AppError("METHOD_UNAVAILABLE", "Payment method switched off", 400, { field: "method" });
-  const mobile = input.method === "mpesa" || input.method === "emola" || input.method === "mkesh";
-  const msisdn = mobile ? normalizeMsisdn(input.msisdn ?? "") : null;
-  if (mobile && (!msisdn || methodFromMsisdn(msisdn) !== input.method)) throw new AppError("VALIDATION_ERROR", "Invalid number", 400, { field: "msisdn" });
+  const msisdn = normalizeMsisdn(input.msisdn ?? "");
+  if (!msisdn || methodFromMsisdn(msisdn) !== input.method) throw new AppError("VALIDATION_ERROR", "Invalid number", 400, { field: "msisdn" });
 
   const store = await storeByCode(BRIDAL_STORE);
   await assertSlotFree(store.id, startsAt, pkg.minutes);
@@ -105,24 +104,22 @@ export async function createBridalBooking(input: BridalBookingInput & { phone: s
       extraDresses: extras,
       amount,
       paymentMethod: input.method,
-      paymentStatus: input.method === "test" ? "paid" : "pending",
-      paidAt: input.method === "test" ? new Date() : null,
+      paymentStatus: "pending",
+      paidAt: null,
     })
     .returning();
 
-  if (input.method !== "test") {
-    try {
-      const charge = await getPaymentGateway(input.method).charge({
-        orderNumber: row.code,
-        amount,
-        msisdn: msisdn ?? undefined,
-        idempotencyKey: row.publicToken,
-      });
-      await db.update(fittings).set({ paymentReference: charge.reference, ...(charge.status === "paid" ? { paymentStatus: "paid", paidAt: new Date() } : {}) }).where(eq(fittings.id, row.id));
-    } catch (e) {
-      await db.update(fittings).set({ paymentStatus: "failed", status: "cancelled" }).where(eq(fittings.id, row.id));
-      throw e;
-    }
+  try {
+    const charge = await getPaymentGateway(input.method).charge({
+      orderNumber: row.code,
+      amount,
+      msisdn,
+      idempotencyKey: row.publicToken,
+    });
+    await db.update(fittings).set({ paymentReference: charge.reference, ...(charge.status === "paid" ? { paymentStatus: "paid", paidAt: new Date() } : {}) }).where(eq(fittings.id, row.id));
+  } catch (e) {
+    await db.update(fittings).set({ paymentStatus: "failed", status: "cancelled" }).where(eq(fittings.id, row.id));
+    throw e;
   }
   return bookingStatus(row.publicToken);
 }
@@ -135,8 +132,9 @@ export async function bookingStatus(token: string) {
   const db = await getDb();
   let [row] = await db.select().from(fittings).where(eq(fittings.publicToken, token));
   if (!row) throw new AppError("NOT_FOUND", "Fitting not found", 404);
-  if (row.paymentStatus === "pending" && row.paymentReference && row.paymentMethod && row.paymentMethod !== "test") {
-    const result = await getPaymentGateway(row.paymentMethod as (typeof FITTING_METHODS)[number] & ("mpesa" | "emola" | "mkesh" | "card")).checkStatus(row.paymentReference);
+  // EN: Only M-Pesa has a provider to ask (older bookings may carry other methods). PT: Só o M-Pesa tem fornecedor a consultar.
+  if (row.paymentStatus === "pending" && row.paymentReference && row.paymentMethod === "mpesa") {
+    const result = await getPaymentGateway(row.paymentMethod).checkStatus(row.paymentReference);
     if (result.status === "paid") {
       [row] = await db.update(fittings).set({ paymentStatus: "paid", paidAt: new Date() }).where(eq(fittings.id, row.id)).returning();
     } else if (result.status === "failed" || result.status === "expired") {

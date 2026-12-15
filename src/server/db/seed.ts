@@ -4,6 +4,7 @@ import { CATEGORY_IMAGES, COLLECTION_DETAILS, categoryTree, type CategorySeed } 
 import { HOME_KEYS, heroSlides, homeSections, occasionTiles as tileSeeds } from "@/data/content";
 import { infoSeeds } from "@/data/pages";
 import { deliveryZoneSeeds, paymentMethodSeeds, permissionMatrix, roleSeeds, settingSeeds, storeSeeds } from "@/data/site";
+import { SHOP_PAYMENT_METHODS } from "@/types";
 import type { Database } from "./client";
 import {
   approvalRequests,
@@ -461,6 +462,30 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
           requestedByName: o.by ?? "Gestão",
           createdAt: o.r.createdAt,
         });
+      }
+    },
+  },
+  {
+    // EN: The shop takes M-Pesa only (owner's decision, 15-12-2026): the other methods leave Gestão → Pagamentos.
+    //     Old orders keep their method.
+    // PT: A loja só aceita M-Pesa (decisão da dona, 15-12-2026): os outros métodos saem de Gestão → Pagamentos.
+    //     As encomendas antigas mantêm o seu método.
+    name: "so-mpesa",
+    run: async (db) => {
+      await db.delete(paymentMethodSettings).where(notInArray(paymentMethodSettings.method, [...SHOP_PAYMENT_METHODS]));
+      await db.update(paymentMethodSettings).set({ enabled: true, position: 0, updatedAt: new Date() }).where(eq(paymentMethodSettings.method, "mpesa"));
+      // EN: Texts still as seeded (announcement bar, bridal steps) now name M-Pesa only; texts the team edited stay.
+      // PT: Os textos ainda como vieram (barra de anúncio, passos da prova) passam a dizer só M-Pesa; os editados ficam.
+      const swaps: [string, string][] = [
+        ["Cartão, M-Pesa, e-Mola ou mKesh", "Pagamento por M-Pesa"],
+        ["Card, M-Pesa, e-Mola or mKesh", "Payment by M-Pesa"],
+        ["Por M-Pesa, e-Mola ou cartão.", "Por M-Pesa."],
+        ["By M-Pesa, e-Mola or card.", "By M-Pesa."],
+      ];
+      for (const row of await db.select().from(contentSections)) {
+        const before = JSON.stringify(row.data);
+        const after = swaps.reduce((text, [from, to]) => text.split(from).join(to), before);
+        if (after !== before) await db.update(contentSections).set({ data: JSON.parse(after) }).where(eq(contentSections.id, row.id));
       }
     },
   },

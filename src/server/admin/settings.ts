@@ -1,6 +1,6 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
-import type { PaymentMethod } from "@/types";
+import { isShopMethod, type ShopPaymentMethod } from "@/types";
 import { audit } from "../audit";
 import { getDb } from "../db";
 import { notificationRecipients, paymentMethodSettings, roles, staffUsers, stores } from "../db/schema";
@@ -8,7 +8,7 @@ import { getSetting, setSetting } from "../settings";
 import type { StaffContext } from "../staff/access";
 
 /**
- * EN: "Gestão · 10 Pagamentos e avisos": which methods appear in the checkout, who is told about new purchases
+ * EN: "Gestão · 10 Pagamentos e avisos": the M-Pesa switch (the only method since 15-12-2026), who is told about new purchases
  *     (panel / e-mail / WhatsApp) and on which events.
  * PT: Que métodos aparecem no checkout, quem é avisado das novas compras (painel / e-mail / WhatsApp) e quando.
  */
@@ -16,8 +16,6 @@ import type { StaffContext } from "../staff/access";
 export const NOTIFY_EVENTS = {
   newPaidOrder: "Há uma nova compra paga",
   pendingOver10Min: "Um pagamento está pendente há mais de 10 minutos",
-  transferProof: "Chega um comprovativo de transferência",
-  cashOnDelivery: "Uma encomenda é paga na entrega",
   customerConfirmed: "A cliente confirma a recepção",
 } as const;
 export type NotifyEvents = Record<keyof typeof NOTIFY_EVENTS, boolean>;
@@ -34,10 +32,12 @@ export async function loadPaymentsPage() {
       .from(staffUsers)
       .innerJoin(roles, eq(staffUsers.roleId, roles.id)),
     db.select().from(stores).orderBy(asc(stores.position)),
-    getSetting<NotifyEvents>("notifications.events", { newPaidOrder: true, pendingOver10Min: true, transferProof: true, cashOnDelivery: true, customerConfirmed: false }),
+    getSetting<NotifyEvents>("notifications.events", { newPaidOrder: true, pendingOver10Min: true, customerConfirmed: false }),
   ]);
   return {
-    methods,
+    // EN: Only the methods the shop offers (rows of old methods are removed by the "so-mpesa" data version).
+    // PT: Só os métodos que a loja oferece (as linhas antigas saem com a versão de dados "so-mpesa").
+    methods: methods.flatMap((m) => { const method = m.method; return isShopMethod(method) ? [{ ...m, method }] : []; }),
     recipients: recipients.map((r) => ({ ...r, person: staff.find((st) => st.id === r.staffUserId) })),
     staff: staff.filter((st) => st.roleKey !== "entregador").map((st) => ({ id: st.id, name: st.name, role: st.role.pt })),
     stores: storeRows.map((st) => ({ id: st.id, code: st.code })),
@@ -46,7 +46,7 @@ export async function loadPaymentsPage() {
 }
 
 export interface PaymentsSave {
-  methods: { method: PaymentMethod; enabled: boolean }[];
+  methods: { method: ShopPaymentMethod; enabled: boolean }[];
   recipients: { staffUserId: string; panel: boolean; email: boolean; whatsapp: boolean; storeId: string | null }[];
   events: NotifyEvents;
 }

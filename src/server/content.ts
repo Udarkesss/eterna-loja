@@ -6,7 +6,7 @@ import { customerLevel, loyaltySettings } from "./loyalty";
 import { getSetting } from "./settings";
 import { and, asc, eq } from "drizzle-orm";
 import { cache } from "react";
-import type { CardPrice, CheckoutOptionsDTO, DeliveryZoneDTO, Locale, OccasionTileDTO, StoreDTO } from "@/types";
+import { SHOP_PAYMENT_METHODS, type CardPrice, type CheckoutOptionsDTO, type DeliveryZoneDTO, type Locale, type OccasionTileDTO, type ShopPaymentMethod, type StoreDTO } from "@/types";
 import { getDb } from "./db";
 import { contentSections, deliveryZones, occasionTiles, paymentMethodSettings, stores } from "./db/schema";
 
@@ -90,11 +90,15 @@ export async function listDeliveryZones(locale: Locale): Promise<DeliveryZoneDTO
   return rows.map((z) => ({ id: z.id, name: z.name, neighbourhoods: z.neighbourhoods, fee: z.fee, eta: z.eta[locale] }));
 }
 
-/** EN: Methods switched on in Gestão · 10, in checkout order. PT: Métodos ligados na gestão, pela ordem do checkout. */
-export async function enabledPaymentMethods() {
+/**
+ * EN: Methods switched on in Gestão → Pagamentos, among those the shop offers (M-Pesa only, 15-12-2026).
+ * PT: Métodos ligados em Gestão → Pagamentos, entre os que a loja oferece (só M-Pesa, 15-12-2026).
+ */
+export async function enabledPaymentMethods(): Promise<ShopPaymentMethod[]> {
   const db = await getDb();
   const rows = await db.select().from(paymentMethodSettings).orderBy(asc(paymentMethodSettings.position));
-  return rows.filter((r) => r.enabled).map((r) => r.method);
+  const shop: readonly string[] = SHOP_PAYMENT_METHODS;
+  return rows.filter((r) => r.enabled && shop.includes(r.method)).map((r) => r.method as ShopPaymentMethod);
 }
 
 /**
