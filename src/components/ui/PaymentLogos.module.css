@@ -25,9 +25,48 @@
   border-radius: 3px;
 }
 
-/* EN: M-Pesa brand colour (official logo). PT: Cor de marca do M-Pesa. */
+.visa {
+  background: #1a1f71;
+  color: #ffffff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.small.visa {
+  font-size: 10px;
+}
+
+.paypal {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  font-family: Arial, Helvetica, sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.small.paypal {
+  font-size: 9px;
+}
+
+.mastercard {
+  background: #231f20;
+}
+
+/* EN: Brand colours of each operator (official logos). PT: Cores de marca de cada operadora. */
 .mpesa {
   background: #e31e27;
+}
+
+.emola {
+  background: #f37227;
+}
+
+.mkesh {
+  background: #f1cf00;
 }
 
 .img {

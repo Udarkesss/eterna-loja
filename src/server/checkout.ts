@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { normalizeMsisdn } from "@/lib/payments/msisdn";
 import type { CreateOrderInput } from "@/lib/validation";
-import type { OrderStatusDTO, PaymentStatus, ProductDTO } from "@/types";
+import type { OrderStatusDTO, PaymentMethod, PaymentStatus, ProductDTO } from "@/types";
 import { currentCustomer } from "./accounts";
 import { levelDiscount } from "@/lib/discounts";
 import { assertVoucherOk, checkVoucher, combineDiscounts, discountSettings } from "./discounts";
@@ -27,12 +27,13 @@ import { getSetting } from "./settings";
 import { DEFAULT_PRICING, deliveryFee, type DeliveryPricing } from "@/lib/delivery";
 
 /**
- * EN: Checkout rules, following the design's "Checkout" and "Integração M-Pesa". The shop takes M-Pesa only
- *     (owner's decision, 15-12-2026). The website and the mobile app both go through here.
+ * EN: Checkout rules, following the design's "Checkout · 6 métodos de pagamento" and
+ *     "Integração M-Pesa e e-Mola". The website and the mobile app both go through here.
  * PT: Regras do checkout, segundo o design. O site e a app móvel passam ambos por aqui.
  */
 
 const MOBILE_TIMEOUT_DEFAULT = 90; // EN: seconds, the design's countdown. PT: segundos, a contagem do design.
+const TRANSFER_HOLD_HOURS = 24; // EN: design: "[24 horas]". PT: design: "[24 horas]".
 
 /**
  * EN: Creates the order, reserves stock and starts the payment. Prices always come from the catalog.
@@ -125,8 +126,8 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderStatusD
   const total = subtotal - discount.amount + shippingFee;
 
   // ── Payment / Pagamento ──
-  const msisdn = normalizeMsisdn(payment.msisdn);
-  const expiresAt = await paymentExpiry();
+  const msisdn = "msisdn" in payment ? normalizeMsisdn(payment.msisdn) : null;
+  const expiresAt = await paymentExpiry(payment.method);
 
   // EN: Signed-in customers see the order in "As minhas encomendas". PT: Com sessão, aparece na conta.
   const order = await createOrderWithReservation(
@@ -141,6 +142,7 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderStatusD
       total,
       paymentMethod: payment.method,
       msisdn,
+      cashChangeFor: payment.method === "cod" ? (payment.changeFor ?? null) : null,
       idempotencyKey: randomUUID(),
       paymentExpiresAt: expiresAt,
       fulfillmentType: fulfillment.type,
@@ -154,28 +156,39 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderStatusD
   return toOrderStatusDTO((await findOrder(order.id))!);
 }
 
-/** EN: Sends the M-Pesa request (PIN on the phone) of a new order. PT: Envia o pedido M-Pesa (PIN no telemóvel). */
-async function startPayment(order: { id: string; number: string; total: number; idempotencyKey: string | null }, method: GatewayMethod, msisdn: string | null) {
-  try {
-    const result = await getPaymentGateway(method).charge({
-      orderNumber: order.number,
-      amount: order.total,
-      msisdn: msisdn ?? undefined,
-      idempotencyKey: order.idempotencyKey!,
-    });
-    await updateOrder(order.id, { paymentReference: result.reference }, { type: "payment_requested", detail: method });
-    if (result.status !== "pending") await settlePayment({ id: order.id }, result.status as "paid" | "failed", result.responseCode);
-  } catch (error) {
-    await settlePayment({ id: order.id }, "failed");
-    if (error instanceof AppError) throw error;
-    throw new AppError("PAYMENT_ERROR", "Could not start the payment", 502);
+/**
+ * EN: Starts the payment of a new order: card and mobile money go to their gateway; transfer and cash on delivery wait;
+ *     the demo method is paid at once (switch it off in Gestão · Pagamentos before opening).
+ * PT: Inicia o pagamento de uma encomenda nova: cartão e dinheiro móvel vão ao gateway; transferência e dinheiro na
+ *     entrega esperam; o método de demonstração fica pago logo (desligue-o em Gestão · Pagamentos antes de abrir).
+ */
+async function startPayment(order: { id: string; number: string; total: number; idempotencyKey: string | null }, method: PaymentMethod, msisdn: string | null) {
+  if (method === "test") {
+    await updateOrder(order.id, { paymentReference: `TEST-${order.number}` }, { type: "payment_requested", detail: "teste" });
+    await settlePayment({ id: order.id }, "paid", "TEST_PAYMENT");
+  } else if (method !== "transfer" && method !== "cod") {
+    try {
+      const result = await getPaymentGateway(method as GatewayMethod).charge({
+        orderNumber: order.number,
+        amount: order.total,
+        msisdn: msisdn ?? undefined,
+        idempotencyKey: order.idempotencyKey!,
+      });
+      await updateOrder(order.id, { paymentReference: result.reference }, { type: "payment_requested", detail: method });
+      if (result.status !== "pending") await settlePayment({ id: order.id }, result.status as "paid" | "failed", result.responseCode);
+    } catch (error) {
+      await settlePayment({ id: order.id }, "failed");
+      if (error instanceof AppError) throw error;
+      throw new AppError("PAYMENT_ERROR", "Could not start the payment", 502);
+    }
   }
 }
 
-/** EN: How long a pending M-Pesa request keeps the piece. PT: Quanto tempo um pedido M-Pesa pendente guarda a peça. */
-async function paymentExpiry() {
+/** EN: How long a pending mobile payment / transfer keeps the piece. PT: Quanto tempo um pagamento pendente guarda a peça. */
+async function paymentExpiry(method: PaymentMethod) {
+  const isMobile = method === "mpesa" || method === "emola" || method === "mkesh";
   const timeout = await getSetting("payments.mobileTimeoutSeconds", MOBILE_TIMEOUT_DEFAULT);
-  return new Date(Date.now() + timeout * 1000);
+  return isMobile ? new Date(Date.now() + timeout * 1000) : method === "transfer" ? new Date(Date.now() + TRANSFER_HOLD_HOURS * 3600 * 1000) : null;
 }
 
 /**
@@ -198,7 +211,7 @@ async function createReservationOrder(input: CreateOrderInput): Promise<OrderSta
   const [level, discounts, settings, loyalty] = await Promise.all([customer ? customerLevel(customer.id) : null, discountSettings(), reservationSettings(), loyaltySettings()]);
   // EN: "Desconto aplica-se a reservas…" off: reservations without the level discount. PT: Reservas sem desconto do nível.
   const amounts = reservationAmounts(product, discounts.level && loyalty.onReservations ? level : null, settings, loyalty.withSales === "stack");
-  const msisdn = normalizeMsisdn(payment.msisdn);
+  const msisdn = "msisdn" in payment ? normalizeMsisdn(payment.msisdn) : null;
   const image = product.images.find((i) => i.color === variant.color) ?? product.images[0];
   const color = product.colors.find((c) => c.key === variant.color)?.name ?? null;
 
@@ -214,7 +227,7 @@ async function createReservationOrder(input: CreateOrderInput): Promise<OrderSta
       paymentMethod: payment.method,
       msisdn,
       idempotencyKey: randomUUID(),
-      paymentExpiresAt: await paymentExpiry(),
+      paymentExpiresAt: await paymentExpiry(payment.method),
       fulfillmentType: "pickup",
       pickupStoreId: store.id,
       kind: "reservation",
@@ -271,9 +284,8 @@ export async function getOrderStatus(id: string): Promise<OrderStatusDTO | null>
   let order = await findOrder(id);
   if (!order) return null;
 
-  // EN: Only M-Pesa has a provider to ask (older orders may carry other methods). PT: Só o M-Pesa tem fornecedor a consultar.
-  if (order.paymentStatus === "pending" && order.paymentReference && order.paymentMethod === "mpesa") {
-    const gateway = getPaymentGateway(order.paymentMethod);
+  if (order.paymentStatus === "pending" && order.paymentReference) {
+    const gateway = getPaymentGateway(order.paymentMethod as GatewayMethod);
     const latest = await gateway.checkStatus(order.paymentReference);
     const expired = order.paymentExpiresAt && order.paymentExpiresAt.getTime() < Date.now();
     const next: PaymentStatus | null = latest.status !== "pending" ? latest.status : expired ? "expired" : null;
@@ -288,6 +300,15 @@ export async function cancelPendingPayment(id: string): Promise<OrderStatusDTO |
   if (!order) return null;
   const settled = await settlePayment({ id }, "failed", "CANCELLED_BY_CUSTOMER");
   return toOrderStatusDTO(settled ?? order);
+}
+
+/** EN: Transfer proof uploaded (design: "Comprovativo recebido · a validar"). PT: Comprovativo carregado. */
+export async function attachTransferProof(id: string, fileUrl: string): Promise<OrderStatusDTO | null> {
+  const order = await findOrder(id);
+  if (!order) return null;
+  if (order.paymentMethod !== "transfer") throw new AppError("VALIDATION_ERROR", "Not a transfer order", 400);
+  await updateOrder(id, { transferProofUrl: fileUrl }, { type: "transfer_proof" });
+  return toOrderStatusDTO((await findOrder(id))!);
 }
 
 /** EN: Webhook from a provider. PT: Webhook de um fornecedor. */

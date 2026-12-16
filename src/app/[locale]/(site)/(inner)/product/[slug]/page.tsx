@@ -12,7 +12,7 @@ import { getDictionary, t } from "@/i18n";
 import { resolveLocale } from "@/i18n/params";
 import { categoryHref } from "@/lib/links";
 import { findCategory, findProduct, relatedProducts } from "@/server/catalog";
-import { cardPriceVisible } from "@/server/content";
+import { cardPriceVisible, enabledPaymentMethods } from "@/server/content";
 import styles from "./product.module.css";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -41,11 +41,12 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
 
   const dict = getDictionary(locale);
-  const [related, showPrice, typeCategory, rules] = await Promise.all([
+  const [related, showPrice, typeCategory, rules, methods] = await Promise.all([
     relatedProducts(product, locale),
     cardPriceVisible(),
     product.type ? findCategory(product.type.slug, locale) : Promise.resolve(null),
     reservationSettings(),
+    enabledPaymentMethods(),
   ]);
   // EN: The line is the type's group (Roupa Executiva, Acessórios de Festa…). PT: A linha é o grupo do tipo.
   const line = typeCategory?.parent ?? null;
@@ -76,7 +77,7 @@ export default async function ProductPage({ params }: Props) {
               <Icon name="lock" size={18} />
             </span>
             <span className={detail.grow}>{dict.product.securePayment}</span>
-            <PaymentLogos label={dict.common.paymentLogos} small />
+            <PaymentLogos label={dict.common.paymentLogos} small methods={methods} />
           </li>
         </ul>
         <ProductPanels panels={panels} />

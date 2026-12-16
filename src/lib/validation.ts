@@ -11,6 +11,7 @@ import { validateMsisdn } from "./payments/msisdn";
  */
 
 export const MSISDN_METHOD_MISMATCH = "MSISDN_METHOD_MISMATCH";
+export const COD_NEEDS_DELIVERY = "COD_NEEDS_DELIVERY";
 
 export const cartLineSchema = z.object({
   slug: z.string().min(1).max(100),
@@ -40,11 +41,25 @@ export const fulfillmentSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+const mobile = (method: "mpesa" | "emola" | "mkesh") =>
+  z.object({ method: z.literal(method), msisdn: z.string().trim().min(9).max(20) });
+
 /**
- * EN: "3. Pagamento": M-Pesa only (owner's decision, 15-12-2026). The customer confirms with the PIN on the phone.
- * PT: "3. Pagamento": só M-Pesa (decisão da dona, 15-12-2026). A cliente confirma com o PIN no telemóvel.
+ * EN: "3. Pagamento". Card details are NEVER sent here: the card gateway collects them (3-D Secure).
+ * PT: "3. Pagamento". Os dados do cartão NUNCA vêm aqui: o gateway do cartão recolhe-os (3-D Secure).
  */
-export const paymentSchema = z.object({ method: z.literal("mpesa"), msisdn: z.string().trim().min(9).max(20) });
+export const paymentSchema = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("card") }),
+  z.object({ method: z.literal("paypal") }),
+  // EN: Demo only: completes the purchase at once. Remove before opening to the public.
+  // PT: Só para demonstração: conclui a compra logo. Remover antes de abrir ao público.
+  z.object({ method: z.literal("test") }),
+  mobile("mpesa"),
+  mobile("emola"),
+  mobile("mkesh"),
+  z.object({ method: z.literal("transfer") }),
+  z.object({ method: z.literal("cod"), changeFor: z.string().trim().max(30).optional() }),
+]);
 
 export const createOrderSchema = z
   .object({
@@ -61,10 +76,14 @@ export const createOrderSchema = z
     const p = data.payment;
     if (data.reserve) {
       if (data.lines.length !== 1 || data.lines[0].quantity !== 1) ctx.addIssue({ code: "custom", path: ["lines"], message: "ONE_PIECE" });
+      if (p.method === "cod") ctx.addIssue({ code: "custom", path: ["payment", "method"], message: "NO_COD" });
       if (data.fulfillment.type !== "pickup") ctx.addIssue({ code: "custom", path: ["fulfillment"], message: "PICKUP_ONLY" });
     }
-    if (!validateMsisdn(p.msisdn, p.method)) {
+    if ((p.method === "mpesa" || p.method === "emola" || p.method === "mkesh") && !validateMsisdn(p.msisdn, p.method)) {
       ctx.addIssue({ code: "custom", path: ["payment", "msisdn"], message: MSISDN_METHOD_MISMATCH });
+    }
+    if (p.method === "cod" && data.fulfillment.type !== "delivery") {
+      ctx.addIssue({ code: "custom", path: ["payment", "method"], message: COD_NEEDS_DELIVERY });
     }
   });
 

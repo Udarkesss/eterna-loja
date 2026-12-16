@@ -1,6 +1,7 @@
 import { waDigits } from "@/data/contacts";
 import { activeCollection } from "@/server/catalog";
 import { contactsView } from "@/server/contacts";
+import { enabledPaymentMethods } from "@/server/content";
 import Link from "next/link";
 import { SocialIcon } from "@/components/ui/SocialIcon";
 import { PaymentLogos } from "@/components/ui/PaymentLogos";
@@ -23,7 +24,7 @@ const year = new Date().getFullYear();
  */
 export async function SiteFooter({ locale }: { locale: Locale }) {
   // EN: Contacts and networks from Gestão → Contactos (place "Rodapé"). PT: Contactos e redes da gestão.
-  const [active, contacts] = await Promise.all([activeCollection(locale), contactsView("footer")]);
+  const [active, contacts, methods] = await Promise.all([activeCollection(locale), contactsView("footer"), enabledPaymentMethods()]);
   const dict = getDictionary(locale);
   const f = dict.footer;
   const shop = mainNav.slice(0, 5).map((item, i) => ({
@@ -96,7 +97,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
               </a>
             ))}
           </nav>
-          <PaymentLogos label={dict.common.paymentLogos} />
+          <PaymentLogos label={dict.common.paymentLogos} methods={methods} />
         </div>
         <div className={styles.bottom}>
           <span>{t(f.copyright, { from: site.foundedYear, to: year })}</span>

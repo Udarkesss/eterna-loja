@@ -22,7 +22,7 @@ import { MT_PER_POINT } from "@/lib/loyalty";
 import { sizeParts } from "@/lib/sizes";
 import { methodFromMsisdn, normalizeMsisdn, OPERATOR_NAMES } from "@/lib/payments/msisdn";
 import { createOrderSchema, type CreateOrderInput } from "@/lib/validation";
-import { MOBILE_METHODS, type CheckoutOptionsDTO, type MobileMethod, type OrderStatusDTO, type PaymentMethod, type ProductDTO } from "@/types";
+import type { CheckoutOptionsDTO, MobileMethod, OrderStatusDTO, PaymentMethod, ProductDTO } from "@/types";
 import type { MapAddress, MapPoint } from "./DeliveryMap";
 import { DEFAULT_PRICING, deliveryFee } from "@/lib/delivery";
 import styles from "./Checkout.module.css";
@@ -30,9 +30,20 @@ import confirm from "./Confirmation.module.css";
 
 const DeliveryMap = dynamic(() => import("./DeliveryMap").then((m) => m.DeliveryMap), { ssr: false });
 
-const isMobile = (m: PaymentMethod | null): m is MobileMethod => !!m && (MOBILE_METHODS as readonly PaymentMethod[]).includes(m);
+const MOBILE: readonly PaymentMethod[] = ["mpesa", "emola", "mkesh"];
+const isMobile = (m: PaymentMethod | null): m is MobileMethod => !!m && MOBILE.includes(m);
+const METHOD_ICON: Record<PaymentMethod, IconName> = {
+  card: "card",
+  paypal: "card",
+  mpesa: "device",
+  emola: "device",
+  mkesh: "device",
+  transfer: "bank",
+  cod: "cash",
+  test: "check",
+};
 
-type Phase = "form" | "pending" | "success" | "failed";
+type Phase = "form" | "processing" | "pending" | "success" | "failed";
 
 /** EN: Digits → "84 123 4567" while typing (design). PT: Dígitos → "84 123 4567" ao escrever. */
 function formatPhone(value: string): string {
@@ -43,10 +54,10 @@ function formatPhone(value: string): string {
 }
 
 /**
- * EN: Checkout — design "Checkout". The shop takes M-Pesa only (owner's decision, 15-12-2026): the method comes
- *     already chosen and the customer confirms with the PIN on the phone.
- * PT: Checkout — a loja só aceita M-Pesa (decisão da dona, 15-12-2026): o método vem escolhido e a cliente confirma
- *     com o PIN no telemóvel.
+ * EN: Checkout — design "Checkout · 6 métodos de pagamento". Card details are validated here only to match the
+ *     design; they are NEVER sent to our server (phase 6 swaps the fields for the gateway's secure fields).
+ * PT: Checkout — design "Checkout · 6 métodos de pagamento". Os dados do cartão só são validados aqui para seguir o
+ *     design; NUNCA são enviados ao nosso servidor (na fase 6 são trocados pelos campos seguros do gateway).
  */
 /**
  * EN: "Reservar esta peça" (design V3-Checkout-Reserva): the same checkout with one piece, no delivery and no voucher;
@@ -130,21 +141,27 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [phone, setPhone] = useState("");
   const [touched, setTouched] = useState(false);
+  const [card, setCard] = useState({ number: "", exp: "", cvc: "", name: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [changeFor, setChangeFor] = useState("");
   const [discountCode, setDiscountCode] = useState("");
   // EN: Voucher checked by "Aplicar" (the order checks it again). PT: Voucher verificado em "Aplicar" (a encomenda verifica de novo).
   const [voucher, setVoucher] = useState<{ code: string; amount: number; stacks: boolean } | null>(null);
   const [voucherMsg, setVoucherMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   useEffect(() => {
-    api.checkoutOptions(locale).then(setOptions).catch(() => setOptions({ methods: [], pickupStores: [], zones: [], pricing: DEFAULT_PRICING, delivery: false, level: null, levelDisplay: "plain", vouchers: false, myVouchers: [], loyalty: { on: true, mtPerPoint: MT_PER_POINT, stack: false, onReservations: true } }));
+    api
+      .checkoutOptions(locale)
+      .then((o) => {
+        setOptions(o);
+        // EN: Only one method switched on in Gestão → Pagamentos: it comes chosen. PT: Um só método ligado: vem escolhido.
+        if (o.methods.length === 1 && o.methods[0] !== "cod") setMethod(o.methods[0]);
+      })
+      .catch(() => setOptions({ methods: [], pickupStores: [], zones: [], pricing: DEFAULT_PRICING, delivery: false, level: null, levelDisplay: "plain", vouchers: false, myVouchers: [], loyalty: { on: true, mtPerPoint: MT_PER_POINT, stack: false, onReservations: true } }));
   }, [locale]);
-  // EN: Only one method (M-Pesa): it comes chosen. PT: Um só método (M-Pesa): vem escolhido.
-  const onlyMethod = options?.methods.length === 1 ? options.methods[0] : null;
-  useEffect(() => {
-    if (onlyMethod) setMethod((m) => m ?? onlyMethod);
-  }, [onlyMethod]);
 
   // ── Totals / Totais ──
   const priceOf = (slug: string) => {
@@ -226,21 +243,43 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
   const detected = methodFromMsisdn(digits);
   const phoneValid = !!normalizeMsisdn(digits);
   let phoneError = "";
+  let switchTo: MobileMethod | null = null;
   if (isMobile(method) && (touched || digits.length >= 9)) {
     if (!digits.length) phoneError = c.phone.empty;
     else if (!phoneValid) phoneError = c.phone.invalid;
-    else if (detected && detected !== method) phoneError = t(c.phone.mismatch, { operator: OPERATOR_NAMES[detected] });
+    else if (detected && detected !== method) {
+      phoneError = t(c.phone.mismatch, { operator: OPERATOR_NAMES[detected], method: c.methods[detected].name });
+      if (options?.methods.includes(detected)) switchTo = detected;
+    }
   }
 
-  const methodReady = isMobile(method) && phoneValid && detected === method;
+  const cardDigits = card.number.replace(/\D/g, "");
+  const cardBrand = /^4/.test(cardDigits) ? "Visa" : /^(5[1-5]|2[2-7])/.test(cardDigits) ? "Mastercard" : "";
+  const cardOk =
+    cardDigits.length === 16 && /^(0[1-9]|1[0-2])\/\d{2}$/.test(card.exp) && /^\d{3}$/.test(card.cvc) && card.name.trim().length > 2;
+
+  const methodReady =
+    method === "card"
+      ? cardOk
+      : isMobile(method)
+        ? phoneValid && detected === method
+        : method === "transfer"
+          ? !!file
+          : method === "cod" || method === "paypal" || method === "test";
   const payLabel = !method
     ? c.chooseMethod
-    : reserve
+    : reserve && method !== "transfer"
       ? t(r.pay, { total: totalLabel })
-      : t(c.payWith, { total: totalLabel, method: c.methods[method].name });
+      : method === "card"
+      ? t(c.payCard, { total: totalLabel })
+      : method === "transfer"
+        ? c.sendProof
+        : method === "cod" || method === "test"
+          ? c.confirmOrder
+          : t(c.payWith, { total: totalLabel, method: c.methods[method].name });
 
-  // EN: Paid: a reservation opens its confirmation, a purchase shows the success state.
-  // PT: Pago: a reserva abre a sua confirmação, a compra mostra o estado de sucesso.
+  // EN: Paid (or proof sent): a reservation opens its confirmation, a purchase shows the success state.
+  // PT: Pago (ou comprovativo enviado): a reserva abre a sua confirmação, a compra mostra o estado de sucesso.
   const finish = useRef<(o: OrderStatusDTO) => void>(() => undefined);
   finish.current = (o: OrderStatusDTO) => {
     if (o.reservationToken) {
@@ -296,8 +335,15 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
   }, [phase, order?.paymentExpiresAt]);
 
   function buildInput(): CreateOrderInput | null {
-    if (method !== "mpesa") return null;
-    const payment = { method, msisdn: digits };
+    if (!method) return null;
+    const payment =
+      method === "card" || method === "paypal" || method === "test"
+        ? { method }
+        : isMobile(method)
+          ? { method, msisdn: digits }
+          : method === "transfer"
+            ? { method }
+            : { method, changeFor: changeFor || undefined };
     const input = {
       locale,
       lines,
@@ -329,19 +375,24 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
       setError(c.whatsappInvalid);
       return;
     }
-    if (!methodReady) return;
+    if (!methodReady) {
+      if (method === "card") setError(dict.errors.cardInvalid);
+      if (method === "transfer") setError(dict.errors.fileMissing);
+      return;
+    }
     const input = buildInput();
     if (!input) return;
 
     setSubmitting(true);
     try {
-      const created = await api.createOrder(input);
+      let created = await api.createOrder(input);
+      if (method === "transfer" && file) created = await api.uploadTransferProof(created.id, file);
       setOrder(created);
 
-      if (created.paymentStatus === "paid") {
+      if (created.paymentStatus === "paid" || method === "transfer" || method === "cod") {
         finish.current(created);
       } else if (created.paymentStatus === "pending") {
-        setPhase("pending");
+        setPhase(method === "card" || method === "paypal" ? "processing" : "pending");
         follow(created);
       } else {
         setPhase("failed");
@@ -357,10 +408,17 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
     stopPolling();
     if (order && order.paymentStatus === "pending") await api.cancelOrderPayment(order.id).catch(() => undefined);
     setOrder(null);
-    setMethod(onlyMethod);
+    setMethod(options?.methods.length === 1 && options.methods[0] !== "cod" ? options.methods[0] : null);
     setPhone("");
     setTouched(false);
     setPhase("form");
+  }
+
+  function copy(value: string) {
+    navigator.clipboard?.writeText(value).then(() => {
+      setCopied(value);
+      setTimeout(() => setCopied(null), 2000);
+    });
   }
 
   // ── Render ──
@@ -378,7 +436,7 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
   }
 
   // EN: "Confirmação" of design V3 takes the whole page. PT: A confirmação do V3 ocupa a página toda.
-  if (phase === "success" && order) return <SuccessState order={order} />;
+  if (phase === "success" && order) return <SuccessState order={order} totalLabel={totalLabel} hasProof={!!file} />;
 
   const stepIndex = 3;
   const methodName = order ? c.methods[order.paymentMethod].name : method ? c.methods[method].name : "";
@@ -589,27 +647,95 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
                   <span className={styles.num}>3.</span> {reserve ? r.payTitle : c.payment}
                 </legend>
                 <div role="radiogroup" aria-label={c.methodGroup} className={styles.methods}>
-                  {options.methods.map((m) => {
-                    const on = method === m;
+                  {options.methods.filter((m) => !reserve || m !== "cod").map((m) => {
+                    const disabled = m === "cod" && delivery !== "delivery";
+                    const on = method === m && !disabled;
                     return (
                       <div key={m} className={`${styles.method} ${on ? styles.methodOn : ""}`}>
-                        <label className={styles.methodHead}>
+                        <label className={styles.methodHead} style={{ opacity: disabled ? 0.55 : 1 }}>
                           <input
                             type="radio"
                             name="method"
                             checked={on}
+                            disabled={disabled}
                             onChange={() => {
                               setMethod(m);
                               setTouched(false);
                             }}
                           />
-                          <Icon name="device" />
+                          <Icon name={METHOD_ICON[m]} />
                           <span className={styles.optionText}>
                             <span className={styles.methodTitle}>{c.methods[m].title}</span>
-                            <span className={styles.optionSub}>{c.methods[m].sub}</span>
+                            <span className={styles.optionSub}>{disabled ? c.codOnlyDelivery : c.methods[m].sub}</span>
                           </span>
                           <MethodLogo method={m} />
                         </label>
+
+                        {on && m === "card" && (
+                          <div className={styles.methodBody}>
+                            <label className={styles.field}>
+                              {c.card.number}
+                              <span className={styles.cardNumber}>
+                                <input
+                                  className={styles.input}
+                                  inputMode="numeric"
+                                  autoComplete="cc-number"
+                                  placeholder="0000 0000 0000 0000"
+                                  value={cardDigits.slice(0, 16).replace(/(\d{4})(?=\d)/g, "$1 ")}
+                                  onChange={(e) => setCard({ ...card, number: e.target.value })}
+                                />
+                                <span className={styles.brand}>{cardBrand}</span>
+                              </span>
+                            </label>
+                            <div className={styles.two}>
+                              <label className={styles.field}>
+                                {c.card.expiry}
+                                <input
+                                  className={styles.input}
+                                  inputMode="numeric"
+                                  autoComplete="cc-exp"
+                                  placeholder={c.card.expiryPlaceholder}
+                                  value={card.exp}
+                                  onChange={(e) => {
+                                    let v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                                    if (v.length > 2) v = `${v.slice(0, 2)}/${v.slice(2)}`;
+                                    setCard({ ...card, exp: v });
+                                  }}
+                                />
+                              </label>
+                              <label className={styles.field}>
+                                <span className={styles.fieldHead}>
+                                  {c.card.cvc}
+                                  <span className={styles.help} title={c.card.cvcHelp} aria-label={c.card.cvcHelp}>
+                                    ?
+                                  </span>
+                                </span>
+                                <input
+                                  className={styles.input}
+                                  inputMode="numeric"
+                                  autoComplete="cc-csc"
+                                  placeholder={c.card.cvcPlaceholder}
+                                  value={card.cvc}
+                                  onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, "").slice(0, 3) })}
+                                />
+                              </label>
+                            </div>
+                            <label className={styles.field}>
+                              {c.card.name}
+                              <input
+                                className={styles.input}
+                                autoComplete="cc-name"
+                                placeholder={c.card.namePlaceholder}
+                                value={card.name}
+                                onChange={(e) => setCard({ ...card, name: e.target.value })}
+                              />
+                            </label>
+                            <div className={styles.note}>
+                              <Icon name="lock" size={18} />
+                              <span>{c.card.note}</span>
+                            </div>
+                          </div>
+                        )}
 
                         {on && isMobile(m) && (
                           <div className={styles.methodBody}>
@@ -639,6 +765,11 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
                                   <span className={styles.grow}>
                                     <strong>{c.phone.errorPrefix}</strong> {phoneError}
                                   </span>
+                                  {switchTo && (
+                                    <button type="button" className={styles.switch} onClick={() => setMethod(switchTo)}>
+                                      {t(c.phone.switchTo, { method: c.methods[switchTo].name })}
+                                    </button>
+                                  )}
                                 </div>
                               ) : (
                                 <span id="tel-help" className={styles.optionSub}>
@@ -652,6 +783,66 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
                                 <RichText text={c.pinNotice} />
                               </span>
                             </div>
+                          </div>
+                        )}
+
+                        {on && m === "transfer" && (
+                          <div className={styles.methodBody}>
+                            <dl className={styles.bank}>
+                              {[
+                                [c.transfer.bank, c.transfer.bankValue, false],
+                                [c.transfer.holder, c.transfer.holderValue, false],
+                                [c.transfer.nib, c.transfer.nibValue, true],
+                                [c.transfer.reference, c.transfer.referenceValue, false],
+                                [c.transfer.amount, totalLabel, false],
+                              ].map(([label, value, copyable]) => (
+                                <div key={label as string} className={styles.bankRow}>
+                                  <dt>{label}</dt>
+                                  <dd>{value}</dd>
+                                  {copyable && (
+                                    <button type="button" className={styles.copy} onClick={() => copy(value as string)}>
+                                      {copied === value ? c.transfer.copied : c.transfer.copy}
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </dl>
+                            <label className={styles.field}>
+                              {c.transfer.proof}
+                              <span className={styles.upload}>
+                                <Icon name="upload" />
+                                <span className={styles.optionText}>
+                                  <span className={styles.optionTitle}>{file?.name ?? c.transfer.chooseFile}</span>
+                                  <span className={styles.optionSub}>{c.transfer.fileHint}</span>
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/*,application/pdf"
+                                  className={styles.fileInput}
+                                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                                />
+                              </span>
+                            </label>
+                            <span className={styles.optionSub}>{c.transfer.note}</span>
+                          </div>
+                        )}
+
+                        {on && m === "cod" && (
+                          <div className={styles.methodBody}>
+                            <span className={styles.codText}>
+                              <RichText text={t(c.cod.body, { total: totalLabel })} />
+                            </span>
+                            <label className={styles.field}>
+                              {c.cod.change}
+                              <span className={styles.hintBlock}>{c.cod.changeHint}</span>
+                              <input
+                                className={styles.input}
+                                inputMode="numeric"
+                                placeholder={c.cod.changePlaceholder}
+                                value={changeFor}
+                                onChange={(e) => setChangeFor(e.target.value)}
+                              />
+                            </label>
                           </div>
                         )}
                       </div>
@@ -679,6 +870,19 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
                 </Link>
               </fieldset>
             </form>
+          )}
+
+          {phase === "processing" && (
+            <div role="status" aria-live="polite" className={`${styles.stateBox} ${styles.stateNeutral}`}>
+              <span className={styles.stateTag}>
+                <Icon name="clock" size={18} />
+                {c.processing.tag}
+              </span>
+              <h1 className={styles.stateTitle}>
+                <RichText text={c.processing.title} />
+              </h1>
+              <p className={styles.stateBody}>{c.processing.body}</p>
+            </div>
           )}
 
           {phase === "pending" && order && (
@@ -737,7 +941,11 @@ export function CheckoutView({ reserve }: { reserve?: ReserveInfo } = {}) {
                   {order.paymentStatus === "expired" ? dict.checkout.failed.expiredTitle : dict.checkout.failed.declinedTitle}
                 </h1>
                 <p className={styles.stateBody}>
-                  {order.paymentStatus === "expired" ? dict.checkout.failed.expiredBody : dict.checkout.failed.declinedMobile}
+                  {order.paymentStatus === "expired"
+                    ? dict.checkout.failed.expiredBody
+                    : order.paymentMethod === "card"
+                      ? dict.checkout.failed.declinedCard
+                      : dict.checkout.failed.declinedMobile}
                 </p>
               </div>
               <div className={styles.row}>
@@ -968,6 +1176,21 @@ function ReservePiece({ reserve }: { reserve: ReserveInfo }) {
 }
 
 function MethodLogo({ method }: { method: PaymentMethod }) {
+  if (method === "card") {
+    return (
+      <span className={styles.logos}>
+        <span role="img" aria-label="Visa" className={styles.visa}>
+          VISA
+        </span>
+        <span role="img" aria-label="Mastercard" className={styles.mastercard}>
+          <svg width="29" height="19" viewBox="0 0 34 22" aria-hidden="true">
+            <circle cx="12" cy="11" r="9" fill="#EB001B" />
+            <circle cx="22" cy="11" r="9" fill="#F79E1B" fillOpacity="0.9" />
+          </svg>
+        </span>
+      </span>
+    );
+  }
   if (!isMobile(method)) return <span className={styles.logos} />;
   return (
     <span className={styles.logos}>
@@ -980,32 +1203,37 @@ function MethodLogo({ method }: { method: PaymentMethod }) {
 }
 
 /** EN: "Obrigada. A sua encomenda foi registada." with the design's three variants. PT: Três variantes do design. */
-function SuccessState({ order }: { order: OrderStatusDTO }) {
+function SuccessState({ order, totalLabel, hasProof }: { order: OrderStatusDTO; totalLabel: string; hasProof: boolean }) {
   const { dict, locale, href } = useI18n();
   const k = dict.checkout.confirmation;
   const { customer } = useCustomer();
+  const m = order.paymentMethod;
+  const transfer = m === "transfer";
   const date = new Intl.DateTimeFormat(locale === "pt" ? "pt-PT" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Maputo" }).format(new Date(order.createdAt));
   const store = Number(order.pickupStore?.code ?? "2");
   const rows: [IconName, string][] = [];
+  if (transfer) rows.push(["clock", hasProof ? k.transferProof : k.transferMissing]);
   // EN: Only the channels the customer gave (design V3: "… por WhatsApp para +258 84 ••• 4567"). PT: Só os canais dados.
   if (order.receiptTo.whatsapp) rows.push(["whatsapp", t(k.receiptPhone, { phone: order.receiptTo.whatsapp })]);
   else if (order.receiptTo.email) rows.push(["mail", k.receiptEmail]);
   if (order.fulfillmentType === "pickup") rows.push(["store", t(k.pickup, { store, code: order.deliveryCode ?? "—" })]);
   else rows.push(["truck", t(k.delivery, { code: order.deliveryCode ?? "—" })]);
+  if (m === "cod") rows.push(["cash", t(k.cod, { total: totalLabel })]);
   if (order.points && order.points.earned > 0) rows.push(["sparkle", t(k.points, { earned: order.points.earned, year: order.points.year, level: order.points.level })]);
   rows.push(["return", dict.product.finalSale]);
+  const tone = transfer ? "warn" : undefined;
 
   return (
     <div className={`page-x`}>
       <div role="status" className={confirm.wrap}>
-        <span className={confirm.state}>
-          <Icon name="check" size={16} />
-          {k.confirmed}
+        <span className={confirm.state} data-tone={tone}>
+          <Icon name={tone ? "clock" : "check"} size={16} />
+          {transfer ? (hasProof ? k.validating : k.proofMissing) : k.confirmed}
         </span>
         <h1 className={confirm.title}>
           {t(k.title, { name: order.firstName })}
           <br />
-          <em>{k.sub}</em>
+          <em>{transfer ? k.subRegistered : k.sub}</em>
         </h1>
         <span className={confirm.meta}>
           <RichText text={t(dict.reservation.number, { number: order.number, date })} />

@@ -198,17 +198,9 @@ export interface CartLine {
 }
 
 // ── Payments / Pagamentos ────────────────────────────────────────────
-/**
- * EN: Every method the database knows (old orders keep theirs). The shop only offers SHOP_PAYMENT_METHODS.
- * PT: Todos os métodos que a base de dados conhece (as encomendas antigas mantêm o seu). A loja só oferece os da lista abaixo.
- */
+/** EN: The six methods in the design, in checkout order. PT: Os seis métodos do design, pela ordem do checkout. */
 export const PAYMENT_METHODS = ["card", "paypal", "mpesa", "emola", "mkesh", "transfer", "cod", "test"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-
-/** EN: The shop takes M-Pesa only (owner's decision, 15-12-2026). PT: A loja só aceita M-Pesa (decisão da dona, 15-12-2026). */
-export const SHOP_PAYMENT_METHODS = ["mpesa"] as const satisfies readonly PaymentMethod[];
-export type ShopPaymentMethod = (typeof SHOP_PAYMENT_METHODS)[number];
-export const isShopMethod = (m: string): m is ShopPaymentMethod => (SHOP_PAYMENT_METHODS as readonly string[]).includes(m);
 
 /** EN: Mobile money: the customer confirms with a PIN on the phone. PT: Dinheiro móvel: confirma com PIN no telemóvel. */
 export const MOBILE_METHODS = ["mpesa", "emola", "mkesh"] as const satisfies readonly PaymentMethod[];

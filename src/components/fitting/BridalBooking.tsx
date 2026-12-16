@@ -19,7 +19,7 @@ import styles from "./Bridal.module.css";
 /**
  * EN: "Agendar prova de noiva" of design V3: 1. dresses (with favourites, collection tabs and code search) · 2. package
  *     and extra dresses · 3. day and time · 4. details · 5. payment with the Eterna Bridal terms; summary on the side.
- *     After paying, the page waits for the M-Pesa PIN confirmation and shows the booked fitting.
+ *     After paying, the page waits for the confirmation (mobile money PIN or card) and shows the booked fitting.
  * PT: "Agendar prova de noiva" do V3: 1. vestidos · 2. pacote e vestidos extra · 3. dia e hora · 4. dados ·
  *     5. pagamento com os termos da Eterna Bridal; resumo ao lado. Depois de pagar, a página espera pela confirmação.
  */
@@ -33,7 +33,7 @@ interface Pkg {
   includes: string;
   soon: boolean;
 }
-type Method = "mpesa"; // EN: M-Pesa only (15-12-2026). PT: Só M-Pesa.
+type Method = "card" | "mpesa" | "emola" | "mkesh" | "test";
 
 export function BridalBooking(props: {
   settings: {
@@ -92,7 +92,7 @@ export function BridalBooking(props: {
     .filter((d) => !q || d.code.toLowerCase().includes(q))
     // EN: Favourites first. PT: Favoritos primeiro.
     .sort((x, y) => Number(favorites.includes(y.slug)) - Number(favorites.includes(x.slug)));
-  const mobile = method === "mpesa";
+  const mobile = method === "mpesa" || method === "emola" || method === "mkesh";
   const digits = normalizeMsisdn(msisdn);
   const numberOk = !mobile || (!!digits && methodFromMsisdn(digits) === method);
   const ready = !!pkg && chosen.length > 0 && chosen.length <= max && !!date && !!time && name.trim().length >= 2 && !!normalizeMsisdn(phone) && !!method && numberOk;

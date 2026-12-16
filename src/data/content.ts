@@ -74,7 +74,7 @@ export const homeSections: SectionSeed[] = [
       // PT: fixed = por cima do cabeçalho, sai ao descer · auto = sobre a página, esconde ao descer e volta ao subir · off.
       mode: "fixed",
       messages: [
-        L("Pagamento por M-Pesa", "Payment by M-Pesa"),
+        L("Cartão, M-Pesa, e-Mola ou mKesh", "Card, M-Pesa, e-Mola or mKesh"),
         L("Glória Mall · loja e showroom Bridal", "Glória Mall · store and Bridal showroom"),
         L("WhatsApp +258 84 073 3688", "WhatsApp +258 84 073 3688"),
       ],
@@ -195,7 +195,7 @@ export const homeSections: SectionSeed[] = [
           { title: L("Seleccione o pacote", "Select the package"), body: L("Satin, Silk ou Cashmere: até 3, 5 ou 6 vestidos, de 1 a 3 horas.", "Satin, Silk or Cashmere: up to 3, 5 or 6 dresses, from 1 to 3 hours.") },
           { title: L("Escolha a data e hora", "Choose the date and time"), body: L("Marque online ou pelo WhatsApp. Atendemos uma noiva de cada vez.", "Book online or on WhatsApp. We see one bride at a time.") },
           { title: L("Introduza os seus dados", "Enter your details"), body: L("Nome, telefone e a data do casamento.", "Name, phone and wedding date.") },
-          { title: L("Efectue o pagamento", "Make the payment"), body: L("Por M-Pesa. O valor desconta no vestido se o comprar em 30 dias.", "By M-Pesa. The amount is deducted from the dress if you buy it within 30 days.") },
+          { title: L("Efectue o pagamento", "Make the payment"), body: L("Por M-Pesa, e-Mola ou cartão. O valor desconta no vestido se o comprar em 30 dias.", "By M-Pesa, e-Mola or card. The amount is deducted from the dress if you buy it within 30 days.") },
           { title: L("Viva a experiência Eterna", "Live the Eterna experience"), body: L("No showroom privativo do Glória Mall, com toda a atenção para si.", "In the private showroom at Glória Mall, with all our attention on you.") },
         ],
       },

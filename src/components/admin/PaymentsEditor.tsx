@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { savePaymentsAction, type SettingsResult } from "@/app/gestao/actions/settings";
 import { Icon } from "@/components/ui/Icon";
-import type { ShopPaymentMethod } from "@/types";
+import type { PaymentMethod } from "@/types";
 import s from "./admin.module.css";
 import mob from "./Mobile.module.css";
 
@@ -13,14 +13,22 @@ import mob from "./Mobile.module.css";
  * PT: Interruptores dos métodos, quem recebe avisos e quando. As chaves das operadoras nunca aparecem aqui.
  */
 
-// EN: The shop takes M-Pesa only (owner's decision, 15-12-2026). PT: A loja só aceita M-Pesa (decisão da dona, 15-12-2026).
-const INFO: Record<ShopPaymentMethod, [string, string]> = {
+const INFO: Record<PaymentMethod, [string, string]> = {
+  card: ["Cartão Visa e Mastercard", "Débito e crédito, com 3-D Secure"],
+  paypal: ["PayPal", "Conta PayPal da cliente"],
   mpesa: ["M-Pesa", "Vodacom · números 84 e 85"],
+  emola: ["e-Mola", "Movitel · números 86 e 87"],
+  mkesh: ["mKesh", "Tmcel · números 82 e 83"],
+  transfer: ["Transferência bancária", "Com upload do comprovativo"],
+  cod: ["Pagamento na entrega", "Dinheiro, só com entrega ao domicílio"],
+  test: ["Pagamento de teste", "Só para demonstração — desligue antes de abrir ao público"],
 };
 const ENV = { production: ["Em produção", "ok"], test: ["Modo de teste", "warn"], unconfigured: ["Por configurar", ""] } as const;
 const EVENTS = {
   newPaidOrder: "Há uma nova compra paga",
   pendingOver10Min: "Um pagamento está pendente há mais de 10 minutos",
+  transferProof: "Chega um comprovativo de transferência",
+  cashOnDelivery: "Uma encomenda é paga na entrega",
   customerConfirmed: "A cliente confirma a recepção",
 } as const;
 type Events = Record<keyof typeof EVENTS, boolean>;
@@ -34,7 +42,7 @@ interface Recipient {
 }
 
 export function PaymentsEditor(props: {
-  methods: { method: ShopPaymentMethod; enabled: boolean; environment: keyof typeof ENV; note: string }[];
+  methods: { method: PaymentMethod; enabled: boolean; environment: keyof typeof ENV; note: string }[];
   recipients: Recipient[];
   staff: { id: string; name: string; role: string }[];
   stores: { id: string; code: string }[];

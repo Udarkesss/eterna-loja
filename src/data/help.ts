@@ -64,8 +64,8 @@ export const HOW_TO_BUY: HelpSection[] = [
     title: L("Pagamento", "Payment"),
     paragraphs: [
       L(
-        "Pagamento por M-Pesa. Introduza o PIN no seu telemóvel quando receber o pedido: o site nunca o pede.",
-        "Payment by M-Pesa. Enter your PIN on your phone when the request arrives: the site never asks for it.",
+        "Cartão Visa ou Mastercard, PayPal, M-Pesa, e-Mola, mKesh ou transferência bancária. Nos pagamentos por telemóvel, introduza o PIN no seu telemóvel: o site nunca o pede.",
+        "Visa or Mastercard, PayPal, M-Pesa, e-Mola, mKesh or bank transfer. For mobile payments, enter your PIN on your phone: the site never asks for it.",
       ),
     ],
   },

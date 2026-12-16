@@ -1,4 +1,4 @@
-import type { Localized, ShopPaymentMethod } from "@/types";
+import type { Localized, PaymentMethod } from "@/types";
 import { FITTING_SETTINGS_DEFAULT } from "./fittings";
 
 /**
@@ -92,9 +92,17 @@ export const infoPages = ["tamanhos", "trocas-devolucoes", "reservas", "pagament
 /** EN: Legal pages linked from the checkout (not in the footer). PT: Páginas legais ligadas no checkout. */
 export const legalPages = ["termos", "privacidade"] as const;
 
-/** EN: Payment methods (Gestão · Pagamentos): M-Pesa only (owner's decision, 15-12-2026). PT: Só M-Pesa. */
-export const paymentMethodSeeds: { method: ShopPaymentMethod; environment: "production" | "test" | "unconfigured"; note: string }[] = [
-  { method: "mpesa", environment: "test", note: "API C2B da Vodacom" },
+/** EN: Payment methods (Gestão · 10). All enabled in development, as in the checkout design. */
+/** EN: `enabled`: for now only M-Pesa (owner, 15-12-2026). PT: `enabled`: por agora só o M-Pesa (dona, 15-12-2026). */
+export const paymentMethodSeeds: { method: PaymentMethod; enabled: boolean; environment: "production" | "test" | "unconfigured"; note: string }[] = [
+  { method: "card", enabled: false, environment: "unconfigured", note: "[Banco ou gateway a escolher]" },
+  { method: "paypal", enabled: false, environment: "test", note: "Simulado · precisa de conta PayPal Business" },
+  { method: "mpesa", enabled: true, environment: "test", note: "API C2B da Vodacom" },
+  { method: "emola", enabled: false, environment: "test", note: "Contrato de comerciante Movitel" },
+  { method: "mkesh", enabled: false, environment: "unconfigured", note: "Contrato de comerciante Tmcel" },
+  { method: "transfer", enabled: false, environment: "production", note: "Validação manual no painel" },
+  { method: "cod", enabled: false, environment: "production", note: "Limite por encomenda: [valor]" },
+  { method: "test", enabled: false, environment: "test", note: "Só para demonstração · remover antes de abrir" },
 ];
 
 /** EN: Delivery zones (Gestão · 4). Fees are still "[valor]" in the design → null. PT: Taxas ainda por definir → null. */
@@ -167,6 +175,8 @@ export const settingSeeds: Record<string, unknown> = {
   "notifications.events": {
     newPaidOrder: true,
     pendingOver10Min: true,
+    transferProof: true,
+    cashOnDelivery: true,
     customerConfirmed: false,
   },
   "payments.mobileTimeoutSeconds": 90,
