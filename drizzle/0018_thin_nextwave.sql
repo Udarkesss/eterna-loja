@@ -1,0 +1,1 @@
+ALTER TABLE "order_lines" ADD COLUMN "on_sale" boolean DEFAULT false NOT NULL;

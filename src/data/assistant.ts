@@ -406,8 +406,8 @@ export interface ChatCard {
   slug: string;
   href: string;
   title: string;
-  price: string;
-  was: string | null;
+  /** EN: Sizes in stock and colours, never a price (owner 2026-12-17). PT: Tamanhos e cores, nunca o preço. */
+  meta: string;
   image: string | null;
 }
 

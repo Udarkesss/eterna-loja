@@ -81,7 +81,7 @@ export async function createBridalBooking(input: BridalBookingInput & { phone: s
   const chosen = input.productSlugs.map((slug) => rows.find((r) => r.slug === slug)).filter((r): r is NonNullable<typeof r> => !!r);
   const privee = (await db.query.categories.findFirst({ where: (c, { eq: e }) => e(c.slug, "eterna-privee") }))?.id;
   const kind = privee && chosen.some((p) => p.collectionId === privee) ? "bride_privee" : "bride_white";
-  const notes = [input.weddingDate ? `Casamento: ${input.weddingDate}` : "", input.email ? `E-mail: ${input.email}` : "", input.notes ?? ""].filter(Boolean).join(" · ");
+  const notes = [input.dressSize ? `Tamanho: ${input.dressSize}` : "", input.weddingDate ? `Casamento: ${input.weddingDate}` : "", input.email ? `E-mail: ${input.email}` : "", input.notes ?? ""].filter(Boolean).join(" · ");
 
   const [row] = await db
     .insert(fittings)

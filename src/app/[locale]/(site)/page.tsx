@@ -15,7 +15,7 @@ import { contactsView } from "@/server/contacts";
 import { getFraming } from "@/server/framing";
 import { activeSeason } from "@/server/seasons";
 import { siteCampaign } from "@/server/campaigns";
-import { activeCollection, activeCollections, findCategory, listProducts, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
+import { activeCollection, activeCollections, findCategory, listProducts, pastCatalogues, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
 import { cardPriceVisible, getOccasionTiles, getPageSections, listStores } from "@/server/content";
 
 /**
@@ -123,6 +123,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- EN: content editor data. PT: dados do editor.
   const lineData = await seasonLines(((colecao?.lines as any[]) ?? []));
   const pieceCount = (await seasonPieces).length;
+  const catalogues = await pastCatalogues(locale);
   const hero = data("hero") as (HeroV3Data & { parallax?: boolean; parallaxIntensity?: number; progress?: boolean; reveal?: boolean }) | undefined;
   // EN: "Slides" or "Vídeo", chosen in Gestão; slides switched off are left out. PT: Slides desligados ficam de fora.
   const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean; slidesSeconds?: number }) => {
@@ -150,7 +151,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster) }} locale={locale} />,
     acessorios: (d) => <Acessorios data={d} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
-    sobre: (d) => <Sobre data={d} social={contacts.social} />,
+    sobre: (d) => <Sobre data={d} social={contacts.social} catalogues={catalogues} locale={locale} />,
     contactos: (d) => <Contactos data={d} stores={stores} contacts={contacts} locale={locale} />,
   };
   /* eslint-enable @typescript-eslint/no-explicit-any */

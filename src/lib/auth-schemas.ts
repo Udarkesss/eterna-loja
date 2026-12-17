@@ -70,6 +70,7 @@ export const bridalBookingSchema = z.object({
   email: z.union([z.string().trim().email().max(150), z.literal("")]).optional(),
   phone: phoneSchema,
   weddingDate: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal("")]).optional(),
+  dressSize: z.enum(["XS", "S", "M", "L", "XL", "XXL", "XXXL"]).optional(),
   notes: z.string().trim().max(500).optional(),
   method: z.enum(["card", "mpesa", "emola", "mkesh", "test"]),
   msisdn: z.string().max(20).optional(),

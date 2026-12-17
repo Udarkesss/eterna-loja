@@ -23,7 +23,9 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   if (reservar && v) {
     const product = await findProduct(reservar, locale);
     const variant = product?.variants.find((x) => x.id === v && x.stock > 0);
-    if (product && variant) {
+    // EN: Pieces on sale cannot be reserved: plain checkout. PT: Peças em saldo não se reservam: checkout normal.
+    const onSale = !!product && product.salePrice != null && product.salePrice < product.price;
+    if (product && variant && !onSale) {
       const s = await reservationSettings();
       const days = isBridalStore(variant.store?.code) ? s.bridalDays : s.days;
       const end = endOfDayIn(days);

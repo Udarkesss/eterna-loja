@@ -687,7 +687,7 @@ export function AssistantEditor(props: { settings: AssistantSettings; stats: Sta
                             />
                           </span>
                           {p.title}
-                          <b style={{ fontWeight: 500 }}>{p.price}</b>
+                          <b style={{ fontWeight: 500 }}>{p.meta}</b>
                         </label>
                       );
                     })}

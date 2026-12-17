@@ -157,6 +157,8 @@ export interface ProductDTO {
   isNew: boolean;
   /** EN: Wedding dress ("Pode ir a prova"). PT: Vestido de noiva. */
   bridal: boolean;
+  /** EN: Under Acessórios (shoes, bags, jewellery…): square photo frame. PT: Debaixo de Acessórios: moldura quadrada. */
+  accessory: boolean;
   type: CategorySummary | null; // "Vestido midi"
   collection: CategorySummary | null; // "Beyond Time"
   occasions: CategorySummary[]; // "Convidada", "Gala"

@@ -382,14 +382,9 @@
   font-size: 13px;
   line-height: 17px;
 }
-.cardPrice {
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
-  gap: 6px;
-}
-.cardPrice s {
-  font-weight: 400;
+.cardMeta {
+  font-size: 12px;
+  line-height: 16px;
   color: var(--muted, #777);
 }
 .replies {

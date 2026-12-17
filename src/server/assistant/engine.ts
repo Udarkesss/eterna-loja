@@ -12,7 +12,7 @@ import { getContacts } from "../contacts";
 import { orders, products } from "../db/schema";
 import { reservationSettings } from "../reservations";
 import { getSetting } from "../settings";
-import { isShopQuery, namedPieces, readShopQuery, sameWord, shopAnswer, type ShopQuery } from "./shop";
+import { isShopQuery, namedPieces, readShopQuery, sameWord, shopAnswer, stockSizes, type ShopQuery } from "./shop";
 
 /**
  * EN: The assistant's answers (design V3-Chat): words that ask for a person, an order number, a piece code, then the
@@ -124,32 +124,47 @@ function codesIn(text: string) {
   return [...new Set((text.toUpperCase().match(/\b[A-Z0-9]*\d[A-Z0-9]*\b/g) ?? []).filter((x) => x.length >= 3 && !/^\d{1,2}$/.test(x) && !/^ET$/.test(x)))].slice(0, 3);
 }
 
+/**
+ * EN: What the chat says about one piece, never the price (owner 2026-12-17): wedding dresses by name and size; other
+ *     pieces by reference, colours and sizes.
+ * PT: O que o chat diz de uma peça, nunca o preço (dona 17-12-2026): vestidos de noiva pelo nome e tamanho; as outras
+ *     pela referência, cores e tamanhos.
+ */
 async function pieceAnswer(code: string, locale: Locale, withStock: boolean): Promise<Answer | null> {
   const [p] = await listProducts({ slugs: [code.toLowerCase()] }, locale);
   if (!p) return null;
+  void withStock;
+  const href = productHref(p.slug, locale);
+  const action = { label: L(locale, "Ver a peça", "See the piece"), href };
+  const sizes = stockSizes(p);
+  const unique = L(locale, " Como as nossas peças são únicas, a disponibilidade pode mudar rapidamente: confirme com a equipa ou visite-nos.", " As our pieces are unique, availability can change quickly: check with the team or visit us.");
+  if (p.bridal) {
+    return {
+      text: sizes.length
+        ? L(locale, `O vestido «${p.name}» está disponível no tamanho ${sizes.join(", ")}.`, `The "${p.name}" dress is available in size ${sizes.join(", ")}.`) + unique
+        : L(locale, `O vestido «${p.name}» não tem tamanhos disponíveis neste momento; a nossa equipa terá todo o prazer em sugerir alternativas.`, `The "${p.name}" dress has no sizes available right now; our team will be happy to suggest alternatives.`),
+      action,
+    };
+  }
   const type = p.type?.name ? ` (${p.type.name.toLowerCase()})` : "";
   const colors = p.colors.map((c) => c.name.toLowerCase());
-  const sizes = [...new Set(p.variants.filter((v) => v.stock > 0).map((v) => v.size.split("/").pop() ?? v.size))];
-  const price = p.salePrice && p.salePrice < p.price ? `${formatMZN(p.salePrice, locale)} (${L(locale, "antes", "was")} ${formatMZN(p.price, locale)})` : formatMZN(p.price, locale);
-  const href = productHref(p.slug, locale);
   if (!sizes.length)
     return {
       text: L(
         locale,
-        `O ${p.code}${type} custa ${price}, mas neste momento está esgotado. Como as nossas peças são únicas, não há reposição garantida; a nossa equipa terá todo o prazer em sugerir alternativas.`,
-        `${p.code}${type} costs ${price}, but it is sold out right now. As our pieces are unique, a restock is not guaranteed; our team will be happy to suggest alternatives.`,
+        `O ${p.code}${type} está esgotado neste momento. Como as nossas peças são únicas, não há reposição garantida; a nossa equipa terá todo o prazer em sugerir alternativas.`,
+        `${p.code}${type} is sold out right now. As our pieces are unique, a restock is not guaranteed; our team will be happy to suggest alternatives.`,
       ),
-      action: { label: L(locale, "Ver a peça", "See the piece"), href },
+      action,
     };
-  const colorLine = colors.length ? L(locale, ` Existe em ${colors.join(", ")}`, ` It comes in ${colors.join(", ")}`) : "";
-  const sizeLine = L(locale, `${colorLine ? "," : " Existe em"} tamanhos ${sizes.join(", ")}.`, `${colorLine ? "," : " Sizes"} ${sizes.join(", ")}.`);
-  const unique = L(locale, " Como as nossas peças são únicas, a disponibilidade pode mudar rapidamente: confirme com a equipa ou visite-nos.", " As our pieces are unique, availability can change quickly: check with the team or visit us.");
   return {
     text:
-      (withStock
-      ? L(locale, `O ${p.code}${type} tem em stock os tamanhos ${sizes.join(", ")}${colors.length ? `, em ${colors.join(", ")}` : ""}. Custa ${price}.`, `${p.code}${type} is in stock in ${sizes.join(", ")}${colors.length ? `, in ${colors.join(", ")}` : ""}. It costs ${price}.`)
-      : L(locale, `O ${p.code}${type} custa ${price}.${colorLine}${sizeLine}`, `${p.code}${type} costs ${price}.${colorLine}${sizeLine}`)) + unique,
-    action: { label: L(locale, "Ver a peça", "See the piece"), href },
+      L(
+        locale,
+        `O ${p.code}${type} existe${colors.length ? ` em ${colors.join(", ")}` : ""}, nos tamanhos ${sizes.join(", ")}.`,
+        `${p.code}${type} comes${colors.length ? ` in ${colors.join(", ")}` : ""}, in sizes ${sizes.join(", ")}.`,
+      ) + unique,
+    action,
   };
 }
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sizeParts, sizeRank, sortSizes } from "@/lib/sizes";
 import { BridalBooking } from "@/components/fitting/BridalBooking";
 import { getDictionary } from "@/i18n";
 import { resolveLocale } from "@/i18n/params";
@@ -47,7 +48,11 @@ export default async function FittingPage({ params, searchParams }: Props) {
         companions: settings.companions,
         requireTerms: settings.requireTerms,
       }}
-      dresses={dresses.map((p) => ({ slug: p.slug, code: p.code, collection: p.collection?.name ?? "", image: p.images[0]?.url ?? null }))}
+      dresses={dresses.map((p) => {
+        // EN: Sizes in stock, smallest first (letter only: "M", "L"). PT: Tamanhos em stock, do mais pequeno (só a letra).
+        const sizes = sortSizes([...new Set(p.variants.filter((v) => v.stock > 0).map((v) => v.size))]);
+        return { slug: p.slug, code: p.code, name: p.name, collection: p.collection?.name ?? "", image: p.images[0]?.url ?? null, sizes: [...new Set(sizes.map((s) => sizeParts(s).letter))], rank: sizes.length ? sizeRank(sizes[0]) : 99999 };
+      })}
       days={days}
       methods={FITTING_METHODS.filter((m) => methods.includes(m))}
       initialPieces={(piece ?? "").split(",").filter(Boolean).slice(0, 12)}

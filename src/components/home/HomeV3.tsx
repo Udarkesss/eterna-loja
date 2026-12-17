@@ -281,7 +281,9 @@ interface AboutData {
   socialImages: string[];
 }
 
-export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] }) {
+export type PastCatalogue = { name: string; year: number | null; imageUrl: string };
+
+export function Sobre({ data, social, catalogues = [], locale }: { data: AboutData; social: SocialLink[]; catalogues?: PastCatalogue[]; locale: Locale }) {
   const instagram = social.find((s) => s.network === "instagram")?.url ?? "#";
   return (
     <section id="sobre" className={`page-x ${styles.section} ${styles.sobre}`}>
@@ -336,6 +338,8 @@ export function Sobre({ data, social }: { data: AboutData; social: SocialLink[] 
           </div>
         </div>
       </figure>
+
+      {catalogues.length > 0 && <Catalogues items={catalogues} locale={locale} />}
 
       <div className={styles.three}>
         {data.figures.map((f) => (
@@ -399,19 +403,18 @@ export function Contactos({ data, stores, contacts, locale }: { data: ContactDat
         {data.stores.map((card) => {
           const store = stores.find((s) => s.code === card.code);
           const phone = store?.phone ?? contacts.phones[0]?.value ?? "";
-          // EN: Bridal is by appointment only: unless its own hours are switched on, it shows "By appointment" within the
-          //     shop's hours, so both cards keep the same rows (owner 2026-11-22).
-          // PT: A Bridal é só por marcação: se o horário dela estiver desligado, mostra "Por marcação" no horário da
-          //     loja, para os dois cartões terem as mesmas linhas (dona 22-11-2026).
+          // EN: Bridal is by appointment only: unless its own hours are switched on, the card says just "By appointment
+          //     only", without the shop's hours (owner 2026-12-17).
+          // PT: A Bridal é só por marcação: se o horário dela estiver desligado, o cartão diz só «Só por marcação», sem
+          //     as horas da loja (dona 17-12-2026).
           const showHours = card.showHours ?? card.action !== "fitting";
-          const shopHours = stores.find((s) => s.hours && s.code !== card.code)?.hours;
           // EN: "How to get there" opens this store on Google Maps: its own link (Gestão → Contactos) or a search for its
           //     name and address (owner 2026-11-22). PT: "Como chegar" abre esta loja no Google Maps: a ligação dela
           //     (Gestão → Contactos) ou uma pesquisa pelo nome e morada (dona 22-11-2026).
           const mapsUrl =
             card.mapsUrl ||
             (store ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${card.name.replace(/·/g, " ")} ${store.location}`.replace(/\s+/g, " "))}` : data.mapsUrl);
-          const hours = showHours ? store?.hours : card.action === "fitting" && shopHours ? dict.home.byAppointmentHours.replace("{hours}", shopHours) : null;
+          const hours = showHours ? store?.hours : card.action === "fitting" ? dict.home.byAppointmentOnly : null;
           const wa = (
             <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className={card.action === "whatsapp" ? styles.btnDarkSmall : styles.btnSmall}>
               <Icon name="whatsapp" size={16} />
@@ -515,5 +518,44 @@ export function Contactos({ data, stores, contacts, locale }: { data: ContactDat
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * EN: Past catalogues, after the team (owner 2026-12-17): their covers pass slowly and without end, like turning the
+ *     pages of the house's history. The list is repeated until it is wider than the screen and drawn twice, so the
+ *     strip loops by moving exactly half its width. Stops on hover; with reduced motion it becomes a plain scroll.
+ * PT: Catálogos anteriores, depois da equipa (dona 17-12-2026): as capas passam devagar e sem fim, como folhear a
+ *     história da casa. A lista repete-se até ser mais larga que o ecrã e é desenhada duas vezes, por isso a faixa
+ *     volta ao início ao andar metade da largura. Pára com o rato por cima; com movimento reduzido passa a scroll.
+ */
+function Catalogues({ items, locale }: { items: PastCatalogue[]; locale: Locale }) {
+  const dict = getDictionary(locale).home;
+  const run: PastCatalogue[] = [];
+  while (run.length < 8) run.push(...items);
+  const cover = (c: PastCatalogue, i: number, copy: boolean) => (
+    <li key={`${copy ? "b" : "a"}${i}`} className={styles.catalogue} aria-hidden={copy || i >= items.length || undefined}>
+      <div className={styles.catalogueCover}>
+        <Image src={c.imageUrl} alt={copy || i >= items.length ? "" : c.name} fill sizes="(min-width: 768px) 260px, 180px" />
+      </div>
+      <span className={styles.catalogueName}>{c.name}</span>
+      {c.year ? <span className={styles.small}>{c.year}</span> : null}
+    </li>
+  );
+  return (
+    <div className={styles.catalogues}>
+      <div className={styles.sectionTitles}>
+        <span className="eyebrow">{dict.cataloguesEyebrow}</span>
+        <h3 className={styles.title36}>
+          <RichText text={dict.cataloguesTitle} />
+        </h3>
+      </div>
+      <div className={styles.marquee}>
+        <ul className={styles.marqueeTrack} style={{ animationDuration: `${run.length * 5}s` }}>
+          {run.map((c, i) => cover(c, i, false))}
+          {run.map((c, i) => cover(c, i, true))}
+        </ul>
+      </div>
+    </div>
   );
 }

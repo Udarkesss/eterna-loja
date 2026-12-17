@@ -474,6 +474,7 @@
 }
 
 .fields input,
+.fields select,
 .fields textarea {
   min-height: 52px;
   padding: 12px 14px;

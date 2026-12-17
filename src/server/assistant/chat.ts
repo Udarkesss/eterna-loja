@@ -228,7 +228,7 @@ export async function whatsappIncoming(phone: string, name: string | null, text:
   // EN: On WhatsApp the pieces go as lines with their link, the quick replies as a list. PT: Peças como linhas com ligação.
   let reply = [
     a.text,
-    ...(a.cards ?? []).map((p) => `• ${p.title} · ${p.price}: ${site}${p.href}`),
+    ...(a.cards ?? []).map((p) => `• ${p.title} · ${p.meta}: ${site}${p.href}`),
     a.action ? `${a.action.label}: ${site}${a.action.href}` : "",
     a.chips?.length ? a.chips.map((x) => `– ${x}`).join("\n") : "",
   ]
@@ -344,7 +344,7 @@ export async function teamReply(
     learned = topic;
   }
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  const waText = pieces?.cards?.length ? [text, ...pieces.cards.map((p) => `• ${p.title} · ${p.price}: ${site}${p.href}`)].join("\n") : text;
+  const waText = pieces?.cards?.length ? [text, ...pieces.cards.map((p) => `• ${p.title} · ${p.meta}: ${site}${p.href}`)].join("\n") : text;
   await db.update(chatConversations).set({ needsTeam: false, teamRepliedAt: new Date(), misses: 0 }).where(eq(chatConversations.id, c.id));
   if (c.channel === "whatsapp" && c.phone) {
     // EN: Through the API when connected; otherwise the WhatsApp app opens with the text. PT: Pela API ou pela app.

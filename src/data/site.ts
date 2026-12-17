@@ -48,7 +48,7 @@ export const storeSeeds = [
     name: "Eterna Bridal · Showroom",
     location: "Glória Mall — Loja 22, Maputo",
     phone: "+258 84 073 3688",
-    hours: L(`Só por marcação · ${STORE_HOURS.pt}`, `By appointment only · ${STORE_HOURS.en}`),
+    hours: L("Só por marcação", "By appointment only"),
   },
 ];
 

@@ -224,9 +224,14 @@ async function queryProducts(where: SQL | undefined, sort: ProductSort = "recomm
   // EN: Running campaigns: the larger discount of sale and campaign. PT: Campanhas a decorrer: o maior entre saldo e campanha.
   // EN: …and active Saldos collections (Gestão → Colecções). PT: …e colecções Saldos activas.
   const priceOf = await livePricing();
+  // EN: Piece types under Acessórios (any depth). PT: Tipos de peça debaixo de Acessórios (a qualquer nível).
+  const cats = await loadCategories();
+  const accRoot = cats.find((c) => c.slug === "acessorios");
+  const accTypes = new Set(accRoot ? withDescendants(accRoot.id, cats) : []);
   return rows.map((r) => {
     const best = priceOf(r);
-    return best === r.salePrice ? r : { ...r, salePrice: best };
+    const accessory = !!r.typeId && accTypes.has(r.typeId);
+    return { ...r, salePrice: best === r.salePrice ? r.salePrice : best, accessory };
   });
 }
 
@@ -245,6 +250,7 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
     salePrice: row.salePrice,
     isNew: row.isNew,
     bridal: !!row.fitting,
+    accessory: row.accessory,
     type: row.type ? { slug: row.type.slug, name: (row.type.singular ?? row.type.name)[locale] } : null,
     collection: row.collection ? { slug: row.collection.slug, name: row.collection.name[locale] } : null,
     occasions: row.categories
@@ -482,6 +488,20 @@ const activeRows = (rows: CategoryRow[]) =>
   rows
     .filter((r) => r.kind === "collection" && !r.parentId && r.details?.active && !r.details?.history && r.details?.collectionType !== "special")
     .sort((a, b) => (b.details?.activatedAt ?? "").localeCompare(a.details?.activatedAt ?? ""));
+
+/**
+ * EN: Covers of the past catalogues (Gestão → Colecções → "Colecção antiga" with a cover), newest first, for the
+ *     moving strip in "Sobre nós" (owner 2026-12-17).
+ * PT: Capas dos catálogos anteriores (Gestão → Colecções → «Colecção antiga» com capa), da mais recente à mais antiga,
+ *     para a faixa em movimento do «Sobre nós» (dona 17-12-2026).
+ */
+export async function pastCatalogues(locale: Locale): Promise<{ name: string; year: number | null; imageUrl: string }[]> {
+  const rows = await loadCategories();
+  return rows
+    .filter((r) => r.kind === "collection" && r.details?.history && r.imageUrl)
+    .sort((a, b) => (b.details?.year ?? 0) - (a.details?.year ?? 0) || a.name[locale].localeCompare(b.name[locale]))
+    .map((r) => ({ name: r.name[locale], year: r.details?.year ?? null, imageUrl: r.imageUrl as string }));
+}
 
 /**
  * EN: Every active collection, newest first: the home draws a section for each (seasonal, Natal & Réveillon, Saldos).

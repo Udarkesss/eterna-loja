@@ -29,7 +29,9 @@ export interface ListingSource {
  * PT: Ordem por defeito quando a gestão não escolheu nenhuma (dona 17-12-2026): Saldos do preço mais baixo, as outras
  *     colecções do tamanho mais pequeno; ocasiões e linhas ficam em destaque.
  */
-export function defaultSortFor(category: Pick<CategoryDTO, "kind" | "details">): CategoryListing["sort"] | undefined {
+export function defaultSortFor(category: Pick<CategoryDTO, "kind" | "details" | "slug" | "parent">): CategoryListing["sort"] | undefined {
+  // EN: Wedding dresses by size too (owner 2026-12-17). PT: Vestidos de noiva também por tamanho.
+  if (category.slug === "noivas" || category.parent?.slug === "noivas") return "size";
   if (category.kind !== "collection") return undefined;
   return category.details?.collectionType === "sale" ? "price_asc" : "size";
 }

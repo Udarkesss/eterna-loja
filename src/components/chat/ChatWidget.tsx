@@ -235,10 +235,7 @@ export function ChatWidget({ alwaysHuman, hours }: { alwaysHuman: boolean; hours
                     {p.image ? <Image src={p.image} alt="" width={56} height={72} sizes="56px" className={styles.cardImg} /> : <span className={styles.cardImg} />}
                     <span className={styles.cardText}>
                       <span className={styles.cardTitle}>{p.title}</span>
-                      <span className={styles.cardPrice}>
-                        {p.price}
-                        {p.was && <s>{p.was}</s>}
-                      </span>
+                      {p.meta && <span className={styles.cardMeta}>{p.meta}</span>}
                     </span>
                   </Link>
                 ))}

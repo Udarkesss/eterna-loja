@@ -127,6 +127,13 @@
       "when": 1797188679146,
       "tag": "0017_approval_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797515279721,
+      "tag": "0018_thin_nextwave",
+      "breakpoints": true
     }
   ]
 }

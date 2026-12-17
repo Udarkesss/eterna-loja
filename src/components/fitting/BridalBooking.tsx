@@ -16,6 +16,8 @@ import { formatLongDate, shortWeekday } from "@/lib/time";
 import type { BridalBookingDTO, MobileMethod } from "@/types";
 import styles from "./Bridal.module.css";
 
+const DRESS_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"] as const;
+
 /**
  * EN: "Agendar prova de noiva" of design V3: 1. dresses (with favourites, collection tabs and code search) · 2. package
  *     and extra dresses · 3. day and time · 4. details · 5. payment with the Eterna Bridal terms; summary on the side.
@@ -47,7 +49,7 @@ export function BridalBooking(props: {
     companions: number;
     requireTerms: boolean;
   };
-  dresses: { slug: string; code: string; collection: string; image: string | null }[];
+  dresses: { slug: string; code: string; name: string; collection: string; image: string | null; sizes: string[]; rank: number }[];
   days: { date: string; open: boolean; times: { time: string; free: boolean }[] }[];
   methods: Method[];
   initialPieces: string[];
@@ -73,6 +75,7 @@ export function BridalBooking(props: {
   const [email, setEmail] = useState(signed?.email ?? "");
   const [phone, setPhone] = useState(signed?.phone ? formatMsisdn(signed.phone) : "");
   const [wedding, setWedding] = useState("");
+  const [dressSize, setDressSize] = useState<(typeof DRESS_SIZES)[number] | "">("");
   const [notes, setNotes] = useState("");
   const [method, setMethod] = useState<Method | null>(props.methods.includes("mpesa") ? "mpesa" : (props.methods[0] ?? null));
   const [msisdn, setMsisdn] = useState(signed?.phone ? formatMsisdn(signed.phone) : "");
@@ -89,9 +92,9 @@ export function BridalBooking(props: {
   const q = query.trim().toLowerCase();
   const list = props.dresses
     .filter((d) => !tab || d.collection === tab)
-    .filter((d) => !q || d.code.toLowerCase().includes(q))
-    // EN: Favourites first. PT: Favoritos primeiro.
-    .sort((x, y) => Number(favorites.includes(y.slug)) - Number(favorites.includes(x.slug)));
+    .filter((d) => !q || d.code.toLowerCase().includes(q) || d.name.toLowerCase().includes(q))
+    // EN: Favourites first, then by size, smallest first (owner 2026-12-17). PT: Favoritos primeiro, depois por tamanho.
+    .sort((x, y) => Number(favorites.includes(y.slug)) - Number(favorites.includes(x.slug)) || x.rank - y.rank);
   const mobile = method === "mpesa" || method === "emola" || method === "mkesh";
   const digits = normalizeMsisdn(msisdn);
   const numberOk = !mobile || (!!digits && methodFromMsisdn(digits) === method);
@@ -147,6 +150,7 @@ export function BridalBooking(props: {
         email: email.trim(),
         phone,
         weddingDate: wedding,
+        dressSize: dressSize || undefined,
         notes: notes.trim() || undefined,
         method,
         msisdn: mobile ? msisdn : undefined,
@@ -269,7 +273,9 @@ export function BridalBooking(props: {
                                 </span>
                               )}
                             </span>
-                            <span className={styles.dressCode}>{d.code}</span>
+                            {/* EN: Wedding dresses go by name, with the sizes (owner 2026-12-17). PT: Noivas pelo nome, com os tamanhos. */}
+                            <span className={styles.dressCode}>{d.name || d.code}</span>
+                            {d.sizes.length > 0 && <span className={styles.small}>{t(b.dressSizes, { sizes: d.sizes.join(" · ") })}</span>}
                             <span className={styles.small}>{d.collection}</span>
                             {favorites.includes(d.slug) && (
                               <span className={styles.badge}>
@@ -385,6 +391,17 @@ export function BridalBooking(props: {
                     <label>
                       {b.wedding}
                       <input type="date" value={wedding} onChange={(e) => setWedding(e.target.value)} />
+                    </label>
+                    <label>
+                      {b.dressSize}
+                      <select value={dressSize} onChange={(e) => setDressSize(e.target.value as (typeof DRESS_SIZES)[number] | "")}>
+                        <option value="">{b.dressSizeUnknown}</option>
+                        {DRESS_SIZES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                     <label className={styles.wide}>
                       {b.notes}

@@ -1,0 +1,432 @@
+/* EN: "Não sei o meu tamanho" (owner 2026-12-17). Motion: the window enters (modal, centred, 260ms ease-out; a bottom
+       sheet on phones, 360ms drawer curve), each step slides in from the side it comes from, the tape line draws
+       itself and the result letter rises once. Only transform, opacity and stroke; reduced motion keeps the fades.
+   PT: «Não sei o meu tamanho». Movimento: a janela entra (centrada, 260ms ease-out; folha de baixo no telemóvel, 360ms
+       curva de gaveta), cada passo entra do lado de onde vem, a linha da fita desenha-se e a letra do resultado sobe
+       uma vez. Só transform, opacity e traço; com movimento reduzido ficam só os esvanecimentos. */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.trigger:active {
+  transform: scale(var(--press-scale));
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(760px, calc(100svh - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.18);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-ui) var(--ease-out),
+    transform var(--dur-ui) var(--ease-out),
+    overlay var(--dur-ui) allow-discrete,
+    display var(--dur-ui) allow-discrete;
+}
+.dialog:not([open]) {
+  opacity: 0;
+  transform: scale(0.96);
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.dialog::backdrop {
+  background: rgb(28 25 23 / 0.45);
+  opacity: 1;
+  transition:
+    opacity var(--dur-ui) var(--ease-out),
+    overlay var(--dur-ui) allow-discrete,
+    display var(--dur-ui) allow-discrete;
+}
+.dialog:not([open])::backdrop {
+  opacity: 0;
+}
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px;
+  overflow-x: hidden;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 32px;
+}
+.lead {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.close:active {
+  transform: scale(var(--press-scale));
+}
+
+/* EN: Three segments; the fill grows from the left. PT: Três segmentos; o preenchimento cresce da esquerda. */
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.segment {
+  height: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--accent-ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms var(--ease-in-out);
+}
+.fill[data-on] {
+  transform: scaleX(1);
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px 24px;
+  animation: stepIn var(--dur-ui) var(--ease-out);
+}
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 16px));
+  }
+}
+
+.figure {
+  width: 120px;
+  height: 200px;
+  grid-row: span 2;
+}
+.form {
+  fill: var(--alt);
+  stroke: var(--line);
+}
+.stand {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+.tape {
+  fill: none;
+  stroke: var(--raised);
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+.tapeOn {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: 2.5;
+  stroke-dasharray: 1;
+  animation: tape 700ms var(--ease-out) both;
+}
+@keyframes tape {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.measure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.measureName {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 30px;
+}
+.how {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.number {
+  font-family: var(--font-serif);
+  font-size: 44px;
+  line-height: 48px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.number small {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--muted);
+}
+.stepBtn {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: 20px;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.stepBtn:active {
+  transform: scale(var(--press-scale));
+}
+
+.range {
+  width: 100%;
+  margin-top: 4px;
+  accent-color: var(--accent-ink);
+}
+
+.skip {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.skip:disabled {
+  opacity: 0.4;
+}
+
+.actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.primary,
+.ghost {
+  min-height: 48px;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) ease;
+}
+.primary {
+  background: var(--contrast);
+  color: var(--on-contrast);
+}
+.ghost {
+  border: 1px solid var(--border);
+}
+.primary:active,
+.ghost:active {
+  transform: scale(var(--press-scale));
+}
+.link {
+  font-size: 13px;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* EN: Result: the letter rises once, the lines below follow 60ms apart. PT: A letra sobe uma vez; as linhas seguem. */
+.result {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+.letter {
+  font-family: var(--font-serif);
+  font-size: 96px;
+  line-height: 96px;
+  animation: rise 420ms var(--ease-out) 80ms both;
+}
+.detail,
+.reason,
+.mine,
+.stock,
+.missing {
+  animation: rise 320ms var(--ease-out) both;
+}
+.detail {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  animation-delay: 160ms;
+}
+.reason {
+  max-width: 40ch;
+  font-size: 15px;
+  line-height: 22px;
+  animation-delay: 220ms;
+}
+.mine {
+  display: flex;
+  gap: 20px;
+  font-size: 13px;
+  animation-delay: 280ms;
+}
+.mine dt {
+  color: var(--muted);
+}
+.mine dd {
+  font-weight: 500;
+}
+.stock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  animation-delay: 340ms;
+}
+.stock span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-size: 14px;
+}
+.missing {
+  font-size: 14px;
+  color: var(--danger);
+  animation-delay: 340ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover {
+    background: var(--ink);
+  }
+}
+
+/* EN: Phones: a sheet from the bottom. PT: Telemóvel: folha que sobe de baixo. */
+@media (max-width: 639px) {
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    transition:
+      opacity var(--dur-panel) var(--ease-drawer),
+      transform var(--dur-panel) var(--ease-drawer),
+      overlay var(--dur-panel) allow-discrete,
+      display var(--dur-panel) allow-discrete;
+  }
+  .dialog:not([open]) {
+    transform: translateY(100%);
+  }
+  @starting-style {
+    .dialog[open] {
+      transform: translateY(100%);
+    }
+  }
+  .inner {
+    padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+  }
+  .panel {
+    grid-template-columns: 84px 1fr;
+    gap: 8px 16px;
+  }
+  .figure {
+    width: 84px;
+    height: 140px;
+  }
+  .number {
+    font-size: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog:not([open]) {
+    transform: none;
+  }
+  @starting-style {
+    .dialog[open] {
+      transform: none;
+    }
+  }
+  .panel,
+  .letter,
+  .detail,
+  .reason,
+  .mine,
+  .stock,
+  .missing {
+    animation-name: fade;
+  }
+  .tapeOn {
+    animation: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

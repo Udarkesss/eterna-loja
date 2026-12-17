@@ -29,6 +29,15 @@
   overflow: hidden;
 }
 
+/* EN: Accessories (shoes, bags, jewellery) in a square frame so the whole piece shows (owner 2026-12-17).
+   PT: Acessórios (sapatos, carteiras, bijuteria) em moldura quadrada para a peça se ver inteira (dona 17-12-2026). */
+.card[data-square] .media {
+  aspect-ratio: 1 / 1;
+}
+.card[data-square] .image {
+  object-position: center;
+}
+
 /* EN: The card's photos side by side; one shows at a time (owner 2026-11-23). PT: As fotos lado a lado; vê-se uma. */
 .track {
   position: absolute;

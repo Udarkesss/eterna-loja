@@ -69,6 +69,7 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderStatusD
       imageUrl: image?.url ?? null,
       unitPrice: effectivePrice(product),
       quantity: line.quantity,
+      onSale: product.salePrice != null && product.salePrice < product.price,
     };
   });
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
@@ -203,6 +204,8 @@ async function createReservationOrder(input: CreateOrderInput): Promise<OrderSta
   const [product] = await listProducts({ slugs: [line.slug] }, locale);
   const variant = product?.variants.find((v) => v.id === line.variantId);
   if (!product || !variant) throw new AppError("NOT_FOUND", `Product not found: ${line.slug}`, 404, { slug: line.slug });
+  // EN: Pieces on sale are not reserved (owner 2026-12-17). PT: Peças em saldo não se reservam (dona 17-12-2026).
+  if (product.salePrice != null && product.salePrice < product.price) throw new AppError("VALIDATION_ERROR", "Sale pieces cannot be reserved", 400, { slug: line.slug });
   const db = await getDb();
   const storeRows = await db.select().from(stores);
   const store = storeRows.find((s) => s.code === variant.store?.code) ?? storeRows.find((s) => input.fulfillment.type === "pickup" && s.code === input.fulfillment.storeCode);

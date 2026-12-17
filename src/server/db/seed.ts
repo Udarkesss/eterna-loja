@@ -496,6 +496,18 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       }
     },
   },
+  {
+    // EN: Eterna Bridal (Loja 22): "By appointment only", without the shop's hours (owner 2026-12-17). Hours the team
+    //     changed by hand in Gestão → Contactos stay.
+    // PT: Eterna Bridal (Loja 22): «Só por marcação», sem as horas da loja (dona 17-12-2026). Horas mudadas à mão ficam.
+    name: "bridal-so-por-marcacao",
+    run: async (db) => {
+      const [bridal] = await db.select().from(stores).where(eq(stores.code, "22"));
+      if (bridal?.hours?.pt?.startsWith("Só por marcação ·")) {
+        await db.update(stores).set({ hours: { pt: "Só por marcação", en: "By appointment only" } }).where(eq(stores.id, bridal.id));
+      }
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

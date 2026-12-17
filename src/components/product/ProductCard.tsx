@@ -41,10 +41,10 @@ export function ProductCard({
   const colors = product.colors.slice(0, 5);
 
   return (
-    <div className={styles.card}>
+    <div className={styles.card} data-square={product.accessory || undefined}>
       <CardMedia href={href} images={images} alt={product.images[0]?.alt || product.code} sizes={sizes} priority={priority} swipe={swipe}>
         <span className={styles.tags}>
-          {sale ? (
+          {sale && !product.bridal ? (
             <span className={`${styles.badge} ${styles.sale}`}>−{off}%</span>
           ) : (
             product.isNew && <span className={styles.badge}>{dict.product.new}</span>
@@ -53,8 +53,10 @@ export function ProductCard({
       </CardMedia>
       <Link href={href} className={styles.link}>
         <span className={styles.body}>
-          <span className={styles.code}>{product.code}</span>
-          {(showPrice === true || (sale && showPrice === "sale")) && (
+          {/* EN: Wedding dresses go by their name and never show a price (owner 2026-12-17); the code stays for the shop.
+              PT: Vestidos de noiva pelo nome e nunca com preço (dona 17-12-2026); a referência fica para a loja. */}
+          <span className={styles.code}>{product.bridal ? product.name : product.code}</span>
+          {!product.bridal && (showPrice === true || (sale && showPrice === "sale")) && (
             <span className={styles.prices}>
               {sale ? (
                 <>
@@ -67,7 +69,7 @@ export function ProductCard({
             </span>
           )}
           {/* EN: Sale: how much she saves, in red under the prices. PT: Saldo: quanto poupa, a vermelho por baixo dos preços. */}
-          {sale && (showPrice === true || showPrice === "sale") && (
+          {sale && !product.bridal && (showPrice === true || showPrice === "sale") && (
             <span className={styles.save}>{dict.product.youSave.replace("{amount}", formatMZN(product.price - product.salePrice!, locale))}</span>
           )}
           {colors.length > 0 && (
@@ -101,7 +103,7 @@ export function ProductCard({
           )}
         </span>
       </Link>
-      <FavoriteButton slug={product.slug} code={product.code} />
+      <FavoriteButton slug={product.slug} code={product.bridal ? product.name : product.code} />
     </div>
   );
 }

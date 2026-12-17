@@ -13,7 +13,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { api } from "@/lib/api-client";
 import { levelDiscount } from "@/lib/discounts";
 import { formatMZN } from "@/lib/format";
-import { sizeParts, sortSizes } from "@/lib/sizes";
+import { sizeParts, sortSizes, usOf } from "@/lib/sizes";
+import { SizeFinder } from "./SizeFinder";
 import type { ProductDTO } from "@/types";
 import { PhotoViewer } from "./PhotoViewer";
 import styles from "./ProductDetail.module.css";
@@ -161,8 +162,9 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
       <div className={styles.info}>
         <div className={styles.titles}>
           {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-          <h1 className={styles.code}>{product.code}</h1>
-          <span className={styles.name}>{product.name}</span>
+          {/* EN: Wedding dresses: the name is the title, no code (owner 2026-12-17). PT: Noivas: o nome é o título, sem código. */}
+          <h1 className={styles.code}>{product.bridal ? product.name : product.code}</h1>
+          {!product.bridal && <span className={styles.name}>{product.name}</span>}
           <span className={styles.price}>
             {product.salePrice != null && <s className={styles.old}>{formatMZN(product.price, locale)}</s>}
             <span className={product.salePrice != null ? styles.sale : undefined}>{formatMZN(price, locale)}</span>
@@ -209,10 +211,15 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
         <div className={styles.sizeBlock}>
           <div className={styles.sizeHead}>
             <span className={styles.label}>{dict.product.size}</span>
-            <Link href={href("/info/tamanhos")} className={styles.guide}>
-              <Icon name="ruler" size={14} />
-              {dict.product.sizeGuide}
-            </Link>
+            {/* EN: Clothes with US/EU sizes get the size finder; the rest keep the guide. PT: Roupa com US/EU tem o assistente. */}
+            {product.variants.some((v) => usOf(v.size) != null) ? (
+              <SizeFinder variants={inColor} onPick={setVariantId} />
+            ) : (
+              <Link href={href("/info/tamanhos")} className={styles.guide}>
+                <Icon name="ruler" size={14} />
+                {dict.product.sizeGuide}
+              </Link>
+            )}
           </div>
           <div role="radiogroup" aria-label={dict.product.size} className={styles.sizes}>
             {allSizes.map((s) => {
@@ -253,7 +260,8 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
             {addLabel}
           </button>
           <div className={styles.actionRow}>
-            {canAdd && selected ? (
+            {/* EN: Pieces on sale are not reserved (owner 2026-12-17): only buy. PT: Peças em saldo não se reservam: só comprar. */}
+            {product.salePrice != null && product.salePrice < product.price ? null : canAdd && selected ? (
               <Link href={href(`/checkout?reservar=${encodeURIComponent(product.slug)}&v=${selected.id}`)} className={styles.reserve}>
                 <span>{t(dict.product.reserve, { price: formatMZN(deposit, locale) })}</span>
                 <small>{t(dict.product.reserveSub, { pct: reserve.depositPct, days: reserveDays })}</small>

@@ -5,7 +5,7 @@ import { levelsFrom, LOYALTY_SETTINGS_DEFAULT, type LoyaltySettings } from "@/da
 import { levelFor, loyaltyFrom, type Loyalty } from "@/lib/loyalty";
 import { toMaputo } from "@/lib/time";
 import { getDb } from "./db";
-import { customers, loyaltyEntries, orders } from "./db/schema";
+import { customers, loyaltyEntries, orderLines, orders } from "./db/schema";
 import { getSetting } from "./settings";
 
 /** EN: Programme settings (Gestão → Definições). PT: Definições do programa. */
@@ -42,13 +42,19 @@ export async function loyaltyYears(customerIds: string[]): Promise<Map<string, M
   if (customerIds.length === 0) return out;
   const settings = await loyaltySettings();
   const db = await getDb();
-  const [orderRows, entryRows] = await Promise.all([
-    db
-      .select({ customerId: orders.customerId, total: orders.total, createdAt: orders.createdAt })
-      .from(orders)
-      .where(and(inArray(orders.customerId, customerIds), eq(orders.paymentStatus, "paid"), ne(orders.fulfillmentStatus, "cancelled"), eq(orders.kind, "purchase"))),
+  const paidPurchase = and(inArray(orders.customerId, customerIds), eq(orders.paymentStatus, "paid"), ne(orders.fulfillmentStatus, "cancelled"), eq(orders.kind, "purchase"));
+  const [orderRows, entryRows, saleRows] = await Promise.all([
+    db.select({ id: orders.id, customerId: orders.customerId, total: orders.total, createdAt: orders.createdAt }).from(orders).where(paidPurchase),
     db.select().from(loyaltyEntries).where(inArray(loyaltyEntries.customerId, customerIds)),
+    // EN: Pieces bought on sale earn no points (owner 2026-12-17). PT: Peças compradas em saldo não dão pontos.
+    db
+      .select({ orderId: orderLines.orderId, unitPrice: orderLines.unitPrice, quantity: orderLines.quantity })
+      .from(orderLines)
+      .innerJoin(orders, eq(orders.id, orderLines.orderId))
+      .where(and(paidPurchase, eq(orderLines.onSale, true))),
   ]);
+  const saleSpent = new Map<string, number>();
+  for (const l of saleRows) saleSpent.set(l.orderId, (saleSpent.get(l.orderId) ?? 0) + l.unitPrice * l.quantity);
   const slot = (id: string, year: number) => {
     const years = out.get(id) ?? new Map<number, YearPoints>();
     out.set(id, years);
@@ -56,7 +62,7 @@ export async function loyaltyYears(customerIds: string[]): Promise<Map<string, M
     years.set(year, y);
     return y;
   };
-  for (const o of orderRows) if (o.customerId) slot(o.customerId, yearOf(o.createdAt)).onlineSpent += o.total;
+  for (const o of orderRows) if (o.customerId) slot(o.customerId, yearOf(o.createdAt)).onlineSpent += Math.max(0, o.total - (saleSpent.get(o.id) ?? 0));
   for (const e of entryRows) {
     const y = slot(e.customerId, e.year);
     if (e.kind === "store") {

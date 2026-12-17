@@ -2,7 +2,7 @@ import "server-only";
 import { norm, type ChatCard } from "@/data/assistant";
 import { formatMZN } from "@/lib/format";
 import { categoryHref, productHref } from "@/lib/links";
-import { sizeParts } from "@/lib/sizes";
+import { sizeParts, sortSizes } from "@/lib/sizes";
 import { localizePath } from "@/i18n/config";
 import type { ColorFamily, Locale, ProductDTO } from "@/types";
 import { findProduct, listProducts, loadCategories, type CategoryRow, type ProductFilter } from "../catalog";
@@ -270,14 +270,26 @@ function sizeFits(p: ProductDTO, q: Pick<ShopQuery, "letters" | "numbers">) {
   });
 }
 
-function card(p: ProductDTO, locale: Locale): ChatCard {
-  const sale = p.salePrice != null && p.salePrice < p.price;
+/** EN: Sizes in stock, smallest first, as letters ("M, L"). PT: Tamanhos em stock, do mais pequeno, em letras. */
+export function stockSizes(p: ProductDTO): string[] {
+  return [...new Set(sortSizes(p.variants.filter((v) => v.stock > 0).map((v) => v.size)).map((s) => sizeParts(s).letter))];
+}
+
+/**
+ * EN: A piece in the chat, never with a price (owner 2026-12-17): wedding dresses by name and size; other pieces by
+ *     reference, sizes and colours.
+ * PT: Uma peça no chat, nunca com preço (dona 17-12-2026): vestidos de noiva pelo nome e tamanho; as outras peças pela
+ *     referência, tamanhos e cores.
+ */
+export function card(p: ProductDTO, locale: Locale): ChatCard {
+  const sizes = stockSizes(p);
+  const sizeText = sizes.length ? `${L(locale, "Tam.", "Size")} ${sizes.join(", ")}` : L(locale, "Esgotado", "Sold out");
+  const colors = p.bridal ? "" : p.colors.map((c) => c.name.toLowerCase()).join(", ");
   return {
     slug: p.slug,
     href: productHref(p.slug, locale),
-    title: p.type?.name ? `${p.type.name} ${p.code}` : p.name,
-    price: formatMZN(sale ? p.salePrice! : p.price, locale).replace(",00", ""),
-    was: sale ? formatMZN(p.price, locale).replace(",00", "") : null,
+    title: p.bridal ? p.name : p.type?.name ? `${p.type.name} ${p.code}` : p.code,
+    meta: [sizeText, colors].filter(Boolean).join(" · "),
     image: p.images[0]?.url ?? null,
   };
 }
@@ -448,11 +460,8 @@ export async function shopAnswer(q: ShopQuery, locale: Locale): Promise<ShopAnsw
       chips: children.slice(0, 8),
       empty: true,
     };
-  const prices = list.map((p) => (p.salePrice != null && p.salePrice < p.price ? p.salePrice : p.price)).filter((x) => x > 0);
-  const range =
-    prices.length > 1 && Math.min(...prices) !== Math.max(...prices)
-      ? L(locale, ` Os preços vão de ${formatMZN(Math.min(...prices), locale).replace(",00", "")} a ${formatMZN(Math.max(...prices), locale).replace(",00", "")}.`, ` Prices go from ${formatMZN(Math.min(...prices), locale).replace(",00", "")} to ${formatMZN(Math.max(...prices), locale).replace(",00", "")}.`)
-      : "";
+  // EN: No prices in the chat (owner 2026-12-17). PT: Sem preços no chat (dona 17-12-2026).
+  const range = "";
   const count = list.length;
   const head =
     note ||
@@ -488,7 +497,6 @@ export async function namedPieces(q: ShopQuery, locale: Locale): Promise<ShopAns
     const list = narrow.length ? narrow : all;
     if (!list.length) continue;
     const one = list.length === 1 ? list[0] : null;
-    const sizes = one ? [...new Set(one.variants.filter((v) => v.stock > 0).map((v) => sizeParts(v.size).letter))] : [];
     const c = one ? card(one, locale) : null;
     const written = q.written[name] ?? name;
     const shown = written.charAt(0).toUpperCase() + written.slice(1);
@@ -496,8 +504,8 @@ export async function namedPieces(q: ShopQuery, locale: Locale): Promise<ShopAns
       text: one
         ? L(
             locale,
-            `«${shown}»: ${c!.title}, ${c!.price}${c!.was ? ` (antes ${c!.was})` : ""}.${sizes.length ? ` Tamanhos em stock: ${sizes.join(", ")}.` : " Neste momento está esgotado."}`,
-            `"${shown}": ${c!.title}, ${c!.price}${c!.was ? ` (was ${c!.was})` : ""}.${sizes.length ? ` Sizes in stock: ${sizes.join(", ")}.` : " It is sold out right now."}`,
+            `«${shown}»: ${c!.title} · ${c!.meta}.`,
+            `"${shown}": ${c!.title} · ${c!.meta}.`,
           )
         : L(locale, `Encontrei ${list.length} peças «${shown}»:`, `I found ${list.length} "${shown}" pieces:`),
       cards: list.slice(0, 4).map((p) => card(p, locale)),

@@ -569,6 +569,8 @@ export const orderLines = pgTable(
     imageUrl: text("image_url"),
     unitPrice: integer("unit_price").notNull(),
     quantity: integer("quantity").notNull(),
+    // EN: Bought on sale: earns no loyalty points (owner 2026-12-17). PT: Comprada em saldo: não dá pontos.
+    onSale: boolean("on_sale").notNull().default(false),
   },
   (t) => [index("order_lines_order_idx").on(t.orderId)],
 );

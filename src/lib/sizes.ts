@@ -83,6 +83,76 @@ export const SIZE_CHART: { letter: string; us: string; eu: string; bust: string;
   { letter: "XXXL", us: "24", eu: "56", bust: "123–130", waist: "106–113", hips: "128–135" },
 ];
 
+/**
+ * EN: The size finder's steps (eterna.co.mz "Tabela completa", one row per US size): the largest body measurement (cm)
+ *     each size fits. EU follows the site's sizes (US + 32: 8 US = 40 EU).
+ * PT: Os passos do «Não sei o meu tamanho» (tabela completa do eterna.co.mz, uma linha por tamanho US): a maior medida
+ *     do corpo (cm) que cada tamanho veste. O EU segue os tamanhos do site (US + 32: 8 US = 40 EU).
+ */
+export const SIZE_STEPS: { letter: string; us: number; bust: number; waist: number; hips: number }[] = [
+  { letter: "XXS", us: 0, bust: 80, waist: 61, hips: 90 },
+  { letter: "XS", us: 2, bust: 83, waist: 64, hips: 93 },
+  { letter: "S", us: 4, bust: 86, waist: 67, hips: 96 },
+  { letter: "S", us: 6, bust: 89, waist: 70, hips: 99 },
+  { letter: "M", us: 8, bust: 92, waist: 73, hips: 102 },
+  { letter: "M", us: 10, bust: 95, waist: 76, hips: 105 },
+  { letter: "L", us: 12, bust: 99, waist: 80, hips: 109 },
+  { letter: "L", us: 14, bust: 104, waist: 85, hips: 114 },
+  { letter: "XL", us: 16, bust: 109, waist: 90, hips: 119 },
+  { letter: "XL", us: 18, bust: 114, waist: 95, hips: 124 },
+  { letter: "XXL", us: 20, bust: 119, waist: 100, hips: 129 },
+  { letter: "XXL", us: 22, bust: 124, waist: 105, hips: 134 },
+  { letter: "XXXL", us: 24, bust: 130, waist: 113, hips: 142 },
+];
+
+export type Measure = "bust" | "waist" | "hips";
+export type FoundSize = {
+  step: (typeof SIZE_STEPS)[number];
+  eu: number;
+  /** EN: Each measurement's own size. PT: O tamanho de cada medida. */
+  by: Partial<Record<Measure, (typeof SIZE_STEPS)[number]>>;
+  /** EN: A measurement fell between two letters (rounded up). PT: Uma medida ficou entre duas letras (arredondou para cima). */
+  between: { from: string; to: string } | null;
+  /** EN: Larger than the largest size. PT: Maior do que o maior tamanho. */
+  over: boolean;
+};
+
+/**
+ * EN: The size for these measurements: each one takes the smallest size that fits it, and the largest of them wins, so
+ *     between two sizes the larger is always suggested (owner 2026-12-17).
+ * PT: O tamanho para estas medidas: cada uma fica com o menor tamanho que a veste e ganha o maior deles, por isso entre
+ *     dois tamanhos sugere-se sempre o maior (dona 17-12-2026).
+ */
+export function findSize(measures: Partial<Record<Measure, number>>): FoundSize | null {
+  const by: FoundSize["by"] = {};
+  let best = -1;
+  let over = false;
+  let between: FoundSize["between"] = null;
+  for (const m of ["bust", "waist", "hips"] as Measure[]) {
+    const x = measures[m];
+    if (x == null || !Number.isFinite(x)) continue;
+    let i = SIZE_STEPS.findIndex((s) => x <= s[m]);
+    if (i < 0) {
+      i = SIZE_STEPS.length - 1;
+      over = true;
+    }
+    by[m] = SIZE_STEPS[i];
+    const below = SIZE_STEPS[i - 1];
+    if (below && x > below[m] && x < SIZE_STEPS[i][m] && below.letter !== SIZE_STEPS[i].letter && i >= best) between = { from: below.letter, to: SIZE_STEPS[i].letter };
+    best = Math.max(best, i);
+  }
+  if (best < 0) return null;
+  const step = SIZE_STEPS[best];
+  if (between && between.to !== step.letter) between = null;
+  return { step, eu: step.us + 32, by, between, over };
+}
+
+/** EN: US number of a site size ("8US/40EUR/M" → 8). PT: Número US de um tamanho do site. */
+export function usOf(size: string): number | null {
+  const m = size.match(/^(\d+)US\//);
+  return m ? Number(m[1]) : null;
+}
+
 export function sizeParts(size: string): SizeParts {
   const parts = size.split("/");
   if (parts.length === 3) {

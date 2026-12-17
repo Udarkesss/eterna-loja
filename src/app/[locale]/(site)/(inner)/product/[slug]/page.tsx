@@ -60,10 +60,13 @@ export default async function ProductPage({ params }: Props) {
     // EN: Collection and reservation in one panel, and the final-sale note in "Trocas e devoluções", so the whole column
     //     fits beside the photo (owner 2026-11-23). PT: Levantamento e reserva num só painel, e a nota de vendas finais
     //     em "Trocas e devoluções", para a coluna caber ao lado da foto (dona 23-11-2026).
-    {
-      title: dict.product.panels.pickup,
-      body: `${t(dict.product.panels.pickupBody, { store: storeCode })}\n\n${t(dict.product.panels.reservationBody, { pct: rules.depositPct, days: rules.days, bridalDays: rules.bridalDays })}`,
-    },
+    // EN: Sale pieces cannot be reserved: only the collection part (owner 2026-12-17). PT: Saldos não se reservam.
+    product.salePrice != null
+      ? { title: dict.product.panels.pickupOnly, body: t(dict.product.panels.pickupBody, { store: storeCode }) }
+      : {
+          title: dict.product.panels.pickup,
+          body: `${t(dict.product.panels.pickupBody, { store: storeCode })}\n\n${t(dict.product.panels.reservationBody, { pct: rules.depositPct, days: rules.days, bridalDays: rules.bridalDays })}`,
+        },
     { title: dict.product.panels.returns, body: `${dict.product.panels.returnsBody}\n\n${dict.product.tryInStore}` },
   ];
 

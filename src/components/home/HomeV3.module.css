@@ -2057,3 +2057,92 @@
     align-self: flex-start;
   }
 }
+
+/* EN: Past catalogues (owner 2026-12-17): a slow endless strip of covers, edges fading into the page. Constant motion
+       = linear; transform only. Stops on hover (mouse only); reduced motion turns it into a plain horizontal scroll.
+   PT: Catálogos anteriores: faixa lenta e sem fim de capas, com as pontas a desvanecer na página. Movimento constante
+       = linear; só transform. Pára com o rato; com movimento reduzido passa a scroll horizontal. */
+.catalogues {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.marquee {
+  overflow: hidden;
+  margin-inline: calc(var(--page-x) * -1);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.marqueeTrack {
+  display: flex;
+  width: max-content;
+  gap: 28px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  animation: catalogues linear infinite;
+}
+
+@keyframes catalogues {
+  to {
+    transform: translateX(calc(-50% - 14px));
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .marquee:hover .marqueeTrack {
+    animation-play-state: paused;
+  }
+}
+
+.catalogue {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catalogueCover {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--alt);
+  box-shadow: var(--shadow-lift);
+}
+
+.catalogueCover img {
+  object-fit: cover;
+}
+
+.catalogueName {
+  margin-top: 8px;
+  font-family: var(--font-caps);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+@media (max-width: 767px) {
+  .catalogue {
+    width: 170px;
+  }
+  .marqueeTrack {
+    gap: 16px;
+  }
+  @keyframes catalogues {
+    to {
+      transform: translateX(calc(-50% - 8px));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    overflow-x: auto;
+  }
+  .marqueeTrack {
+    animation: none;
+  }
+}
