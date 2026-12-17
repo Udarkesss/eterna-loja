@@ -279,6 +279,35 @@
 .part[data-part="reveillon"] {
   border-top-color: #b8945a;
 }
+/* EN: Saldos: one cover per line (home page). PT: Saldos: uma capa por linha (Início). */
+.lineCovers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.lineCoverBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lineCover {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 1px dashed var(--border);
+  background: var(--alt);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--muted);
+}
+.lineCoverFoot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+}
 .partCover {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -367,7 +396,8 @@
   }
 }
 @media (max-width: 767px) {
-  .parts {
+  .parts,
+  .lineCovers {
     grid-template-columns: 1fr;
   }
 }

@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import type { DeliveryPricing } from "@/lib/delivery";
 import { audit } from "@/server/audit";
 import { getDb } from "@/server/db";
@@ -30,6 +31,7 @@ async function run(fn: () => Promise<unknown>, message: string): Promise<Deliver
     await fn();
     revalidatePath("/gestao/entregas");
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, message: e.message === "NO_ACCESS" ? "O seu papel não permite esta acção." : e.message };

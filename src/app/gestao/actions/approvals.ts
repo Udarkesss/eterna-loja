@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { reviewApproval } from "@/server/admin/approvals";
 import { AppError } from "@/server/errors";
@@ -29,6 +30,7 @@ export async function reviewApprovalAction(id: string, approve: boolean, note?: 
     if (!out.password && !out.whatsappUrl) {
       revalidatePath("/gestao", "layout");
       revalidatePath("/", "layout");
+      refreshCatalog();
     }
     return { ok: true, message: approve ? "Aprovado e aplicado." : "Pedido recusado.", ...out };
   } catch (e) {

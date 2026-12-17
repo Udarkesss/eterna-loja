@@ -171,6 +171,7 @@ export interface CollectionInput {
   parts?: { key: string; name: string; text: string; imageUrl: string | null; ids: string[] }[];
   salePercent?: number;
   saleItems?: Record<string, number>;
+  lineCovers?: Record<string, string>;
   parentId: string | null;
   name: string;
   number: string;
@@ -231,6 +232,7 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
         : undefined,
     salePercent: input.collectionType === "sale" ? (input.salePercent ?? keep.salePercent ?? 40) : undefined,
     saleItems: input.collectionType === "sale" ? (input.saleItems ?? keep.saleItems ?? {}) : undefined,
+    lineCovers: input.collectionType === "sale" ? Object.fromEntries(Object.entries(input.lineCovers ?? keep.lineCovers ?? {}).filter(([k, v]) => SALE_LINES.includes(k) && v)) : undefined,
     message: input.message ? { pt: input.message, en: keep.message?.en ?? input.message } : undefined,
     buttonText: input.buttonText ? { pt: input.buttonText, en: keep.buttonText?.en ?? input.buttonText } : undefined,
     buttonLink: input.buttonLink || "auto",

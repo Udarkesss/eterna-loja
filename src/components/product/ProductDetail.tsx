@@ -103,7 +103,8 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
 
   return (
     <section className={`page-x ${styles.layout}`}>
-      <div className={styles.gallery}>
+      {/* EN: Accessories in a square frame, as on the cards (owner 2026-12-17). PT: Acessórios em moldura quadrada. */}
+      <div className={styles.gallery} data-square={product.accessory || undefined}>
         {/* EN: Thumbnails even with one photo (design V3-Produto: "Fotos de Preto · 1"). PT: Miniaturas mesmo com uma foto. */}
         {images.length > 0 && (
           <div className={styles.thumbs}>

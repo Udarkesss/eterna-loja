@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { createType, deleteType, renameType, saveTypeOrder, setShowIn, setTypeImage } from "@/server/admin/types";
 import { AppError } from "@/server/errors";
@@ -20,6 +21,7 @@ const fail = (e: unknown, fallback: string): TypeActionResult => ({
 const done = (message: string, url?: string): TypeActionResult => {
   revalidatePath("/gestao/tipos");
   revalidatePath("/", "layout");
+  refreshCatalog();
   return { ok: true, message, url };
 };
 const uuid = z.string().uuid();

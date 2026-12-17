@@ -123,6 +123,7 @@ export const pt = {
       over: "As suas medidas passam o nosso maior tamanho. Fale connosco: ajudamos a encontrar a peça certa.",
       inStock: "Esta peça tem o seu tamanho.",
       choose: "Escolher o {size}",
+      showSize: "Ver as peças no tamanho {size}",
       notInStock: "Esta peça não tem o {size} nesta cor. Experimente outra cor ou fale connosco.",
       again: "Medir de novo",
       table: "Ver a tabela completa",

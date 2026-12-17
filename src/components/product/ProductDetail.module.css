@@ -595,3 +595,10 @@
     padding-left: 30px;
   }
 }
+
+/* EN: Accessories: square frame, as on the cards (owner 2026-12-17). PT: Acessórios: moldura quadrada, como nos cartões. */
+.gallery[data-square] .main,
+.gallery[data-square] .slide,
+.gallery[data-square] .thumb {
+  aspect-ratio: 1 / 1;
+}

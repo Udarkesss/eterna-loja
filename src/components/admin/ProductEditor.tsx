@@ -431,7 +431,7 @@ export function ProductEditor(props: {
             <div className={e.body} style={{ gap: 0 }}>
               <div className={c.note} style={{ marginBottom: 6 }}>
                 <Icon name="image" size={16} />
-                <span>Fotos de produto: 3:4 · mínimo 1200 × 1600 px · JPG ou WebP · até 2 MB. Cada foto pertence a uma cor ou a “Todas as cores” (pormenores, etiqueta).</span>
+                <span>Fotos de produto: roupa ao alto 3:5 · mínimo 1200 × 2000 px; acessórios quadrados 1:1 · mínimo 1200 × 1200 px · JPG ou WebP · até 2 MB. Cada foto pertence a uma cor ou a “Todas as cores” (pormenores, etiqueta).</span>
               </div>
               <input
                 ref={fileRef}

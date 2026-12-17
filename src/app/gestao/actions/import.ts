@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { AppError } from "@/server/errors";
 import { auditImport, importShopifyBatch, readOldSite, type ImportBatch, type ImportOutcome, type OldSiteRequest } from "@/server/import/shopify";
 import { accessOf, requireStaffAction } from "@/server/staff/access";
@@ -40,4 +41,5 @@ export async function finishImportAction(summary: string): Promise<void> {
   await auditImport(staff, summary);
   revalidatePath("/gestao/produtos");
   revalidatePath("/", "layout");
+  refreshCatalog();
 }

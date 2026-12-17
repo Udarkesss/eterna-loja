@@ -36,7 +36,11 @@ function readSaved(): Values | null {
   }
 }
 
-export function SizeFinder({ variants, onPick }: { variants: ProductVariantDTO[]; onPick: (variantId: string) => void }) {
+/**
+ * EN: On a piece: `variants` + `onPick` choose the size found. In a list (owner 2026-12-17): `onSize` sets the size filter.
+ * PT: Na peça: `variants` + `onPick` escolhem o tamanho. Numa lista (dona 17-12-2026): `onSize` aplica o filtro.
+ */
+export function SizeFinder({ variants = [], onPick, onSize }: { variants?: ProductVariantDTO[]; onPick?: (variantId: string) => void; onSize?: (letter: string) => void }) {
   const { dict, href } = useI18n();
   const f = dict.product.finder;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -202,7 +206,20 @@ export function SizeFinder({ variants, onPick }: { variants: ProductVariantDTO[]
                   </div>
                 ))}
               </dl>
-              {match ? (
+              {onSize ? (
+                <div className={styles.stock}>
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    onClick={() => {
+                      onSize(sizeName);
+                      close();
+                    }}
+                  >
+                    {t(f.showSize, { size: sizeName })}
+                  </button>
+                </div>
+              ) : match ? (
                 <div className={styles.stock}>
                   <span>
                     <Icon name="check" size={16} />
@@ -212,7 +229,7 @@ export function SizeFinder({ variants, onPick }: { variants: ProductVariantDTO[]
                     type="button"
                     className={styles.primary}
                     onClick={() => {
-                      onPick(match.id);
+                      onPick?.(match.id);
                       close();
                     }}
                   >

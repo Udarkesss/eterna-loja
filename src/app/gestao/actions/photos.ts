@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { AppError } from "@/server/errors";
 import { auditPhotoImport, commitPhotos, planInputSchema, planPhotoImport, readTables, savePhoto, type CommitInput, type PhotoGroup, type PhotoPlan, type TableRow } from "@/server/import/photos";
 import { requireStaffAction } from "@/server/staff/access";
@@ -59,4 +60,5 @@ export async function finishPhotoImportAction(summary: string): Promise<void> {
   await auditPhotoImport(staff, summary);
   revalidatePath("/gestao/produtos");
   revalidatePath("/", "layout");
+  refreshCatalog();
 }

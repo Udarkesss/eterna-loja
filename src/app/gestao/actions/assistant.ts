@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { saveAssistant } from "@/server/admin/assistant";
 import { closeConversation, previewPieces, teamReply } from "@/server/assistant/chat";
 import type { Topic } from "@/data/assistant";
@@ -14,6 +15,7 @@ async function run(fn: () => Promise<Result | void>, message: string): Promise<R
   try {
     const r = await fn();
     revalidatePath("/", "layout");
+    refreshCatalog();
     return r ?? { ok: true, message };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, message: e.message === "NO_ACCESS" ? "O seu papel não permite esta acção." : e.message };

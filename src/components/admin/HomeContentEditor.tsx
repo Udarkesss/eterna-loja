@@ -536,12 +536,12 @@ export function HomeContentEditor(props: {
             <div className={k.body}>
               {(
                 [
-                  ["colecao", "Colecção activa · capa", "Abre-se a partir de um arco até ao ecrã inteiro · ao alto 900 × 1600 px ou maior", props.collection?.imageUrl ?? null, "cover"],
+                  ["colecao", "Colecção activa · capa", "Abre-se a partir de um arco até ao ecrã inteiro · é a capa da colecção: 16:9 · mínimo 2400 × 1350 px, com a pessoa ao centro (o telemóvel mostra a faixa central, ao alto)", props.collection?.imageUrl ?? null, "cover"],
                   ["colecao", "Roupa de Festa e Roupa Executiva · arcos", "Em arco (4:5) · mínimo 1200 × 1500 px · etiqueta, frase e uma ligação editáveis", null, "cover"],
-                  ["noivas", "Eterna Bridal · faixa (vídeo ou foto)", "Faixa 1440 × 520 · só a etiqueta “Eterna Bridal · The White Collection”", str(sec("noivas")?.data.video) || null, "video"],
-                  ["acessorios", "Acessórios · de festa / executivos", "Slides Festa e Executivos · trocam sozinhos · mínimo 1600 × 1600 px", null, "cover"],
-                  ["modeladores", "Modeladores · imagem", "Faixa simples: texto e uma imagem", str(sec("modeladores")?.data.image) || null, "cover"],
-                  ["sobre", "Sobre nós · a nossa equipa", "Foto de ecrã inteiro · título e frase em “Editar” (outra foto no telemóvel opcional)", str(sec("sobre")?.data.team) || null, "cover"],
+                  ["noivas", "Eterna Bridal · faixa (vídeo ou foto)", "Vídeo 16:9 · 1920 × 1080 · no computador fica 3:2 e no telemóvel quase quadrado: a noiva ao centro · só a etiqueta “Eterna Bridal · The White Collection”", str(sec("noivas")?.data.video) || null, "video"],
+                  ["acessorios", "Acessórios · de festa / executivos", "Slides Festa e Executivos · trocam sozinhos · ao alto 4:5 · mínimo 1600 × 2000 px (no computador fica quase quadrado)", null, "cover"],
+                  ["modeladores", "Modeladores · imagem", "Faixa simples: texto e uma imagem · ao alto 3:4 · mínimo 1500 × 2000 px (o telemóvel corta os lados)", str(sec("modeladores")?.data.image) || null, "cover"],
+                  ["sobre", "Sobre nós · a nossa equipa", "Foto larga 16:9 · mínimo 2400 × 1350 px · título e frase em “Editar” (outra foto no telemóvel opcional: 6:5 · 1200 × 1000 px)", str(sec("sobre")?.data.team) || null, "cover"],
                 ] as const
               ).map(([key, title, note, image, kind], i) => (
                 <div key={i} className={c.row} style={{ gap: 14, padding: "10px 0", borderBottom: "1px solid var(--line)" }}>

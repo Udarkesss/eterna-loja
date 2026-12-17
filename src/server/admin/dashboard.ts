@@ -3,7 +3,7 @@ import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { addDays, fromMaputo, mondayOf, todayMaputo } from "@/lib/time";
 import { getDb } from "../db";
 import { productImages, products, productVariants, stores } from "../db/schema";
-import { findCategory, getCategoryTree, listProducts } from "../catalog";
+import { findCategory, getCategoryTree, listProductsLive as listProducts } from "../catalog";
 import { deliveryEnabled } from "../content";
 import { listFittingsBetween } from "../fittings";
 import { storeScope, type StaffContext } from "../staff/access";

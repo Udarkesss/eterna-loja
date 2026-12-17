@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { bulkProducts, deleteProduct, saveProduct, type ProductInput } from "@/server/admin/products";
 import { saveFixedCategories } from "@/server/admin/warehouse";
@@ -31,6 +32,7 @@ export async function saveProductAction(input: ProductInput): Promise<ProductAct
     const { id, priceRequested } = await saveProduct(staff, input);
     revalidatePath("/gestao/produtos");
     revalidatePath("/", "layout");
+    refreshCatalog();
     revalidatePath("/gestao", "layout");
     const saved = input.status === "published" ? "Publicado na loja." : "Guardado.";
     return { ok: true, id, message: priceRequested ? `${saved} A mudança de preço fica à espera da aprovação de um administrador.` : saved };
@@ -56,6 +58,7 @@ export async function bulkProductsAction(ids: string[], action: Parameters<typeo
     await bulkProducts(staff, ids, action);
     revalidatePath("/gestao/produtos");
     revalidatePath("/", "layout");
+    refreshCatalog();
     const n = `${ids.length} ${ids.length === 1 ? "peça" : "peças"}`;
     const one = ids.length === 1;
     const done = {

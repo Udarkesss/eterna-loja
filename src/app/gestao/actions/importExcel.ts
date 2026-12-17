@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { AppError } from "@/server/errors";
 import { checkImport, runImport, type ImportCheck } from "@/server/import/excel";
 import { requireStaffAction } from "@/server/staff/access";
@@ -39,6 +40,7 @@ export async function runImportAction(form: FormData): Promise<{ ok: boolean; me
     const r = await runImport(staff, f.excel, f.zip, f.fixes, mode);
     revalidatePath("/gestao/produtos");
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message: `${r.created} ${r.created === 1 ? "produto novo" : "produtos novos"} · ${r.updated} ${r.updated === 1 ? "actualizado" : "actualizados"}${r.skipped ? ` · ${r.skipped} com erros ficaram de fora` : ""}.` };
   } catch (e) {
     return { ok: false, message: message(e, "Não foi possível importar.") };

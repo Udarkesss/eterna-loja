@@ -43,6 +43,8 @@ export interface CategoryDTO extends CategorySummary {
     collectionType: "seasonal" | "special" | "festive" | "sale";
     parts: { key: string; name: string; text: string; imageUrl: string | null; ids: string[] }[];
     salePercent: number | null;
+    /** EN: Saldos: own cover per line (line slug → image). PT: Saldos: capa própria de cada linha. */
+    lineCovers: Record<string, string>;
     maxPercent: number | null;
     message: string | null;
   } | null;
@@ -82,6 +84,12 @@ export interface CategoryDetails {
   /** EN: Saldos: default % and % per piece (product id → %). PT: % por omissão e % por peça. */
   salePercent?: number;
   saleItems?: Record<string, number>;
+  /**
+   * EN: Saldos: own cover of each line on the home page (line slug → image; owner 2026-12-17). Without one, the line
+   *     shows the photo of its first piece.
+   * PT: Saldos: capa própria de cada linha no Início (dona 17-12-2026). Sem capa, mostra a foto da 1.ª peça.
+   */
+  lineCovers?: Record<string, string>;
   /** EN: When it was last activated (the newest leads the menu). PT: Quando foi activada (a mais recente vai ao menu). */
   activatedAt?: string;
   number?: string; // "II"

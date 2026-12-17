@@ -7,6 +7,7 @@ import { whatsappLink } from "@/data/site";
 import { PRICE_RANGES, SIZE_LETTERS, type PriceRange } from "@/lib/filters";
 import { plural, t } from "@/i18n";
 import { useI18n } from "@/i18n/I18nProvider";
+import { SizeFinder } from "@/components/product/SizeFinder";
 import { COLOR_FAMILIES, type ColorFamily } from "@/types";
 import { useFilterParams } from "./useFilterParams";
 import styles from "./Category.module.css";
@@ -208,8 +209,8 @@ export function TypeFilter({ types }: { types: TypeOption[] }) {
 
 /** EN: Size letters + size guide. PT: Letras dos tamanhos + guia. */
 export function SizeFilter({ legend = true }: { legend?: boolean }) {
-  const { dict, href } = useI18n();
-  const { values, toggle } = useFilterParams();
+  const { dict } = useI18n();
+  const { values, toggle, update } = useFilterParams();
   const sizes = values("size");
   return (
     <fieldset className={styles.fieldset}>
@@ -221,10 +222,11 @@ export function SizeFilter({ legend = true }: { legend?: boolean }) {
           </button>
         ))}
       </div>
-      <a href={href("/info/tamanhos")} className={styles.guide}>
-        <Icon name="ruler" size={14} />
-        {dict.product.sizeGuide}
-      </a>
+      {/* EN: "Não sei o meu tamanho" also here: the size found becomes the filter (owner 2026-12-17).
+          PT: «Não sei o meu tamanho» também aqui: o tamanho encontrado fica no filtro (dona 17-12-2026). */}
+      <div>
+        <SizeFinder onSize={(letter) => update({ size: [letter] })} />
+      </div>
     </fieldset>
   );
 }

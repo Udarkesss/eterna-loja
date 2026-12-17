@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { FRAME_DEFAULT, type Frame } from "@/data/framing";
 import { audit } from "@/server/audit";
 import { AppError } from "@/server/errors";
@@ -33,6 +34,7 @@ export async function saveFrameAction(url: string, frame: Frame): Promise<{ ok: 
     await saveFrame(url, frame, staff.id);
     await audit({ actor: { type: "staff", id: staff.id, name: staff.name, role: staff.roleName }, action: "Enquadramento guardado", detail: url.split("/").pop() ?? url });
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message: "Enquadramento guardado." };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, message: e.message };

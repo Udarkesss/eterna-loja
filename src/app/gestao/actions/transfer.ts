@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { receivePart, receivePhoto, type TransferPart } from "@/server/admin/transfer";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
@@ -33,7 +34,10 @@ export async function transferPartAction(json: string): Promise<TransferResult> 
   try {
     const staff = await requireStaffAction("system");
     const count = await receivePart(staff, JSON.parse(json) as TransferPart);
-    if (JSON.parse(json).part === "done") revalidatePath("/", "layout");
+    if (JSON.parse(json).part === "done") {
+      revalidatePath("/", "layout");
+      refreshCatalog();
+    }
     return { ok: true, count };
   } catch (e) {
     return fail(e);

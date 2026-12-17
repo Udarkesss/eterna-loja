@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { createVoucher, resendVoucher, setDiscountDisplay, setDiscountKind, suggestCode } from "@/server/admin/vouchers";
 import { AppError } from "@/server/errors";
@@ -20,6 +21,7 @@ const fail = (e: unknown, fallback: string): VoucherActionResult => ({
 const refresh = () => {
   revalidatePath("/gestao/descontos");
   revalidatePath("/", "layout");
+  refreshCatalog();
 };
 
 export async function setDiscountKindAction(kind: "level" | "campaigns" | "sale" | "vouchers", on: boolean): Promise<VoucherActionResult> {

@@ -304,16 +304,6 @@
   color: var(--on-contrast);
 }
 
-.guide {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 .colors {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

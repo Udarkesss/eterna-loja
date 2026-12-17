@@ -86,6 +86,7 @@ export interface CollectionFormData {
   parts: Part[];
   salePercent: number;
   saleItems: Record<string, number>;
+  lineCovers: Record<string, string>;
   parentId: string | null;
   name: string;
   number: string;
@@ -136,6 +137,15 @@ export function CollectionEditor(props: {
   const [parts, setParts] = useState<Part[]>(props.data.parts);
   const [part, setPart] = useState(props.data.parts[0]?.key ?? "natal");
   const [coverFor, setCoverFor] = useState<string | null>(null);
+  const uploadLineCover = (slug: string, f: File) => {
+    const form = new FormData();
+    form.set("file", f);
+    start(async () => {
+      const r = await uploadCoverAction(form);
+      if (r.ok && r.url) setD((x) => ({ ...x, lineCovers: { ...x.lineCovers, [slug]: r.url! } }));
+      else setRes(r);
+    });
+  };
   const [overrides, setOverrides] = useState<Record<string, number>>(() =>
     Object.fromEntries(Object.entries(props.data.saleItems).filter(([, v]) => v !== props.data.salePercent)),
   );
@@ -165,6 +175,7 @@ export function CollectionEditor(props: {
         parts: festive ? parts.map((p) => ({ ...p, ids: p.ids.filter((x) => inSet.has(x)) })) : undefined,
         salePercent: sale ? d.salePercent : undefined,
         saleItems: sale ? Object.fromEntries([...inSet].map((x) => [x, pctOf(x)])) : undefined,
+        lineCovers: sale ? d.lineCovers : undefined,
         number: d.number,
         year: Number(d.year) || 0,
         startsOn: d.startsOn || null,
@@ -416,7 +427,7 @@ export function CollectionEditor(props: {
                       : festive
                         ? "Topo da página da colecção, e foto da noite que não tiver a sua: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
                         : sale
-                          ? "Topo da página da colecção (na página inicial, Festa e Executiva mostram a foto da 1.ª peça): 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
+                          ? "Topo da página da colecção (as capas da página inicial escolhem-se em «Capas das linhas»): 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
                           : "Banner da página inicial e topo da página da colecção: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."}
                   </span>
                 </div>
@@ -488,6 +499,65 @@ export function CollectionEditor(props: {
                       </span>
                     </div>
                   ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {sale && (
+            // EN: Own cover of each line on the home page (owner 2026-12-17). PT: Capa própria de cada linha no Início.
+            <section className={d3.panel}>
+              <div className={d3.panelHead}>
+                <h2>Capas das linhas</h2>
+              </div>
+              <div className={k.body}>
+                <span className={c.xsMuted}>Na secção Saldos da página inicial, cada linha abre com a sua capa. Sem capa, mostra a foto da 1.ª peça da linha.</span>
+                <div className={k.lineCovers}>
+                  {shownLines.map((l) => {
+                    const url = d.lineCovers[l.slug];
+                    return (
+                      <div key={l.slug} className={k.lineCoverBox}>
+                        <label className={k.lineCover}>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            hidden
+                            aria-label={`Capa de ${l.name}`}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = "";
+                              if (f) uploadLineCover(l.slug, f);
+                            }}
+                          />
+                          {url ? <Image src={url} alt="" fill sizes="320px" style={{ objectFit: "cover", objectPosition: "center 25%" }} /> : <Icon name="image" size={22} />}
+                          <span className={k.partCoverLabel}>{url ? "Mudar capa" : "Escolher capa"}</span>
+                        </label>
+                        <div className={k.lineCoverFoot}>
+                          <b>{l.name}</b>
+                          {url && (
+                            <button
+                              type="button"
+                              className={c.textBtn}
+                              style={{ padding: 0 }}
+                              onClick={() => {
+                                const next = { ...d.lineCovers };
+                                delete next[l.slug];
+                                set({ lineCovers: next });
+                              }}
+                            >
+                              Tirar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className={c.note}>
+                  <Icon name="info" size={16} />
+                  <span className={c.xsMuted} style={{ color: "var(--ink)" }}>
+                    Horizontal 4:3 · mínimo 1600 × 1200 px · JPG ou WebP · até 2 MB. No telemóvel a capa fica ao alto (4:5) e corta os lados: manter a peça ao centro. Guarde a colecção depois de escolher.
+                  </span>
                 </div>
               </div>
             </section>

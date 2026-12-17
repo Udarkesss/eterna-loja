@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { codesFromExcel, groupPieceIds, importHistory, saveCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
 import { AppError } from "@/server/errors";
@@ -21,6 +22,7 @@ const fail = (e: unknown, fallback: string): CollectionActionResult => ({
 const refresh = () => {
   revalidatePath("/gestao/coleccoes");
   revalidatePath("/", "layout");
+  refreshCatalog();
 };
 
 const input = z.object({
@@ -32,6 +34,7 @@ const input = z.object({
     .optional(),
   salePercent: z.number().int().min(1).max(90).optional(),
   saleItems: z.record(z.string().uuid(), z.number().int().min(1).max(90)).optional(),
+  lineCovers: z.record(z.string().max(60), z.string().max(500)).optional(),
   parentId: z.string().uuid().nullable(),
   name: z.string().trim().min(2).max(60),
   number: z.string().trim().max(8),

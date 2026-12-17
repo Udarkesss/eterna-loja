@@ -121,6 +121,7 @@ export const en: Dictionary = {
       over: "Your measurements are above our largest size. Talk to us: we'll help you find the right piece.",
       inStock: "This piece comes in your size.",
       choose: "Choose {size}",
+      showSize: "Show pieces in size {size}",
       notInStock: "This piece has no {size} in this colour. Try another colour or talk to us.",
       again: "Measure again",
       table: "See the full chart",

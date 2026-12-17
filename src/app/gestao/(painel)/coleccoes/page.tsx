@@ -197,7 +197,7 @@ export default async function CollectionsPage({ searchParams }: Props) {
 
       <section className={d3.panel}>
         <div className={d3.panelHead}>
-          <h2>Colecções antigas · arquivo (não aparece no site)</h2>
+          <h2 id="historico">Colecções antigas · arquivo (as capas passam em «Sobre nós» → Catálogos anteriores)</h2>
           <Link href="/gestao/coleccoes/nova?antiga=1" className={`${c.btn} ${c.xs}`}>
             <Icon name="plus" size={13} />
             Colecção antiga

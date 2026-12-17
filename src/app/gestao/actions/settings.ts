@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { savePaymentsPage, type PaymentsSave } from "@/server/admin/settings";
 import { saveSystemSettings, type SystemSettings } from "@/server/admin/system";
 import { saveSocial, type SocialSave } from "@/server/auth/social";
@@ -17,6 +18,7 @@ async function run(fn: () => Promise<unknown>): Promise<SettingsResult> {
   try {
     await fn();
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message: "Guardado." };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, message: e.message === "NO_ACCESS" ? "O seu papel não permite esta acção." : e.message };

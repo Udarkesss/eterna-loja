@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { publishContacts } from "@/server/admin/contacts";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
@@ -12,6 +13,7 @@ export async function publishContactsAction(input: { stores: unknown; contacts: 
     const staff = await requireStaffAction("content");
     await publishContacts(staff, input);
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message: "Alterações publicadas." };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, message: e.message === "NO_ACCESS" ? "O seu papel não permite esta acção." : e.message };

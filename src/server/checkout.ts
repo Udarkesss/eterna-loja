@@ -7,7 +7,7 @@ import { currentCustomer } from "./accounts";
 import { levelDiscount } from "@/lib/discounts";
 import { assertVoucherOk, checkVoucher, combineDiscounts, discountSettings } from "./discounts";
 import { customerLevel, loyaltySettings } from "./loyalty";
-import { effectivePrice, listProducts } from "./catalog";
+import { effectivePrice, listProductsLive as listProducts } from "./catalog";
 import { deliveryEnabled, enabledPaymentMethods, listDeliveryZones } from "./content";
 import { getDb } from "./db";
 import { reservations, stores } from "./db/schema";

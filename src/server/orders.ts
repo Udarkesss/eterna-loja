@@ -1,4 +1,5 @@
 import "server-only";
+import { refreshCatalog } from "./catalogCache";
 import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { maskMsisdn } from "@/lib/payments/msisdn";
@@ -45,7 +46,7 @@ export async function createOrderWithReservation(
   const db = await getDb();
   const number = await nextOrderNumber();
 
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     for (const line of lines) {
       if (!line.variantId) throw new AppError("VALIDATION_ERROR", "Missing variant", 400);
       const reserved = await tx
@@ -62,6 +63,8 @@ export async function createOrderWithReservation(
     if (events.length) await tx.insert(orderEvents).values(events.map((type) => ({ orderId: created.id, type })));
     return created;
   });
+  refreshCatalog(); // EN: stock changed. PT: o stock mudou.
+  return created;
 }
 
 export async function findOrder(id: string): Promise<OrderRow | null> {
@@ -93,7 +96,7 @@ export async function settlePayment(
   const db = await getDb();
   const match = "id" in where ? eq(orders.id, where.id) : eq(orders.paymentReference, where.reference);
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(orders)
       .set({ paymentStatus: status, ...(responseCode ? { paymentResponseCode: responseCode } : {}) })
@@ -117,6 +120,8 @@ export async function settlePayment(
     await tx.insert(orderEvents).values({ orderId: updated.id, type: `payment_${status}`, detail: responseCode });
     return updated;
   });
+  if (result && status !== "paid") refreshCatalog(); // EN: stock given back. PT: stock devolvido.
+  return result;
 }
 
 export async function orderLinesOf(orderIds: string[]) {

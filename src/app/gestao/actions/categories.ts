@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { findPiecesByCode, saveCategorySettings } from "@/server/admin/categories";
 import { AppError } from "@/server/errors";
@@ -22,6 +23,7 @@ export async function saveCategorySettingsAction(slug: string, data: z.input<typ
     await saveCategorySettings(staff, z.string().min(1).max(80).parse(slug), listing.parse(data));
     revalidatePath("/gestao/categorias");
     revalidatePath("/", "layout");
+    refreshCatalog();
     return { ok: true, message: "Guardado." };
   } catch (e) {
     return { ok: false, message: e instanceof AppError ? (e.message === "NO_ACCESS" ? "O seu papel não permite alterar categorias." : e.message) : "Não foi possível guardar." };

@@ -166,7 +166,8 @@ export function SaleSection({
 
       <div className={`page-x ${styles.saleLines}`}>
         {lines.map((l, i) => {
-          const image = photoOf(l.products[0]) ?? collection.imageUrl;
+          // EN: The line's own cover (Gestão → Colecções → Capas das linhas), else its first piece. PT: Capa da linha, senão a 1.ª peça.
+          const image = collection.details?.lineCovers[l.slug] ?? photoOf(l.products[0]) ?? collection.imageUrl;
           // EN: A third line (Acessórios) runs the full width under Festa and Executiva: cover left, four pieces right.
           // PT: Uma terceira linha (Acessórios) ocupa a largura toda por baixo de Festa e Executiva: capa e quatro peças.
           const wide = i === 2 && lines.length === 3;

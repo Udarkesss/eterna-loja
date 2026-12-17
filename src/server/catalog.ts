@@ -1,8 +1,10 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { sizeParts, sizeRank } from "@/lib/sizes";
 import type { CategoryDTO, CategorySummary, ColorFamily, Locale, ProductDTO, SearchSuggestionsDTO } from "@/types";
+import { CATALOG_SECONDS, CATALOG_TAG } from "./catalogCache";
 import { getDb } from "./db";
 import { livePricing } from "./campaigns";
 import { categories, orderLines, orders, productCategories, productImages, products, productVariants } from "./db/schema";
@@ -18,11 +20,20 @@ export type CategoryRow = typeof categories.$inferSelect;
 
 // ── Categories / Categorias ──────────────────────────────────────────
 
-/** EN: All categories, read once per request. PT: Todas as categorias, lidas uma vez por pedido. */
-export const loadCategories = cache(async (): Promise<CategoryRow[]> => {
-  const db = await getDb();
-  return db.select().from(categories).orderBy(asc(categories.position));
-});
+/**
+ * EN: All categories, read once per request and kept in the catalog cache (see catalogCache.ts).
+ * PT: Todas as categorias, lidas uma vez por pedido e guardadas na cache do catálogo (ver catalogCache.ts).
+ */
+export const loadCategories = cache(
+  unstable_cache(
+    async (): Promise<CategoryRow[]> => {
+      const db = await getDb();
+      return db.select().from(categories).orderBy(asc(categories.position));
+    },
+    ["catalog-categories"],
+    { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS },
+  ),
+);
 
 function toCategoryDTO(row: CategoryRow, rows: CategoryRow[], locale: Locale): CategoryDTO {
   const parent = row.parentId ? rows.find((r) => r.id === row.parentId) : undefined;
@@ -46,6 +57,7 @@ function toCategoryDTO(row: CategoryRow, rows: CategoryRow[], locale: Locale): C
           collectionType: row.details.collectionType ?? "seasonal",
           parts: (row.details.parts ?? []).map((p) => ({ key: p.key, name: p.name[locale], text: p.text[locale], imageUrl: p.imageUrl, ids: p.ids })),
           salePercent: row.details.salePercent ?? null,
+          lineCovers: row.details.lineCovers ?? {},
           maxPercent: row.details.collectionType === "sale" ? Math.max(row.details.salePercent ?? 0, ...Object.values(row.details.saleItems ?? {})) || null : null,
           message: row.details.message?.[locale] ?? null,
         }
@@ -270,7 +282,15 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
   };
 }
 
-export async function listProducts(filter: ProductFilter, locale: Locale): Promise<ProductDTO[]> {
+/**
+ * EN: Shop lists, from the catalog cache. Checkout and the gestão use listProductsLive (always the database).
+ * PT: Listas da loja, da cache do catálogo. O checkout e a gestão usam listProductsLive (sempre a base).
+ */
+export const listProducts = cache(
+  unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS }),
+);
+
+export async function listProductsLive(filter: ProductFilter, locale: Locale): Promise<ProductDTO[]> {
   const db = await getDb();
   const rows = await loadCategories();
   const conditions: SQL[] = [visibleCondition()];
@@ -440,7 +460,11 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
 }
 
 /** EN: Slugs are lower-case codes; "8G1L7" and "8g1l7" find the same product. PT: O mesmo produto nos dois casos. */
-export async function findProduct(slug: string, locale: Locale): Promise<ProductDTO | null> {
+export const findProduct = cache(
+  unstable_cache((slug: string, locale: Locale) => findProductLive(slug, locale), ["catalog-product"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS }),
+);
+
+async function findProductLive(slug: string, locale: Locale): Promise<ProductDTO | null> {
   const [row] = await queryProducts(and(eq(products.slug, slug.toLowerCase()), visibleCondition()), "recommended", 1);
   return row ? toProductDTO(row, locale) : null;
 }

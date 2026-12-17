@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
 import { piecesByCodes, piecesFromExcel, piecesOfGroup, saveCampaign, setCampaignState, type CampaignPiece } from "@/server/admin/campaigns";
 import { AppError } from "@/server/errors";
@@ -22,6 +23,7 @@ const refresh = () => {
   revalidatePath("/gestao/coleccoes");
   revalidatePath("/gestao/campanhas", "layout");
   revalidatePath("/", "layout");
+  refreshCatalog();
 };
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);

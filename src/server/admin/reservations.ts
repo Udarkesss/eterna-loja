@@ -1,4 +1,5 @@
 import "server-only";
+import { refreshCatalog } from "../catalogCache";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { formatMZN } from "@/lib/format";
 import { normalizeMsisdn } from "@/lib/payments/msisdn";
@@ -275,6 +276,7 @@ export async function createStoreReservation(staff: StaffContext, input: StoreRe
       createdByName: staff.name,
     });
   });
+  refreshCatalog();
   await audit({ actor: staffActor(staff), action: "Reserva registada na loja", detail: `${number} · ${v.product.code} · sinal ${formatMZN(input.deposit, "pt")} (${STORE_METHODS[input.method]})` });
   return number;
 }
@@ -337,6 +339,7 @@ export async function cancelReservation(staff: StaffContext, id: string) {
       .update(productVariants)
       .set({ stock: sql`${productVariants.stock} + 1` })
       .where(eq(productVariants.id, done.variantId));
+    refreshCatalog();
   }
   await audit({ actor: staffActor(staff), action: "Reserva cancelada", detail: `${r.number} · ${r.code} · peça voltou à venda` });
 }

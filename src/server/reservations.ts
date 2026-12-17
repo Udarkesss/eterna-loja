@@ -1,4 +1,5 @@
 import "server-only";
+import { refreshCatalog } from "./catalogCache";
 import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { LoyaltyLevel } from "@/data/help";
 import { whatsappLink } from "@/data/site";
@@ -112,6 +113,7 @@ async function restock(variantId: string | null) {
     .update(productVariants)
     .set({ stock: sql`${productVariants.stock} + 1` })
     .where(eq(productVariants.id, variantId));
+  refreshCatalog();
 }
 
 let lastSync = 0;

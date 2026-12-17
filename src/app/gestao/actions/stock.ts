@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/server/catalogCache";
 import { AppError } from "@/server/errors";
 import { applySchema, applyStockSync, auditStockSync, linesSchema, planStockSync, readStockTotal, type StockLine, type StockPlan } from "@/server/import/stock";
 import { requireStaffAction } from "@/server/staff/access";
@@ -40,4 +41,5 @@ export async function finishStockAction(summary: string): Promise<void> {
   await auditStockSync(staff, summary);
   revalidatePath("/gestao/produtos");
   revalidatePath("/", "layout");
+  refreshCatalog();
 }
