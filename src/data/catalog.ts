@@ -1,4 +1,4 @@
-import type { CategoryDetails, CategoryKind, Localized } from "@/types";
+import type { CategoryDetails, CategoryKind, CollectionPart, Localized } from "@/types";
 
 /**
  * EN: Category tree of design V3 (menu Essenza · Ocasiões · Noivas · Acessórios · Modeladores; type groups of
@@ -215,13 +215,115 @@ export const CATEGORY_IMAGES: Record<string, string> = {
 
 /** EN: The active collection of design V3. PT: A colecção activa do design V3. */
 export const COLLECTION_DETAILS: Record<string, CategoryDetails> = {
+  // EN: Type, number and planned dates as the data version "colecoes-v3" gives existing databases (a new one has them
+  //     from the start, for the planning calendar). PT: Tipo, número e datas como a versão «colecoes-v3» dá às bases
+  //     existentes (uma base nova já os tem, para o calendário de planeamento).
   essenza: {
+    collectionType: "seasonal",
+    number: "II",
+    year: 2026,
+    startsOn: "2026-08-03",
+    endsOn: "2026-12-31",
     edition: { pt: "Colecção II · 2026", en: "Collection II · 2026" },
     season: { pt: "Agosto a dezembro · na Loja 2 e no site", en: "August to December · at Store 2 and online" },
     lines: ["roupa-de-festa", "roupa-executiva"],
     active: true,
+    status: "active",
   },
 };
+
+/**
+ * EN: The two parts of Natal & Réveillon, as first shown (Gestão → Colecções and the seed's 2027 calendar).
+ * PT: As duas partes de Natal & Réveillon, como aparecem ao início (Gestão → Colecções e o calendário 2027 do seed).
+ */
+export const FESTIVE_PARTS: CollectionPart[] = [
+  {
+    key: "natal",
+    name: { pt: "Natal", en: "Christmas" },
+    text: { pt: "Veludo, vermelho e dourado para a noite de 24, à mesa com quem mais importa.", en: "Velvet, red and gold for the night of the 24th, at the table with those who matter most." },
+    imageUrl: null,
+    ids: [],
+  },
+  {
+    key: "reveillon",
+    name: { pt: "Réveillon", en: "New Year's Eve" },
+    text: { pt: "Brilho, lantejoulas e champanhe para entrar no ano novo à meia-noite.", en: "Sparkle, sequins and champagne to step into the new year at midnight." },
+    imageUrl: null,
+    ids: [],
+  },
+];
+
+export interface PlannedCollection {
+  slug: string;
+  name: Localized;
+  details: CategoryDetails;
+}
+
+const season = (pt: string, en: string): Localized => ({ pt: `${pt} · na Loja 2 e no site`, en: `${en} · at Store 2 and online` });
+const seasonal2027 = (number: string, startsOn: string, endsOn: string, when: Localized): PlannedCollection => ({
+  slug: `coleccao-${number.toLowerCase()}-2027`,
+  name: { pt: `Colecção ${number} · 2027`, en: `Collection ${number} · 2027` },
+  details: {
+    collectionType: "seasonal",
+    number,
+    year: 2027,
+    startsOn,
+    endsOn,
+    edition: { pt: `Colecção ${number} · 2027`, en: `Collection ${number} · 2027` },
+    season: when,
+    lines: ["roupa-de-festa", "roupa-executiva"],
+    buttonLink: "auto",
+    status: "draft",
+  },
+});
+
+/**
+ * EN: The owner's 2027 collection calendar («Eterna - Calendário de Coleções 2027»): drafts with the planned dates, for
+ *     Gestão → Colecções → Calendário de planeamento. The team gives each one its name, texts and pieces and activates
+ *     it by hand. Natal e Fim do Ano is part of Colecção III, not a new collection: it runs alongside it as Natal &
+ *     Réveillon, like in 2026. "saldos-2027" is the address of the Saldos the team already made.
+ * PT: Calendário de colecções 2027 da dona: rascunhos com as datas planeadas, para o calendário de planeamento da
+ *     gestão. A equipa dá a cada um o nome, os textos e as peças, e activa-o à mão. O Natal e Fim do Ano faz parte da
+ *     Colecção III, não é uma colecção nova: corre ao lado dela como Natal & Réveillon, como em 2026. «saldos-2027» é o
+ *     endereço dos Saldos que a equipa já criou.
+ */
+export const CALENDAR_2027: PlannedCollection[] = [
+  {
+    slug: "saldos-2027",
+    name: { pt: "Saldos 2027", en: "Saldos 2027" },
+    details: {
+      collectionType: "sale",
+      year: 2027,
+      startsOn: "2027-01-06",
+      endsOn: "2027-02-06",
+      season: season("Janeiro a fevereiro", "January to February"),
+      lines: ["roupa-de-festa", "roupa-executiva", "acessorios"],
+      salePercent: 40,
+      saleItems: {},
+      lineCovers: {},
+      buttonLink: "auto",
+      status: "draft",
+    },
+  },
+  seasonal2027("I", "2027-02-08", "2027-05-29", season("Fevereiro a maio", "February to May")),
+  seasonal2027("II", "2027-06-01", "2027-09-07", season("Junho a setembro", "June to September")),
+  seasonal2027("III", "2027-09-09", "2027-12-31", season("Setembro a dezembro", "September to December")),
+  {
+    slug: "natal-e-fim-do-ano-2027",
+    name: { pt: "Natal e Fim do Ano 2027", en: "Christmas & New Year 2027" },
+    details: {
+      collectionType: "festive",
+      year: 2027,
+      startsOn: "2027-11-29",
+      endsOn: "2027-12-31",
+      season: season("Novembro a dezembro", "November to December"),
+      lines: [],
+      parts: FESTIVE_PARTS.map((p) => ({ ...p, ids: [] })),
+      buttonLink: "auto",
+      status: "draft",
+    },
+  },
+];
 
 /** EN: Every slug in the tree. PT: Todos os slugs da árvore. */
 export function categorySlugs(nodes: CategorySeed[] = categoryTree, out: string[] = []): string[] {

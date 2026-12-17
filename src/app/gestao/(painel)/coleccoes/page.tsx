@@ -35,7 +35,10 @@ export default async function CollectionsPage({ searchParams }: Props) {
   const p = await searchParams;
   const view = p.vista === "activas" || p.vista === "arquivadas" ? p.vista : "todas";
   const [{ list, history }, camps] = await Promise.all([listCollectionsAdmin(), listCampaignsAdmin()]);
-  const shown = list.filter((x) => view === "todas" || (view === "activas" ? x.status === "active" : x.status === "archived"));
+  // EN: In the order of the planned dates, like the calendar below (undated ones last). PT: Pela ordem das datas planeadas.
+  const shown = list
+    .filter((x) => view === "todas" || (view === "activas" ? x.status === "active" : x.status === "archived"))
+    .sort((a, b) => (a.startsOn ?? "9999").localeCompare(b.startsOn ?? "9999"));
   const shownCamps = camps.filter((x) => view === "todas" || (view === "activas" ? x.state === "running" || x.state === "scheduled" : x.state === "ended"));
 
   // EN: Planning calendar: this year and the next, by planned dates. PT: Calendário: este ano e o seguinte.

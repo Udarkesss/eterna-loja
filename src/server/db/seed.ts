@@ -1,6 +1,6 @@
 import { and, count, eq, inArray, isNull, like, ne, notInArray } from "drizzle-orm";
 import { GUIDE_TOPICS, SITUATION_TOPICS, TOPICS_BEFORE_GUIDE, type Topic } from "@/data/assistant";
-import { CATEGORY_IMAGES, COLLECTION_DETAILS, categoryTree, type CategorySeed } from "@/data/catalog";
+import { CALENDAR_2027, CATEGORY_IMAGES, COLLECTION_DETAILS, categoryTree, type CategorySeed, type PlannedCollection } from "@/data/catalog";
 import { HOME_KEYS, heroSlides, homeSections, occasionTiles as tileSeeds } from "@/data/content";
 import { infoSeeds } from "@/data/pages";
 import { deliveryZoneSeeds, paymentMethodSeeds, permissionMatrix, roleSeeds, settingSeeds, storeSeeds } from "@/data/site";
@@ -77,6 +77,23 @@ async function seedCategories(db: Database): Promise<Ids> {
   return ids;
 }
 
+/**
+ * EN: Planned collections (the owner's calendar) as drafts. One the team already made (same address, or same kind, year
+ *     and number) is left as it is.
+ * PT: Colecções planeadas (calendário da dona) em rascunho. Uma que a equipa já criou (mesmo endereço, ou mesmo tipo,
+ *     ano e número) fica como está.
+ */
+async function seedPlannedCollections(db: Database, planned: PlannedCollection[]) {
+  const rows = await db.select({ slug: categories.slug, details: categories.details }).from(categories).where(eq(categories.kind, "collection"));
+  for (const p of planned) {
+    const d = p.details;
+    const made = rows.some(
+      (r) => r.slug === p.slug || (!r.details?.history && r.details?.collectionType === d.collectionType && r.details?.year === d.year && (r.details?.number ?? null) === (d.number ?? null)),
+    );
+    if (!made) await db.insert(categories).values({ slug: p.slug, kind: "collection", name: p.name, details: d }).onConflictDoNothing();
+  }
+}
+
 /** EN: "Informações" pages (texts of the old site); only when missing. PT: Páginas "Informações"; só se faltarem. */
 async function seedPages(db: Database) {
   const pages = [{ page: "info", list: infoSeeds }];
@@ -147,6 +164,7 @@ async function seedRoles(db: Database) {
 export async function seedAll(db: Database) {
   await seedStores(db);
   const categoryIds = await seedCategories(db);
+  await seedPlannedCollections(db, CALENDAR_2027);
   await seedContent(db, categoryIds);
   await seedSettings(db);
   await seedRoles(db);
@@ -507,6 +525,14 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
         await db.update(stores).set({ hours: { pt: "Só por marcação", en: "By appointment only" } }).where(eq(stores.id, bridal.id));
       }
     },
+  },
+  {
+    // EN: The owner's 2027 collection calendar (2026-12-17): Saldos, Colecção I, II and III and Natal e Fim do Ano, as
+    //     drafts with their planned dates (Gestão → Colecções → Calendário de planeamento).
+    // PT: Calendário de colecções 2027 da dona (17-12-2026): Saldos, Colecção I, II e III e Natal e Fim do Ano, em
+    //     rascunho com as datas planeadas (Gestão → Colecções → Calendário de planeamento).
+    name: "calendario-2027",
+    run: (db) => seedPlannedCollections(db, CALENDAR_2027),
   },
 ];
 

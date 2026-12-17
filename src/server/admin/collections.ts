@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { FESTIVE_PARTS } from "@/data/catalog";
 import { toMaputo } from "@/lib/time";
-import type { CategoryDetails, CollectionPart, Localized } from "@/types";
+import type { CategoryDetails, Localized } from "@/types";
 import { audit } from "../audit";
 import { getDb } from "../db";
 import { categories, productCategories, productImages, products, productVariants } from "../db/schema";
@@ -78,7 +79,8 @@ export async function listCollectionsAdmin() {
       id: r.id,
       slug: r.slug,
       name: r.name.pt,
-      label: d.number ? `Colecção ${d.number} · ${r.name.pt}` : r.name.pt,
+      // EN: A name that already says "Colecção I" (2027 calendar, still unnamed) is not repeated. PT: Sem repetir «Colecção I».
+      label: d.number && !r.name.pt.startsWith(`Colecção ${d.number} `) ? `Colecção ${d.number} · ${r.name.pt}` : r.name.pt,
       kind: d.history ? "Colecção sazonal" : d.collectionType === "special" || parent ? "Edição especial" : d.collectionType === "festive" ? "Natal & Réveillon" : d.collectionType === "sale" ? "Saldos" : "Colecção sazonal",
       inside: parent ? parent.name.pt : null,
       year: d.year ?? (d.startsOn ? Number(d.startsOn.slice(0, 4)) : null),
@@ -146,24 +148,6 @@ export type CollectionType = "seasonal" | "special" | "festive" | "sale";
 const LINES = ["roupa-de-festa", "roupa-executiva"];
 /** EN: Saldos also has accessories on sale (owner 2026-12-17). PT: Os Saldos também têm acessórios em saldo. */
 const SALE_LINES = [...LINES, "acessorios"];
-
-/** EN: The two parts of Natal & Réveillon, as first shown. PT: As duas partes de Natal & Réveillon, como aparecem ao início. */
-export const FESTIVE_PARTS: CollectionPart[] = [
-  {
-    key: "natal",
-    name: { pt: "Natal", en: "Christmas" },
-    text: { pt: "Veludo, vermelho e dourado para a noite de 24, à mesa com quem mais importa.", en: "Velvet, red and gold for the night of the 24th, at the table with those who matter most." },
-    imageUrl: null,
-    ids: [],
-  },
-  {
-    key: "reveillon",
-    name: { pt: "Réveillon", en: "New Year's Eve" },
-    text: { pt: "Brilho, lantejoulas e champanhe para entrar no ano novo à meia-noite.", en: "Sparkle, sequins and champagne to step into the new year at midnight." },
-    imageUrl: null,
-    ids: [],
-  },
-];
 
 export interface CollectionInput {
   id?: string;
