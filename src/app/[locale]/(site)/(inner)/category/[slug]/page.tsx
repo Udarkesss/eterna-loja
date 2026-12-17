@@ -4,14 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryFilters, CategoryToolbar, HelpBox } from "@/components/category/CategoryControls";
 import styles from "@/components/category/Category.module.css";
-import { loadListing, Results, type Query } from "@/components/category/Listing";
+import { defaultSortFor, loadListing, Results, type Query } from "@/components/category/Listing";
 import { TypeBar } from "@/components/category/TypeBar";
 import { Parallax } from "@/components/home/Parallax";
 import { getDictionary } from "@/i18n";
 import { resolveLocale } from "@/i18n/params";
 import { categoryHref, resolveHref } from "@/lib/links";
 import { formatLongDate, todayMaputo } from "@/lib/time";
-import { findCategory } from "@/server/catalog";
+import { findCategory, typeSlugsUnder } from "@/server/catalog";
 import { getOccasionTiles } from "@/server/content";
 import type { CategoryDTO, Locale } from "@/types";
 
@@ -40,7 +40,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) notFound();
   if (category.kind === "collection" && (category.details?.lines.length || category.details?.parts.length)) return <CollectionPage category={category} query={query} locale={locale} />;
   const dict = getDictionary(locale);
-  const listing = await loadListing({ filter: { category: slug }, path: categoryHref(slug, locale), settings: category.listing }, query, locale);
+  const listing = await loadListing({ filter: { category: slug }, path: categoryHref(slug, locale), settings: category.listing, defaultSort: defaultSortFor(category) }, query, locale);
   const shown = { color: true, price: true, types: true, ...(category.listing?.filters ?? {}) };
   // EN: The Occasions page shows the same occasions as the home page (Gestão → Conteúdo → Ocasiões), not piece types
   //     (owner 2026-11-23). PT: A página Ocasiões mostra as mesmas ocasiões do Início, não os tipos de peça (dona 23-11-2026).
@@ -65,7 +65,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         {(occasions.length > 0 || shown.types) && <TypeBar tiles={tiles} label={occasions.length ? category.name : dict.catalog.types} />}
       </section>
 
-      <CategoryToolbar total={listing.filtered.length} types={listing.types} />
+      <CategoryToolbar total={listing.filtered.length} types={listing.types} defaultSort={listing.defaultSort} />
 
       <section className={`page-x ${styles.body}`}>
         <CategoryFilters types={listing.types} color={shown.color} price={shown.price} reserved={shown.reserved !== false} />
@@ -95,7 +95,7 @@ async function CollectionPage({ category, query, locale }: { category: CategoryD
     : (await Promise.all(category.details!.lines.map((s) => findCategory(s, locale)))).filter((c): c is CategoryDTO => !!c);
   const current = lines.find((l) => l.slug === (parts.length ? query.parte : query.linha)) ?? lines[0];
   const part = parts.find((p) => p.key === current?.slug);
-  const lineTypes = !parts.length && current?.children ? current.children.filter((c) => c.kind === "type").map((c) => c.slug) : undefined;
+  const lineTypes = !parts.length && current?.children ? typeSlugsUnder({ children: current.children }) : undefined;
   const listing = await loadListing(
     {
       filter: { category: category.slug, ...(part?.ids.length ? { ids: part.ids } : {}) },
@@ -103,6 +103,7 @@ async function CollectionPage({ category, query, locale }: { category: CategoryD
       keep: [parts.length ? "parte" : "linha"],
       types: lineTypes,
       settings: category.listing,
+      defaultSort: defaultSortFor(category),
     },
     query,
     locale,
@@ -150,7 +151,7 @@ async function CollectionPage({ category, query, locale }: { category: CategoryD
 
       {/* EN: Same presentation as every piece list (owner 2026-11-22): side filters with "Tipos de peça" and 3 columns.
           PT: A mesma apresentação de todas as listas de peças (dona 22-11-2026): filtros laterais e 3 colunas. */}
-      <CategoryToolbar total={listing.filtered.length} types={listing.types} />
+      <CategoryToolbar total={listing.filtered.length} types={listing.types} defaultSort={listing.defaultSort} />
 
       <section className={`page-x ${styles.body}`}>
         <CategoryFilters types={listing.types} reserved={category.listing?.filters?.reserved !== false} />

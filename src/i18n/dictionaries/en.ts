@@ -61,6 +61,7 @@ export const en: Dictionary = {
   },
   product: {
     new: "New",
+    youSave: "You save {amount}",
     sizesInStock: "Sizes in stock",
     oneSize: "One size",
     favAdd: "Save {code} to favourites",
@@ -112,7 +113,7 @@ export const en: Dictionary = {
     clearAll: "Clear all",
     removeFilter: "Remove filter {name}",
     sort: "Sort",
-    sortOptions: { recommended: "Featured", newest: "New in", price_asc: "Price: low to high", price_desc: "Price: high to low" },
+    sortOptions: { recommended: "Featured", newest: "New in", price_asc: "Price: low to high", price_desc: "Price: high to low", size_asc: "Size: smallest first" },
     count: { one: "1 piece", other: "{count} pieces" },
     size: "Size",
     color: "Colour",

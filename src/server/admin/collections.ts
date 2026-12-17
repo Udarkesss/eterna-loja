@@ -43,10 +43,13 @@ export async function listCollectionsAdmin() {
   const db = await getDb();
   const rows = await db.select().from(categories).orderBy(asc(categories.position));
   const lines = rows.filter((r) => r.slug === "roupa-de-festa" || r.slug === "roupa-executiva");
+  const accessories = rows.find((r) => r.slug === "acessorios");
   const typeLine = new Map<string, string>();
   for (const t of rows.filter((r) => r.kind === "type")) {
     const line = lines.find((l) => l.id === t.parentId);
+    const parent = rows.find((r) => r.id === t.parentId);
     if (line) typeLine.set(t.id, line.slug);
+    else if (accessories && parent?.parentId === accessories.id) typeLine.set(t.id, "acessorios");
   }
   const seasonal = rows.filter((r) => isSeasonalTree(r, rows));
   const ids = seasonal.map((r) => r.id);
@@ -64,7 +67,8 @@ export async function listCollectionsAdmin() {
     for (const m of main) if (m.collectionId === id) set.set(m.id, m.typeId);
     const festa = [...set.values()].filter((t) => t && typeLine.get(t) === "roupa-de-festa").length;
     const exec = [...set.values()].filter((t) => t && typeLine.get(t) === "roupa-executiva").length;
-    return { total: set.size, festa, exec };
+    const acc = [...set.values()].filter((t) => t && typeLine.get(t) === "acessorios").length;
+    return { total: set.size, festa, exec, acc };
   };
   const list = seasonal.map((r) => {
     const d = r.details ?? {};
@@ -81,7 +85,7 @@ export async function listCollectionsAdmin() {
       dates: plannedDates(d),
       startsOn: d.startsOn ?? null,
       endsOn: d.endsOn ?? null,
-      pieces: d.history ? "só capas" : r.parentId ? `${n.total} / —` : d.collectionType === "festive" ? (d.parts ?? []).map((p) => p.ids.length).join(" / ") || "0 / 0" : `${n.festa} / ${n.exec}`,
+      pieces: d.history ? "só capas" : r.parentId ? `${n.total} / —` : d.collectionType === "festive" ? (d.parts ?? []).map((p) => p.ids.length).join(" / ") || "0 / 0" : d.collectionType === "sale" ? `${n.festa} / ${n.exec} / ${n.acc}` : `${n.festa} / ${n.exec}`,
       piecesTotal: n.total,
       status: statusOf(r),
       history: !!d.history,
@@ -117,10 +121,13 @@ export async function collectionPieces(pieceIds: string[]) {
   for (const i of images) if (!imageOf.has(i.productId)) imageOf.set(i.productId, i.url);
   const stock = new Map<string, number>();
   for (const v of variants) stock.set(v.productId, (stock.get(v.productId) ?? 0) + v.stock);
+  // EN: Accessory types sit under Acessórios de Festa / Executivos: both count as the line "acessorios".
+  // PT: Os tipos de acessório estão em Acessórios de Festa / Executivos: os dois contam como a linha «acessorios».
   const lineOf = (typeId: string | null) => {
     const t = rows.find((r) => r.id === typeId);
     const p = t?.parentId ? rows.find((r) => r.id === t.parentId) : null;
-    return p?.slug ?? null;
+    const top = p?.parentId ? rows.find((r) => r.id === p.parentId) : null;
+    return top?.slug === "acessorios" ? "acessorios" : (p?.slug ?? null);
   };
   return all.map((p) => ({
     id: p.id,
@@ -137,6 +144,8 @@ export async function collectionPieces(pieceIds: string[]) {
 
 export type CollectionType = "seasonal" | "special" | "festive" | "sale";
 const LINES = ["roupa-de-festa", "roupa-executiva"];
+/** EN: Saldos also has accessories on sale (owner 2026-12-17). PT: Os Saldos também têm acessórios em saldo. */
+const SALE_LINES = [...LINES, "acessorios"];
 
 /** EN: The two parts of Natal & Réveillon, as first shown. PT: As duas partes de Natal & Réveillon, como aparecem ao início. */
 export const FESTIVE_PARTS: CollectionPart[] = [
@@ -211,7 +220,7 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
     edition: input.collectionType === "festive" || input.collectionType === "sale" ? undefined : input.number ? { pt: `Colecção ${input.number} · ${input.year}`, en: `Collection ${input.number} · ${input.year}` } : keep.edition,
     season: seasonText(input.startsOn, input.endsOn) ?? keep.season,
     // EN: Saldos keeps Festa / Executiva; Natal & Réveillon shows its two parts instead. PT: Saldos mantém Festa / Executiva.
-    lines: input.collectionType === "festive" ? [] : input.collectionType === "sale" ? LINES : keep.lines?.length ? keep.lines : input.collectionType === "seasonal" ? LINES : undefined,
+    lines: input.collectionType === "festive" ? [] : input.collectionType === "sale" ? SALE_LINES : keep.lines?.length ? keep.lines : input.collectionType === "seasonal" ? LINES : undefined,
     parts:
       input.collectionType === "festive"
         ? (input.parts?.length ? input.parts : FESTIVE_PARTS.map((p) => ({ ...p, name: p.name.pt, text: p.text.pt }))).map((p) => {

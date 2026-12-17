@@ -25,7 +25,7 @@ export const SWATCHES: Record<ColorFamily, string> = {
 const COLOR_ORDER: ColorFamily[] = ["black", "off_white", "beige", "fuchsia", "red", "blue", "green", "gold"];
 
 
-const SORT_KEYS = ["recommended", "newest", "price_asc", "price_desc"] as const;
+const SORT_KEYS = ["recommended", "newest", "price_asc", "price_desc", "size_asc"] as const;
 
 /** EN: A garment type with pieces in this list. PT: Um tipo de peça com peças nesta lista. */
 export interface TypeOption {
@@ -41,7 +41,7 @@ const CLEAR = { size: null, color: null, price: null, sale: null, type: null };
  * PT: Barra por cima da grelha: "Filtros" + filtros activos · contagem · "Ordenar". No telemóvel: "Filtrar" (abre os
  *     filtros em ecrã inteiro) e o botão de ordenar.
  */
-export function CategoryToolbar({ total, types = [] }: { total: number; types?: TypeOption[] }) {
+export function CategoryToolbar({ total, types = [], defaultSort = "recommended" }: { total: number; types?: TypeOption[]; defaultSort?: string }) {
   const { dict } = useI18n();
   const { values, update, toggle, params } = useFilterParams();
   const [open, setOpen] = useState(false);
@@ -76,8 +76,8 @@ export function CategoryToolbar({ total, types = [] }: { total: number; types?: 
     <select
       className={styles.select}
       aria-label={dict.catalog.sort}
-      value={params.get("sort") ?? "recommended"}
-      onChange={(e) => update({ sort: e.target.value === "recommended" ? null : e.target.value })}
+      value={params.get("sort") ?? defaultSort}
+      onChange={(e) => update({ sort: e.target.value === defaultSort ? null : e.target.value })}
     >
       {SORT_KEYS.map((key) => (
         <option key={key} value={key}>

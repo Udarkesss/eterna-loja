@@ -121,7 +121,9 @@ export function CollectionEditor(props: {
   const [d, setD] = useState(props.data);
   const [pending, start] = useTransition();
   const [res, setRes] = useState<CollectionActionResult | null>(null);
-  const [line, setLine] = useState(props.lines[0]?.slug ?? "");
+  // EN: The accessories tab only in Saldos. PT: O separador de acessórios só nos Saldos.
+  const shownLines = props.lines.filter((l) => l.slug !== "acessorios" || d.collectionType === "sale");
+  const [line, setLine] = useState(shownLines[0]?.slug ?? "");
   const [type, setType] = useState<string | null>(null);
   const [inSet, setInSet] = useState(() => new Set(props.pieces.filter((p) => p.inCollection).map((p) => p.id)));
   const [query, setQuery] = useState("");
@@ -226,8 +228,8 @@ export function CollectionEditor(props: {
     setInSet((s) => new Set([...s].filter((x) => x !== id)));
   };
   const setPartField = (key: string, patch: Partial<Part>) => setParts((cur) => cur.map((p) => (p.key === key ? { ...p, ...patch } : p)));
-  const lineTypes = props.lines.find((l) => l.slug === line)?.types ?? [];
-  const counts = Object.fromEntries(props.lines.map((l) => [l.slug, props.pieces.filter((p) => inSet.has(p.id) && p.line === l.slug).length]));
+  const lineTypes = shownLines.find((l) => l.slug === line)?.types ?? [];
+  const counts = Object.fromEntries(shownLines.map((l) => [l.slug, props.pieces.filter((p) => inSet.has(p.id) && p.line === l.slug).length]));
 
   return (
     <>
@@ -535,7 +537,7 @@ export function CollectionEditor(props: {
                 ) : (
                   !special && (
                     <nav className={d3.tabs} aria-label="Linhas">
-                      {props.lines.map((l) => (
+                      {shownLines.map((l) => (
                         <a
                           key={l.slug}
                           href="#"
@@ -770,7 +772,7 @@ export function CollectionEditor(props: {
                 {(festive
                   ? [`Menu: “${d.name}”`, "Secção Natal & Réveillon na página inicial: duas noites, com contagem para o dia 24 e a meia-noite", "Página da colecção com Natal / Réveillon"]
                   : sale
-                    ? [`Menu: “${d.name}”`, `Secção Saldos na página inicial: até −${Math.max(d.salePercent, ...Object.values(overrides))}%, Festa e Executiva`, "Preço riscado e selo −% em todo o site", "Página da colecção com Festa / Executiva", "Os preços voltam sozinhos ao desactivar"]
+                    ? [`Menu: “${d.name}”`, `Secção Saldos na página inicial: até −${Math.max(d.salePercent, ...Object.values(overrides))}%, Festa, Executiva e Acessórios`, "Preço riscado e selo −% em todo o site", "Página da colecção com Festa / Executiva / Acessórios", "Os preços voltam sozinhos ao desactivar"]
                     : [`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Entrada: mensagem e botão desta colecção", "Selo “Novo” ao entrar na colecção"]
                 ).map((x) => (
                   <span key={x} className={c.row} style={{ gap: 8, fontSize: 14 }}>

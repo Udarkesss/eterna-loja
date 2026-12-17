@@ -14,7 +14,7 @@ import styles from "./Holiday.module.css";
  */
 
 /** EN: Sets data-play while on screen (once seen, entrances stay). PT: data-play enquanto está no ecrã. */
-export function InView({ className, children, as: Tag = "div", ...rest }: { className?: string; children: ReactNode; as?: "div" | "section"; "aria-label"?: string; id?: string }) {
+export function InView({ className, children, as: Tag = "div", ...rest }: { className?: string; children: ReactNode; as?: "div" | "section"; "aria-label"?: string; id?: string; "data-wide"?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [play, setPlay] = useState(false);
   const [seen, setSeen] = useState(false);

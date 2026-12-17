@@ -15,7 +15,7 @@ import { contactsView } from "@/server/contacts";
 import { getFraming } from "@/server/framing";
 import { activeSeason } from "@/server/seasons";
 import { siteCampaign } from "@/server/campaigns";
-import { activeCollection, activeCollections, findCategory, listProducts, seasonalSlugs } from "@/server/catalog";
+import { activeCollection, activeCollections, findCategory, listProducts, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
 import { cardPriceVisible, getOccasionTiles, getPageSections, listStores } from "@/server/content";
 
 /**
@@ -58,7 +58,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         const lines = lineCats
           .filter((l): l is NonNullable<typeof l> => !!l)
           .map((l) => {
-            const types = new Set(l.children.filter((x) => x.kind === "type").map((x) => x.slug));
+            const types = new Set(typeSlugsUnder(l));
             const products = all.filter((x) => x.type && types.has(x.type.slug));
             const percent = Math.max(0, ...products.map((x) => (x.salePrice && x.salePrice < x.price ? Math.round(((x.price - x.salePrice) / x.price) * 100) : 0)));
             return { slug: l.slug, name: l.name, products: products.filter((x) => x.stock > 0), count: products.length, percent };

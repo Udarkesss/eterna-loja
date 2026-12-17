@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
-import { sizeParts } from "@/lib/sizes";
+import { sizeParts, sizeRank } from "@/lib/sizes";
 import type { CategoryDTO, CategorySummary, ColorFamily, Locale, ProductDTO, SearchSuggestionsDTO } from "@/types";
 import { getDb } from "./db";
 import { livePricing } from "./campaigns";
@@ -56,6 +56,14 @@ function toCategoryDTO(row: CategoryRow, rows: CategoryRow[], locale: Locale): C
   };
 }
 
+/**
+ * EN: Piece types under a category at any depth (Acessórios → Acessórios de Festa → Brincos).
+ * PT: Tipos de peça debaixo de uma categoria, a qualquer nível (Acessórios → Acessórios de Festa → Brincos).
+ */
+export function typeSlugsUnder(category: Pick<CategoryDTO, "children">): string[] {
+  return category.children.flatMap((c) => (c.kind === "type" ? [c.slug, ...typeSlugsUnder(c)] : typeSlugsUnder(c)));
+}
+
 export async function getCategoryTree(locale: Locale): Promise<CategoryDTO[]> {
   const rows = await loadCategories();
   return rows.filter((r) => !r.parentId).map((r) => toCategoryDTO(r, rows, locale));
@@ -92,7 +100,7 @@ function withDescendants(rootId: string, rows: CategoryRow[]): string[] {
 
 // ── Products / Produtos ──────────────────────────────────────────────
 
-export type ProductSort = "recommended" | "newest" | "price_asc" | "price_desc";
+export type ProductSort = "recommended" | "newest" | "price_asc" | "price_desc" | "size_asc";
 
 export interface ProductFilter {
   category?: string; // EN: includes sub-categories. PT: inclui subcategorias.
@@ -319,6 +327,18 @@ export async function listProducts(filter: ProductFilter, locale: Locale): Promi
   if (filter.onSale) list = list.filter((p) => p.salePrice != null && p.salePrice < p.price);
   if (filter.priceMin !== undefined) list = list.filter((p) => (p.salePrice ?? p.price) >= filter.priceMin!);
   if (filter.priceMax !== undefined) list = list.filter((p) => (p.salePrice ?? p.price) <= filter.priceMax!);
+  // EN: Price order on the price she pays (sale included), size order from the smallest size in stock.
+  // PT: Ordem de preço pelo preço que paga (com o saldo); ordem de tamanho pelo tamanho mais pequeno em stock.
+  const paid = (p: ProductDTO) => p.salePrice ?? p.price;
+  if (filter.sort === "price_asc") list = list.map((p, i) => ({ p, i })).sort((a, b) => paid(a.p) - paid(b.p) || a.i - b.i).map((x) => x.p);
+  else if (filter.sort === "price_desc") list = list.map((p, i) => ({ p, i })).sort((a, b) => paid(b.p) - paid(a.p) || a.i - b.i).map((x) => x.p);
+  else if (filter.sort === "size_asc") {
+    const smallest = (p: ProductDTO) => {
+      const sizes = p.variants.filter((v) => v.stock > 0).map((v) => v.size);
+      return Math.min(...(sizes.length ? sizes : p.variants.map((v) => v.size)).map(sizeRank), 99999);
+    };
+    list = list.map((p, i) => ({ p, i, k: smallest(p) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.p);
+  }
   return list;
 }
 

@@ -30,6 +30,12 @@ export default async function CollectionEditPage({ params, searchParams }: Props
     .map((slug) => rows.find((r) => r.slug === slug))
     .filter((r): r is NonNullable<typeof r> => !!r)
     .map((l) => ({ slug: l.slug, name: l.name.pt, types: rows.filter((t) => t.parentId === l.id && t.kind === "type").map((t) => ({ id: t.id, name: t.name.pt })) }));
+  // EN: Saldos: a third tab with the accessory types (Festa and Executivos). PT: Saldos: terceiro separador com os acessórios.
+  const accessories = rows.find((r) => r.slug === "acessorios");
+  if (accessories) {
+    const groups = rows.filter((r) => r.parentId === accessories.id).map((r) => r.id);
+    lines.push({ slug: "acessorios", name: accessories.name.pt, types: rows.filter((t) => t.kind === "type" && t.parentId && groups.includes(t.parentId)).map((t) => ({ id: t.id, name: t.name.pt })) });
+  }
   const parents = rows.filter((r) => r.kind === "collection" && !r.parentId && isSeasonalTree(r, rows) && !r.details?.history).map((r) => ({ id: r.id, name: r.name.pt }));
 
   let data: CollectionFormData;

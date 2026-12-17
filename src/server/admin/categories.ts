@@ -19,11 +19,13 @@ const LINES = ["noivas", "acessorios", "modeladores"];
 export async function categoryNav() {
   const db = await getDb();
   const rows = await db.select().from(categories).orderBy(asc(categories.position));
-  const active = rows.find((r) => r.kind === "collection" && !r.parentId && r.details?.active);
+  // EN: Every collection on the site (Saldos and seasonal ones included), not those kept only as history.
+  // PT: Todas as colecções do site (Saldos e sazonais incluídas), não as guardadas só no histórico.
+  const collections = rows.filter((r) => r.kind === "collection" && !r.parentId && !r.details?.history);
   return [
     { group: "Ocasiões", items: rows.filter((r) => r.kind === "occasion").map((r) => ({ slug: r.slug, name: r.name.pt })) },
     { group: "Linhas", items: LINES.map((s) => rows.find((r) => r.slug === s)).filter((r): r is NonNullable<typeof r> => !!r).map((r) => ({ slug: r.slug, name: r.name.pt })) },
-    { group: "Colecções", items: active ? [{ slug: active.slug, name: `${active.name.pt} (activa)` }] : [] },
+    { group: "Colecções", items: collections.map((r) => ({ slug: r.slug, name: r.details?.active ? `${r.name.pt} (activa)` : r.name.pt })) },
   ];
 }
 
@@ -39,7 +41,8 @@ export async function categorySettings(slug: string) {
     id: row.id,
     slug: row.slug,
     name: row.name.pt,
-    sort: listing.sort ?? "featured",
+    // EN: Without a saved order: Saldos by price, other collections by size (as the site). PT: Sem ordem guardada: como o site.
+    sort: listing.sort ?? (row.kind === "collection" ? (row.details?.collectionType === "sale" ? "price_asc" : "size") : "featured"),
     featured: ids
       .map((id) => found.find((f) => f.id === id))
       .filter((f): f is NonNullable<typeof f> => !!f)

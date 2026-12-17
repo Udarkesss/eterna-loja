@@ -481,6 +481,21 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       await db.update(paymentMethodSettings).set({ enabled: true, updatedAt: new Date() }).where(eq(paymentMethodSettings.method, "mpesa"));
     },
   },
+  {
+    // EN: Saldos also takes accessories on sale (owner 2026-12-17): a third line "Acessórios" after Festa and Executiva.
+    // PT: Os Saldos também levam acessórios em saldo (dona 17-12-2026): uma terceira linha «Acessórios».
+    name: "saldos-com-acessorios",
+    run: async (db) => {
+      const rows = await db.select().from(categories).where(eq(categories.kind, "collection"));
+      for (const r of rows) {
+        if (r.details?.collectionType !== "sale" || r.details.lines?.includes("acessorios")) continue;
+        await db
+          .update(categories)
+          .set({ details: { ...r.details, lines: [...(r.details.lines ?? []), "acessorios"] }, updatedAt: new Date() })
+          .where(eq(categories.id, r.id));
+      }
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

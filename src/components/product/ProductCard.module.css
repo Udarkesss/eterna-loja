@@ -173,9 +173,29 @@
   text-transform: uppercase;
 }
 
+/* EN: Sale badge: solid red with white figures so the % reads from afar; small and in the corner, the photo stays clear.
+   PT: Selo de saldo: vermelho cheio com números brancos para o % se ler de longe; pequeno e no canto, a foto fica livre. */
 .sale {
-  background: var(--danger-soft);
+  height: 30px;
+  padding: 0 12px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 15px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+}
+
+.save {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--danger);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 /* EN: Code, colours and sizes centred under the photo (owner 2026-11-22). PT: Referência, cores e tamanhos ao centro. */
@@ -197,9 +217,17 @@
 
 .prices {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 0 8px;
   align-items: baseline;
+}
+
+/* EN: A price never breaks inside ("7 500,00 MT" on one line); the old one goes above when narrow.
+   PT: Um preço nunca parte a meio; em cartões estreitos o antigo fica por cima. */
+.price,
+.old {
+  white-space: nowrap;
 }
 
 .price {
@@ -212,6 +240,7 @@
 
 .salePrice {
   color: var(--danger);
+  font-weight: 600;
 }
 
 .old {

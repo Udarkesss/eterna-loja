@@ -165,10 +165,13 @@ export function SaleSection({
       </InView>
 
       <div className={`page-x ${styles.saleLines}`}>
-        {lines.map((l) => {
+        {lines.map((l, i) => {
           const image = photoOf(l.products[0]) ?? collection.imageUrl;
+          // EN: A third line (Acessórios) runs the full width under Festa and Executiva: cover left, four pieces right.
+          // PT: Uma terceira linha (Acessórios) ocupa a largura toda por baixo de Festa e Executiva: capa e quatro peças.
+          const wide = i === 2 && lines.length === 3;
           return (
-            <InView key={l.slug} className={styles.saleLine}>
+            <InView key={l.slug} className={styles.saleLine} data-wide={wide || undefined}>
               <Link href={`${href}?linha=${l.slug}`} className={styles.saleCover}>
                 {image && <Image src={image} alt="" fill sizes="(max-width: 767px) 100vw, 50vw" style={{ objectFit: "cover", objectPosition: "center 25%" }} />}
                 <span className={styles.saleScrim} aria-hidden="true" />
@@ -192,7 +195,7 @@ export function SaleSection({
               {l.products.length > 0 && (
                 <div className={styles.saleCards}>
                   {l.products.slice(0, 4).map((p) => (
-                    <ProductCard key={p.id} product={p} locale={locale} showPrice={showPrice || "sale"} sizes="(max-width: 767px) 50vw, 25vw" />
+                    <ProductCard key={p.id} product={p} locale={locale} showPrice={showPrice || "sale"} sizes={wide ? "(max-width: 767px) 50vw, 17vw" : "(max-width: 767px) 50vw, 25vw"} />
                   ))}
                 </div>
               )}

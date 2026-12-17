@@ -166,7 +166,13 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
           <span className={styles.price}>
             {product.salePrice != null && <s className={styles.old}>{formatMZN(product.price, locale)}</s>}
             <span className={product.salePrice != null ? styles.sale : undefined}>{formatMZN(price, locale)}</span>
+            {product.salePrice != null && product.salePrice < product.price && (
+              <span className={styles.offBadge}>−{Math.round(100 - (100 * product.salePrice) / product.price)}%</span>
+            )}
           </span>
+          {product.salePrice != null && product.salePrice < product.price && (
+            <span className={styles.save}>{dict.product.youSave.replace("{amount}", formatMZN(product.price - product.salePrice, locale))}</span>
+          )}
           {buyFinal < price && (
             <span className={styles.levelNote}>
               <Icon name="gem" size={16} />

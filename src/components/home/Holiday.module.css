@@ -814,6 +814,20 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 16px;
 }
+/* EN: Accessories line in Saldos: full width, cover left and four pieces right. PT: Linha de acessórios: largura toda. */
+.saleLine[data-wide] {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+}
+.saleLine[data-wide] .saleCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.saleLine[data-wide] .saleCover {
+  transition-delay: 280ms;
+}
 .saleNote {
   margin: 28px 0 0;
   font-size: 12px;
@@ -827,6 +841,12 @@
   }
   .saleLines {
     grid-template-columns: 1fr;
+  }
+  .saleLine[data-wide] {
+    grid-template-columns: 1fr;
+  }
+  .saleLine[data-wide] .saleCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .saleCover {
     aspect-ratio: 4 / 5;

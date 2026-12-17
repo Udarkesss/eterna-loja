@@ -66,6 +66,10 @@ export function ProductCard({
               )}
             </span>
           )}
+          {/* EN: Sale: how much she saves, in red under the prices. PT: Saldo: quanto poupa, a vermelho por baixo dos preços. */}
+          {sale && (showPrice === true || showPrice === "sale") && (
+            <span className={styles.save}>{dict.product.youSave.replace("{amount}", formatMZN(product.price - product.salePrice!, locale))}</span>
+          )}
           {colors.length > 0 && (
             <span className={styles.swatches}>
               {colors.map((c, i) => (

@@ -3,11 +3,10 @@ import { ProductGrid } from "@/components/product/ProductGrid";
 import { ButtonLink } from "@/components/ui/Button";
 import { getDictionary, t } from "@/i18n";
 import { PRICE_RANGES, SIZE_LETTERS, type PriceRange } from "@/lib/filters";
-import { sortSizes } from "@/lib/sizes";
 import { bestsellerCounts, findCategory, listProducts, type ProductFilter, type ProductSort } from "@/server/catalog";
 import { reservedProductIds } from "@/server/reservations";
 import { cardPriceVisible } from "@/server/content";
-import { COLOR_FAMILIES, type CategoryListing, type ColorFamily, type Locale, type ProductDTO } from "@/types";
+import { COLOR_FAMILIES, type CategoryDTO, type CategoryListing, type ColorFamily, type Locale, type ProductDTO } from "@/types";
 import { CategoryEmpty } from "./CategoryControls";
 import type { TypeTile } from "./TypeBar";
 import styles from "./Category.module.css";
@@ -21,10 +20,22 @@ export interface ListingSource {
   keep?: string[]; // EN: parameters the type links keep (?linha=, ?q=). PT: parâmetros mantidos nas ligações dos tipos.
   types?: string[]; // EN: only these types (one line of a collection). PT: só estes tipos (linha de uma colecção).
   settings?: CategoryListing | null; // EN: Gestão · Categorias e filtros. PT: Gestão · Categorias e filtros.
+  defaultSort?: CategoryListing["sort"]; // EN: order when Gestão chose none. PT: ordem quando a gestão não escolheu nenhuma.
+}
+
+/**
+ * EN: Default order of a page when Gestão · Categorias e filtros has none (owner 2026-12-17): Saldos from the lowest
+ *     price, the other collections from the smallest size; occasions and lines keep the featured order.
+ * PT: Ordem por defeito quando a gestão não escolheu nenhuma (dona 17-12-2026): Saldos do preço mais baixo, as outras
+ *     colecções do tamanho mais pequeno; ocasiões e linhas ficam em destaque.
+ */
+export function defaultSortFor(category: Pick<CategoryDTO, "kind" | "details">): CategoryListing["sort"] | undefined {
+  if (category.kind !== "collection") return undefined;
+  return category.details?.collectionType === "sale" ? "price_asc" : "size";
 }
 
 const PAGE_SIZE = 12;
-const SORTS: ProductSort[] = ["recommended", "newest", "price_asc", "price_desc"];
+const SORTS: ProductSort[] = ["recommended", "newest", "price_asc", "price_desc", "size_asc"];
 
 const list = (v: string | string[] | undefined) => (typeof v === "string" ? v.split(",").filter(Boolean) : []);
 
@@ -38,7 +49,6 @@ function arrange(list: ProductDTO[], sort: CategoryListing["sort"], featured: st
   let out = [...list];
   if (sort === "bestsellers" && sold) out.sort((a, b) => (sold.get(b.id) ?? 0) - (sold.get(a.id) ?? 0));
   else if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name, "pt"));
-  else if (sort === "size") out.sort((a, b) => (sortSizes(a.variants.map((v) => v.size))[0] ?? "").localeCompare(sortSizes(b.variants.map((v) => v.size))[0] ?? ""));
   else if (sort === "type") out.sort((a, b) => (a.type?.name ?? "").localeCompare(b.type?.name ?? "", "pt"));
   if (featured.length && (!sort || sort === "featured")) {
     const rank = (id: string) => (featured.indexOf(id) + 1 || 9999);
@@ -70,8 +80,10 @@ export async function loadListing(source: ListingSource, query: Query, locale: L
   // EN: The category's default order (Gestão · Categorias e filtros) when the customer did not choose one.
   // PT: A ordem por defeito da categoria quando a cliente não escolheu outra.
   const chosen = SORTS.find((s) => s === query.sort);
-  const own = !chosen ? source.settings?.sort : undefined;
-  const sort: ProductSort = chosen ?? (own === "newest" || own === "price_asc" || own === "price_desc" ? own : "recommended");
+  const pageSort = source.settings?.sort ?? source.defaultSort;
+  const own = !chosen ? pageSort : undefined;
+  const asSort = (s: CategoryListing["sort"]): ProductSort => (s === "newest" || s === "price_asc" || s === "price_desc" ? s : s === "size" ? "size_asc" : "recommended");
+  const sort: ProductSort = chosen ?? asSort(own);
   const shown = Math.max(PAGE_SIZE, Number(query.n) || PAGE_SIZE);
   const types = type ? [type] : allowedTypes;
 
@@ -113,7 +125,7 @@ export async function loadListing(source: ListingSource, query: Query, locale: L
     q.set("n", String(shown + PAGE_SIZE));
     return link(q);
   };
-  return { all, filtered, shown, tiles, types: typeOptions, moreLink, showPrice };
+  return { all, filtered, shown, tiles, types: typeOptions, moreLink, showPrice, defaultSort: asSort(pageSort) };
 }
 
 /**

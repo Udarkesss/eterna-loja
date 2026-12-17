@@ -46,7 +46,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
       {/* EN: Same presentation as every piece list (owner 2026-11-22): side filters and 3 columns once there are results.
           PT: A mesma apresentação de todas as listas de peças (dona 22-11-2026): filtros laterais e 3 colunas. */}
-      {listing && found > 0 && <CategoryToolbar total={listing.filtered.length} types={listing.types} />}
+      {listing && found > 0 && <CategoryToolbar total={listing.filtered.length} types={listing.types} defaultSort={listing.defaultSort} />}
 
       {listing && (
         <section className={`page-x ${styles.body} ${found > 0 ? "" : styles.bodyFull}`}>

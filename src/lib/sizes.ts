@@ -112,6 +112,17 @@ function sizeKey(size: string): number {
   return size === "Único" ? 400 : 300;
 }
 
+/**
+ * EN: Order of a size from the smallest to the largest across kinds: the letter first (XS…XXXL, "18US/50EUR/XL" counts
+ *     as XL), then the number inside it; sizes without a letter after.
+ * PT: Ordem de um tamanho do mais pequeno ao maior: primeiro a letra (XS…XXXL; "18US/50EUR/XL" conta como XL), depois o
+ *     número; tamanhos sem letra no fim.
+ */
+export function sizeRank(size: string): number {
+  const letter = LETTERS.indexOf(sizeParts(size).letter.toUpperCase());
+  return (letter >= 0 ? letter : 9) * 1000 + sizeKey(size);
+}
+
 export function sortSizes(sizes: string[]): string[] {
   return [...sizes].sort((a, b) => sizeKey(a) - sizeKey(b));
 }

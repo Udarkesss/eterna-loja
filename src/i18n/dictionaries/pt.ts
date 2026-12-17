@@ -63,6 +63,7 @@ export const pt = {
   },
   product: {
     new: "Novo",
+    youSave: "Poupa {amount}",
     sizesInStock: "Tamanhos em stock",
     oneSize: "Único",
     favAdd: "Guardar {code} nos favoritos",
@@ -115,7 +116,7 @@ export const pt = {
     clearAll: "Limpar tudo",
     removeFilter: "Remover filtro {name}",
     sort: "Ordenar",
-    sortOptions: { recommended: "Em destaque", newest: "Novidades", price_asc: "Preço: do menor", price_desc: "Preço: do maior" },
+    sortOptions: { recommended: "Em destaque", newest: "Novidades", price_asc: "Preço: do menor", price_desc: "Preço: do maior", size_asc: "Tamanho: do mais pequeno" },
     count: { one: "1 peça", other: "{count} peças" },
     size: "Tamanho",
     color: "Cor",

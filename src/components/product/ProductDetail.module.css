@@ -167,6 +167,32 @@
 
 .sale {
   color: var(--danger);
+  font-weight: 600;
+}
+
+/* EN: Sale % next to the price (owner 2026-12-17: the promotion must catch the eye). PT: % do saldo ao lado do preço. */
+.offBadge {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-full);
+  background: var(--danger);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.save {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--danger);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .label {

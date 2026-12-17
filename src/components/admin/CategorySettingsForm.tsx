@@ -20,10 +20,10 @@ const SORTS = [
   ["featured", "Em destaque (ordem manual)"],
   ["newest", "Mais recentes"],
   ["bestsellers", "Mais vendidos"],
-  ["price_asc", "Preço: mais baixo"],
-  ["price_desc", "Preço: mais alto"],
+  ["price_asc", "Preço: do mais baixo ao mais alto"],
+  ["price_desc", "Preço: do mais alto ao mais baixo"],
   ["name", "Nome A–Z"],
-  ["size", "Tamanho"],
+  ["size", "Tamanho: do mais pequeno ao maior"],
   ["type", "Tipo de peça"],
 ] as const;
 const FILTERS: [keyof Filters, string, string?][] = [
