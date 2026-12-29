@@ -98,15 +98,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // EN: Links to a seasonal collection follow the active one ("Comprar Essenza"). PT: Ligações a uma colecção seguem a activa.
   const shop = locale === "pt" ? "Comprar" : "Shop";
   const follow = <T extends { label: string; href: string } | undefined>(cta: T): T => {
-    if (!cta || !active) return cta;
+    if (!cta) return cta;
     const slug = cta.href.startsWith("category:") ? cta.href.slice(9).split("?")[0] : null;
-    if (!slug || !seasonal.includes(slug) || slug === active.slug) return cta;
+    if (!slug || !seasonal.includes(slug) || slug === active?.slug) return cta;
+    // EN: Between collections, to Party Wear: a collection that is over has no page. PT: Entre colecções, para a Roupa de
+    //     Festa: uma colecção que acabou não tem página.
+    if (!active) return { ...cta, href: "category:roupa-de-festa", label: cta.label.startsWith(`${shop} `) ? `${shop} ${locale === "pt" ? "Roupa de Festa" : "Party Wear"}` : cta.label } as T;
     const label = cta.label.startsWith(`${shop} `) ? `${shop} ${active.name}` : cta.label;
     return { ...cta, href: cta.href.replace(`category:${slug}`, `category:${active.slug}`), label } as T;
   };
   // EN: The label over the video names the active collection when the content still speaks of another one.
   // PT: A etiqueta sobre o vídeo diz a colecção activa quando o conteúdo ainda fala de outra.
-  const badgeOf = (d: HeroV3Data) => (active && follow(d.cta)?.href !== d.cta?.href ? active.name : d.videoBadge);
+  const badgeOf = (d: HeroV3Data) => (follow(d.cta)?.href !== d.cta?.href ? (active?.name ?? "Eterna") : d.videoBadge);
   // EN: The collection's own message and button (Gestão → Colecções). PT: A mensagem e o botão da própria colecção.
   const introOf = (c: NonNullable<typeof collection>): SeasonIntro => {
     const own = active?.slug === c.slug ? active : null;

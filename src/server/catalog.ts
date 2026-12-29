@@ -94,10 +94,18 @@ export async function getCategoryTree(locale: Locale): Promise<CategoryDTO[]> {
   return rows.filter((r) => !r.parentId).map((r) => toCategoryDTO(r, rows, locale));
 }
 
+/**
+ * EN: A main collection that is not active is not on the site at all: no page, not found by name (owner 2026-12-29:
+ *     Essenza stays in the back-office, linked to its pieces, never online). Staff see it with "Pré-visualizar".
+ * PT: Uma colecção principal que não está activa não existe no site: sem página e sem se encontrar pelo nome (dona
+ *     29-12-2026: a Essenza fica na gestão, ligada às peças, nunca online). A equipa vê-a em «Pré-visualizar».
+ */
+const isOffSite = (r: CategoryRow) => r.kind === "collection" && !r.parentId && !r.details?.active && r.details?.collectionType !== "special";
+
 export async function findCategory(slug: string, locale: Locale): Promise<CategoryDTO | null> {
   const rows = await loadCategories();
   const row = rows.find((r) => r.slug === slug);
-  return row ? toCategoryDTO(row, rows, locale) : null;
+  return row && !isOffSite(row) ? toCategoryDTO(row, rows, locale) : null;
 }
 
 /** EN: Occasion categories (footer, product editor). PT: Categorias de ocasião (rodapé, editor de produto). */
@@ -192,7 +200,7 @@ function searchCondition(search: string, rows: CategoryRow[]): SQL | undefined {
   return and(
     ...words.map((word) => {
       const like = `%${word.replace(/[%_\\]/g, "\\$&")}%`;
-      const ids = [...new Set(rows.filter((r) => named(r).includes(word)).flatMap((r) => withDescendants(r.id, rows)))];
+      const ids = [...new Set(rows.filter((r) => !isOffSite(r) && named(r).includes(word)).flatMap((r) => withDescendants(r.id, rows)))];
       const idList = sql.join(
         ids.map((id) => sql`${id}`),
         sql`, `,
@@ -400,7 +408,7 @@ export async function listProductsLive(filter: ProductFilter, locale: Locale, pr
  *     com a mesma pesquisa da página de resultados mas sem carregar as peças todas.
  */
 export async function searchSuggestions(search: string, locale: Locale): Promise<SearchSuggestionsDTO> {
-  const rows = await loadCategories();
+  const rows = (await loadCategories()).filter((r) => !isOffSite(r));
   const where = searchCondition(search, rows);
   if (!where) return { total: 0, places: [], types: [], products: [] };
   const db = await getDb();
