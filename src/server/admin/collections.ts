@@ -266,7 +266,7 @@ export async function saleReview(id: string) {
       const stock = p.variants.reduce((n, v) => n + v.stock, 0);
       const warnings = [
         p.status === "draft" ? "No armazém: não aparece" : p.status === "archived" ? "Arquivada: não aparece" : null,
-        p.images.length ? null : "Sem fotografia: aparece com «Fotografia em breve»",
+        p.images.length ? null : "Sem fotografia: não aparece",
         stock ? null : "Sem stock",
         percent ? null : "Sem desconto",
       ].filter((w): w is string => !!w);

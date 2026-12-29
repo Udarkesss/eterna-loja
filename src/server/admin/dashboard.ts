@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { addDays, fromMaputo, mondayOf, todayMaputo } from "@/lib/time";
 import { getDb } from "../db";
-import { productImages, products, productVariants, stores } from "../db/schema";
+import { products, productVariants, stores } from "../db/schema";
 import { findCategory, getCategoryTree, listProductsLive as listProducts } from "../catalog";
 import { deliveryEnabled } from "../content";
 import { listFittingsBetween } from "../fittings";
@@ -53,11 +53,6 @@ export async function dashboardFor(staff: StaffContext) {
       body: `Tamanho ${v.size}. Reponha ou marque como esgotado.`,
       href: `/gestao/produtos/${v.id}`,
     });
-  }
-  const withImages = db.select({ id: productImages.productId }).from(productImages);
-  const noPhoto = await db.select({ id: products.id }).from(products).where(notInArray(products.id, withImages));
-  if (noPhoto.length) {
-    attention.push({ tone: "warn", title: `${noPhoto.length} ${noPhoto.length === 1 ? "produto sem fotografia" : "produtos sem fotografia"}`, body: "Só as da colecção activa aparecem na loja, com «Fotografia em breve». Carregue as fotos que faltam.", href: "/gestao/produtos?vista=sem-foto" });
   }
   // EN: Requests from the store managers (price, refund, team, customer cards). PT: Pedidos da gestão das lojas.
   const waiting = await pendingApprovalsFor(staff);

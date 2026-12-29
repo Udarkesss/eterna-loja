@@ -3,6 +3,7 @@ import Link from "next/link";
 import s from "@/components/admin/admin.module.css";
 import d3 from "@/components/admin/Dashboard.module.css";
 import m from "@/components/admin/Mobile.module.css";
+import { NoPhotoNotice } from "@/components/admin/NoPhotoNotice";
 import { ClientName } from "@/components/admin/ClientName";
 import { DeliveryOffNote } from "@/components/admin/ModuleOffNote";
 import { Chip, DemoTag, mzn, PageTop, when } from "@/components/admin/ui";
@@ -75,6 +76,7 @@ export default async function DashboardPage() {
         }
       />
       <DemoTag show={hasDemo} />
+      {can(staff, "products.view") && <NoPhotoNotice staff={staff} />}
 
       {/* EN: Phone (V3-M-G-Painel). PT: Telemóvel. */}
       <div className={`${m.mOnly} ${m.mbody}`}>

@@ -93,7 +93,6 @@ export const en: Dictionary = {
     viewImage: "View image {n}",
     openPhoto: "View the photo full screen",
     photoCount: "{n} of {total}",
-    noPhoto: "Photo coming soon",
     prevPhoto: "Previous photo",
     nextPhoto: "Next photo",
     photosOf: "{color} photos · {n}",

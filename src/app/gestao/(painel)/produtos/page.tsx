@@ -3,6 +3,7 @@ import c from "@/components/admin/AdminV3.module.css";
 import { AutoSubmitSelect } from "@/components/admin/AutoSubmitSelect";
 import d3 from "@/components/admin/Dashboard.module.css";
 import { FixedPiecesForm } from "@/components/admin/FixedPiecesForm";
+import { NoPhotoNotice } from "@/components/admin/NoPhotoNotice";
 import { ProductsTable } from "@/components/admin/ProductsTable";
 import { PageTop } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
@@ -62,6 +63,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           </>
         }
       />
+      {photo !== "sem" && view !== "sem-foto" && <NoPhotoNotice staff={staff} />}
       <section className={d3.panel}>
         <div className={d3.panelHead}>
           <h2>Produtos</h2>

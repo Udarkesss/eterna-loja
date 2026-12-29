@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, notInArray } from "drizzle-orm";
 import { sizeParts } from "@/lib/sizes";
 import type { ColorFamily, Localized, ProductColor, ProductStatus } from "@/types";
 import { checkReason, requestApproval } from "./approvalStore";
@@ -30,6 +30,24 @@ export async function listCategoriesByKind() {
     .filter((r) => r.kind === "department" && r.slug !== "ocasioes")
     .map((r) => ({ id: r.id, slug: r.slug, name: r.name.pt, note: r.parentId ? rows.find((x) => x.id === r.parentId)?.name.pt : undefined }));
   return { collections: pick("collection"), occasions: pick("occasion"), types: pick("type"), groups };
+}
+
+/**
+ * EN: Pieces without a photo, in the shop and in the warehouse, for the notice (store managers: their stores).
+ * PT: Peças sem fotografia, na loja e no armazém, para o aviso (gestoras: as das suas lojas).
+ */
+export async function photolessCounts(staff: StaffContext): Promise<{ shop: number; warehouse: number }> {
+  const db = await getDb();
+  const scope = storeScope(staff, "products.view");
+  const here = scope
+    ? inArray(products.id, db.select({ id: productVariants.productId }).from(productVariants).where(inArray(productVariants.storeId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"])))
+    : undefined;
+  const rows = await db
+    .select({ status: products.status })
+    .from(products)
+    .where(and(ne(products.status, "archived"), notInArray(products.id, db.select({ id: productImages.productId }).from(productImages)), here));
+  const shop = rows.filter((r) => r.status === "published").length;
+  return { shop, warehouse: rows.length - shop };
 }
 
 /** EN: Tabs of design V3-G-Produtos. PT: Separadores do V3. */

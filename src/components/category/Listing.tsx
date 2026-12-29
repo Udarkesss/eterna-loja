@@ -94,7 +94,7 @@ export async function loadListing(source: ListingSource, query: Query, locale: L
   const plain = !type && !sizeLetters.length && !colors.length && !onSale && sort === "recommended";
   const hideReserved = source.settings?.filters?.reserved === false || query.reservadas === "0";
   const reserved = hideReserved ? await reservedProductIds() : new Set<string>();
-  const arranged = arrange(
+  const filtered = arrange(
     (plain ? all : await listProducts({ ...source.filter, types, sizeLetters, colors, onSale, sort }, locale)).filter(
       (p) => inPriceRanges(p, prices) && !(hideReserved && p.stock === 0 && reserved.has(p.id)),
     ),
@@ -102,9 +102,6 @@ export async function loadListing(source: ListingSource, query: Query, locale: L
     source.settings?.featured ?? [],
     own === "bestsellers" && !chosen ? await bestsellerCounts() : null,
   );
-  // EN: Pieces still without a photo at the end, unless the customer chose an order. PT: Peças ainda sem foto no fim,
-  //     a não ser que a cliente escolha a ordem.
-  const filtered = chosen ? arranged : [...arranged.filter((p) => p.images.length), ...arranged.filter((p) => !p.images.length)];
 
   const link = (q: URLSearchParams) => `${source.path}${q.size ? `?${q}` : ""}`;
   const typeLink = (s?: string) => {

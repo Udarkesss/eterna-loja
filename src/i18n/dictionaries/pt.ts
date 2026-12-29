@@ -95,7 +95,6 @@ export const pt = {
     viewImage: "Ver imagem {n}",
     openPhoto: "Ver a foto em ecrã inteiro",
     photoCount: "{n} de {total}",
-    noPhoto: "Fotografia em breve",
     prevPhoto: "Foto anterior",
     nextPhoto: "Foto seguinte",
     photosOf: "Fotos de {color} · {n}",
