@@ -516,7 +516,7 @@ export function effectivePrice(product: Pick<ProductDTO, "price" | "salePrice">)
 
 /**
  * EN: The active seasonal collection (Gestão → Colecções → "Activar"): menu label, hero button, home "Colecção"
- *     section and "entrada" message follow it.
+ *     section and its message follow it.
  * PT: A colecção sazonal activa (Gestão → Colecções → "Activar"): o menu, o botão do hero, a secção "Colecção" e a
  *     mensagem da entrada seguem-na.
  */

@@ -912,7 +912,7 @@ export function CollectionEditor(props: {
                   ? [`Menu: “${d.name}”`, "Secção Natal & Réveillon na página inicial: duas noites, com contagem para o dia 24 e a meia-noite", "Página da colecção com Natal / Réveillon"]
                   : sale
                     ? [`Menu: “${d.name}”`, `Secção Saldos na página inicial: até −${Math.max(d.salePercent, ...Object.values(overrides))}%, Festa, Executiva e Acessórios`, "Preço riscado e selo −% em todo o site", "Página da colecção com Festa / Executiva / Acessórios", "Os preços voltam sozinhos ao desactivar"]
-                    : [`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Entrada: mensagem e botão desta colecção", "Selo “Novo” ao entrar na colecção"]
+                    : [`Menu: “${d.name}”`, `Botão do hero: “Comprar ${d.name}”`, "Secção Colecção na página inicial", "Mensagem e botão desta colecção nessa secção", "Selo “Novo” ao entrar na colecção"]
                 ).map((x) => (
                   <span key={x} className={c.row} style={{ gap: 8, fontSize: 14 }}>
                     <Icon name="check" size={14} />

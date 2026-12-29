@@ -23,7 +23,6 @@ import type { StaffContext } from "../staff/access";
 export const SECTION_LABELS: Record<string, string> = {
   announcement: "Barra de anúncio",
   hero: "Topo · vídeo ou slides",
-  entrada: "Entrada · frase",
   colecao: "Colecção activa",
   ocasioes: "Ocasiões",
   novidades: "Acabadas de chegar",
@@ -52,7 +51,8 @@ export async function listSections(page: "home" | "info") {
   const rows = await db.select().from(contentSections).where(eq(contentSections.page, page)).orderBy(asc(contentSections.position));
   // EN: The announcement bar always offers its mode (data saved before 2026-11-13 has none: "fixed").
   // PT: A barra de anúncio mostra sempre o modo (dados guardados antes de 13-11-2026 não o têm: "fixed").
-  if (page === "home") return rows.map((r) => (r.key === "announcement" && !("mode" in r.data) ? { ...r, data: { mode: "fixed", ...r.data } } : r));
+  // EN: Sections that left the design may still be in the database. PT: Secções que saíram do design podem ainda estar na base.
+  if (page === "home") return rows.filter((r) => r.key in SECTION_LABELS).map((r) => (r.key === "announcement" && !("mode" in r.data) ? { ...r, data: { mode: "fixed", ...r.data } } : r));
   // EN: Info pages that were never edited appear empty. PT: Páginas nunca editadas aparecem vazias.
   return [...infoPages, ...legalPages].map(
     (slug, position) =>

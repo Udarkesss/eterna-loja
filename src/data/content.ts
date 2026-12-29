@@ -21,7 +21,6 @@ export interface SectionSeed {
 export const HOME_KEYS = [
   "announcement",
   "hero",
-  "entrada",
   "colecao",
   "ocasioes",
   "novidades",
@@ -125,18 +124,6 @@ export const homeSections: SectionSeed[] = [
       // PT: Modo "Slides" do topo (V3, escolhido em Gestão → Vídeo, parallax e ocasiões).
       slides: heroSlides,
       slidesAuto: false,
-    },
-  },
-  {
-    key: "entrada",
-    data: {
-      eyebrow: L("Moda feminina de luxo · Maputo, desde 2011", "Luxury womenswear · Maputo, since 2011"),
-      title: L("Onde o *seu* momento\nse torna *eterno*.", "Where *your* moment\nbecomes *eternal*."),
-      body: L(
-        "Descubra a **Essenza**, a nova colecção Eterna que celebra a mulher através da **elegância, sofisticação, versatilidade e feminilidade**, do universo executivo às ocasiões especiais.",
-        "Discover **Essenza**, the new Eterna collection celebrating women through **elegance, sophistication, versatility and femininity**, from the business world to special occasions.",
-      ),
-      cta: { label: L("Descobrir Essenza", "Discover Essenza"), href: "category:essenza" },
     },
   },
   {

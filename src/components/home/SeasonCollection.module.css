@@ -1,11 +1,11 @@
 /*
  * EN: Seasonal collection on the home page (owner 2026-12-13). The base styles are the still version (no
- *     scroll-driven animations, or "reduce motion"): phrase, photo with the message, the two arches. Where the browser
- *     links animations to the scroll, the photo opens from an arch while the phrase parts to each side. Motion only on
+ *     scroll-driven animations, or "reduce motion"): name, photo with the message, the two arches. Where the browser
+ *     links animations to the scroll, the photo opens from an arch while the name parts to each side. Motion only on
  *     transform, opacity and clip-path.
  * PT: Colecção sazonal no Início (dona 13-12-2026). Os estilos base são a versão parada (sem animações ligadas ao
- *     scroll, ou com «reduzir movimento»): frase, foto com a mensagem, os dois arcos. Onde o browser liga animações ao
- *     scroll, a foto abre-se a partir de um arco enquanto a frase se afasta para os lados. Movimento só em transform,
+ *     scroll, ou com «reduzir movimento»): nome, foto com a mensagem, os dois arcos. Onde o browser liga animações ao
+ *     scroll, a foto abre-se a partir de um arco enquanto o nome se afasta para os lados. Movimento só em transform,
  *     opacidade e clip-path.
  */
 
@@ -15,7 +15,7 @@
   background: var(--surface);
 }
 
-/* ── Cena: frase + foto ─────────────────────────────────────────────── */
+/* ── Cena: nome + foto ─────────────────────────────────────────────── */
 .scene {
   position: relative;
 }
@@ -32,15 +32,6 @@
   gap: 24px;
   padding-top: clamp(64px, 9vw, 120px);
   padding-bottom: clamp(40px, 5vw, 64px);
-}
-
-.eyebrow {
-  font-family: var(--font-caps);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--accent-ink);
 }
 
 .flanks {
@@ -122,7 +113,6 @@
   color: var(--gold-soft);
 }
 
-
 .seasonLine {
   font-size: 13px;
   line-height: 20px;
@@ -145,7 +135,7 @@
       overflow: hidden;
     }
 
-    /* EN: The opening photo passes over the phrase. PT: A foto, ao abrir, passa por cima da frase. */
+    /* EN: The opening photo passes over the name. PT: A foto, ao abrir, passa por cima do nome. */
     .arch {
       position: absolute;
       z-index: 1;
@@ -171,24 +161,13 @@
       animation-range: contain 0% contain 100%;
     }
 
-    /* EN: The phrase sits each side of the arch and parts as it opens. PT: A frase fica de cada lado do arco e afasta-se. */
+    /* EN: The name sits each side of the arch and parts as it opens. PT: O nome fica de cada lado do arco e afasta-se. */
     .phrase {
       position: absolute;
       inset: 0;
       display: block;
       padding: 0;
       pointer-events: none;
-    }
-
-    .eyebrow {
-      position: absolute;
-      top: clamp(20px, 3.4%, 40px);
-      left: 0;
-      right: 0;
-      text-align: center;
-      animation: fadeOut linear both;
-      animation-timeline: --season;
-      animation-range: contain 0% contain 100%;
     }
 
     .flanks {
@@ -770,8 +749,8 @@
 
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      /* EN: Phone: the phrase sits above the arch, which then opens to the whole screen.
-         PT: Telemóvel: a frase fica por cima do arco, que depois se abre ao ecrã inteiro. */
+      /* EN: Phone: the name sits above the arch, which then opens to the whole screen.
+         PT: Telemóvel: o nome fica por cima do arco, que depois se abre ao ecrã inteiro. */
       .arch {
         clip-path: inset(29% 11% 0 11% round 39vw 39vw 0 0);
         animation-name: archOpenPhone;
@@ -794,9 +773,6 @@
         text-align: center;
       }
 
-      .eyebrow {
-        top: 3%;
-      }
     }
   }
 }

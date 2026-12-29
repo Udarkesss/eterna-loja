@@ -120,7 +120,7 @@ interface BridalData {
   videoPhone?: string;
   poster: string;
   videoLabel: string;
-  clips?: Clip[];
+  clips?: Clip[]; draw?: number;
   pill: string;
   title: string;
   body: string;
@@ -134,7 +134,7 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
   const dict = getDictionary(locale);
   return (
     <section id="noivas">
-      <VideoBand src={data.video} srcPhone={data.videoPhone} poster={data.poster} label={data.videoLabel} pill={data.pill} more={data.clips} />
+      <VideoBand src={data.video} srcPhone={data.videoPhone} poster={data.poster} label={data.videoLabel} pill={data.pill} more={data.clips} draw={data.draw} />
       <div data-theme="bridal" className={`page-x ${styles.bridal}`}>
         <div className={styles.bridalHead}>
           <Image src="/images/brand/eterna-bridal-logo.svg" alt="Eterna Bridal" width={160} height={60} unoptimized className={styles.bridalLogo} />

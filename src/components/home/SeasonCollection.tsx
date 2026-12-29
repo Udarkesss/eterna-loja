@@ -9,22 +9,21 @@ import { InView } from "./HolidayInteractive";
 import styles from "./SeasonCollection.module.css";
 
 /**
- * EN: The seasonal collection on the home page, one section with the "entrada" phrase (owner 2026-12-13: "they should
- *     be together"). The photo opens from an arch, like the arcades of the Essenza shoot, while the phrase parts to
- *     each side, and the collection's message and button rise on the photo. Then Festa and Executiva, each in its own
+ * EN: The seasonal collection on the home page, one section. The photo opens from an arch, like the arcades of the first
+ *     shoot, while the collection's name parts to each side ("Colecção" | the name; the old home phrase left for good,
+ *     owner 2026-12-29), and the collection's message and button rise on the photo. Then Festa and Executiva, each in its own
  *     arch traced by a gold thread, with three pieces. The button closes the section, in a gold "door" that opens on
  *     hover, after she has seen it all (owner 2026-12-13: a button on the photo sent her away too soon). The scroll scene needs scroll-driven animations; without them,
- *     or with "reduce motion", the same content is shown still: the phrase, the photo with the message, the arches.
- * PT: A colecção sazonal no Início, numa só secção com a frase da entrada (dona 13-12-2026: «deveriam estar juntas»).
- *     A foto abre-se a partir de um arco, como as arcadas da sessão Essenza, enquanto a frase se afasta para os lados,
+ *     or with "reduce motion", the same content is shown still: the name, the photo with the message, the arches.
+ * PT: A colecção sazonal no Início, numa só secção. A foto abre-se a partir de um arco, como as arcadas da primeira
+ *     sessão, enquanto o nome da colecção se afasta para os lados («Colecção» | o nome; a frase antiga saiu de vez,
+ *     dona 29-12-2026),
  *     e a mensagem e o botão da colecção sobem na foto. Depois Festa e Executiva, cada uma no seu arco desenhado por um
  *     fio dourado, com três peças. O botão fecha a secção, numa «porta» dourada que se abre ao passar o rato, depois de
  *     ver tudo (dona 13-12-2026: o botão na foto mandava-a embora cedo demais). Sem animações ligadas ao scroll, ou com «reduzir movimento», fica tudo parado.
  */
 
 export interface SeasonIntro {
-  eyebrow?: string;
-  title?: string;
   body: string;
   cta: { label: string; href: string };
 }
@@ -40,13 +39,11 @@ export interface SeasonLine {
   products: ProductDTO[];
 }
 
-// EN: The phrase in two halves, one each side of the arch ("\n" or half of the words). PT: A frase em duas metades.
-function halves(title: string): [string, string] {
-  const lines = title.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length >= 2) return [lines[0], lines.slice(1).join(" ")];
-  const words = title.trim().split(/\s+/);
-  const cut = Math.ceil(words.length / 2);
-  return [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+// EN: "Colecção" | the name, one each side of the arch. PT: «Colecção» | o nome, um de cada lado do arco.
+function sides(name: string, locale: Locale): [string, string] {
+  const word = locale === "pt" ? "Colecção" : "Collection";
+  const own = name.replace(/^(colec[cç][aã]o|cole[cç][aã]o|collection)\s+/i, "").replace(/\*/g, "").trim();
+  return [word, `*${own}*`];
 }
 
 // EN: Each word in its own mask, rising one after the other; *italic* and **bold** may cover several words.
@@ -73,7 +70,7 @@ const photoOf = (p: ProductDTO) => p.images[0]?.url ?? null;
 
 export function SeasonCollection({ collection, intro, lines, pieces, locale }: { collection: CategoryDTO; intro: SeasonIntro; lines: SeasonLine[]; pieces: number; locale: Locale }) {
   const t = getDictionary(locale).home;
-  const [a, b] = halves(intro.title || collection.name);
+  const [a, b] = sides(collection.name, locale);
   const edition = collection.details?.edition;
   const season = collection.details?.season;
   return (
@@ -89,7 +86,6 @@ export function SeasonCollection({ collection, intro, lines, pieces, locale }: {
             </div>
           )}
           <div className={`page-x ${styles.phrase}`}>
-            {intro.eyebrow && <span className={styles.eyebrow}>{intro.eyebrow}</span>}
             <h2 className={styles.flanks}>
               <span className={styles.flankA}>
                 <Words text={a} start={0} />

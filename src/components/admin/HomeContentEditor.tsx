@@ -17,10 +17,10 @@ import { BrandLogo } from "@/components/ui/BrandLogo";
 
 /**
  * EN: "Gestão · Conteúdo do site" of design V3-G-Conteudo: the home sections (their order is the menu order; switching
- *     one off removes it from the menu), the hero (slides or video), the "entrada" phrase, the section covers and
+ *     one off removes it from the menu), the hero (slides or video), the section covers and
  *     videos, the menu preview, the scroll effects and "Acabadas de chegar". One "Publicar alterações" saves it all.
  * PT: Conteúdo do site do V3: as secções do Início (a ordem é a ordem do menu; desligar uma tira-a do menu), o hero
- *     (slides ou vídeo), a frase da entrada, as capas e vídeos das secções, a pré-visualização do menu, os efeitos de
+ *     (slides ou vídeo), as capas e vídeos das secções, a pré-visualização do menu, os efeitos de
  *     scroll e "Acabadas de chegar". Um só "Publicar alterações" guarda tudo.
  */
 
@@ -54,8 +54,7 @@ const FIXED = ["announcement", "hero"];
 const INFO: Record<string, { name: string; menu: string; desc: string }> = {
   announcement: { name: "Barra de anúncio", menu: "—", desc: "Mostra a campanha activa ou a mensagem normal" },
   hero: { name: "Hero · vídeo ou slides", menu: "— (logótipo)", desc: "Sempre no topo · vídeo inteiro, sem corte · etiqueta, frase e botão (ou só etiqueta)" },
-  entrada: { name: "Entrada · frase", menu: "—", desc: "Frase que abre a secção da colecção (de cada lado do arco); a mensagem e o botão vêm da colecção activa" },
-  colecao: { name: "Colecção activa", menu: "(automático)", desc: "A capa abre-se a partir de um arco, com a frase da entrada; depois Festa / Executiva em arcos com três peças" },
+  colecao: { name: "Colecção activa", menu: "(automático)", desc: "A capa abre-se a partir de um arco, com o nome da colecção de cada lado; depois Festa / Executiva em arcos com três peças" },
   ocasioes: { name: "Ocasiões", menu: "Ocasiões", desc: "Ocasiões em mosaico · por baixo, acabadas de chegar (automático)" },
   novidades: { name: "Acabadas de chegar", menu: "—", desc: "As últimas peças publicadas (automático)" },
   noivas: { name: "Noivas · Eterna Bridal", menu: "Noivas", desc: "Faixa (vídeo ou foto) · duas colecções · experiência · faixa escura com o único “Marcar prova”" },
@@ -133,7 +132,6 @@ export function HomeContentEditor(props: {
   const media = hero.media === "slides" || hero.media === "image" ? "slides" : "video";
   const clips = (Array.isArray(hero.clips) ? hero.clips : []) as HeroClip[];
   const setSlides = (next: Slide[]) => setData("hero", { slides: next });
-  const entrada = sec("entrada")?.data ?? {};
   const novidades = sec("novidades");
   const movable = sections.filter((x) => !FIXED.includes(x.key));
   const intensity = Math.round((typeof hero.parallaxIntensity === "number" ? hero.parallaxIntensity : 0.25) * 200);
@@ -525,21 +523,12 @@ export function HomeContentEditor(props: {
 
           <section className={d3.panel}>
             <div className={d3.panelHead}>
-              <h2>Entrada · frase da página inicial</h2>
+              <h2>Colecção activa · mensagem e botão</h2>
             </div>
             <div className={k.body}>
-              <label className={c.field}>
-                <span className={c.lbl}>Sobretítulo</span>
-                <input className={c.input} value={loc(entrada.eyebrow).pt} onChange={(e) => setData("entrada", { eyebrow: { ...loc(entrada.eyebrow), pt: e.target.value } })} />
-              </label>
-              <label className={c.field}>
-                <span className={c.lbl}>Frase</span>
-                <input className={c.input} value={loc(entrada.title).pt.replace(/\n/g, " ")} onChange={(e) => setData("entrada", { title: { ...loc(entrada.title), pt: e.target.value } })} />
-              </label>
-              <span className={c.xsMuted}>As palavras entre *asteriscos* ficam em itálico dourado, como no site.</span>
               <div className={k.box}>
                 <span className={c.label}>Mensagem e botão · da colecção activa</span>
-                <span className={c.small}>{props.collection?.message ?? "A colecção activa ainda não tem mensagem; aparece a mensagem desta secção."}</span>
+                <span className={c.small}>{props.collection?.message ?? "A colecção activa ainda não tem mensagem; aparece a descrição dela."}</span>
                 {props.collection && (
                   <>
                     <span className={c.xsMuted}>

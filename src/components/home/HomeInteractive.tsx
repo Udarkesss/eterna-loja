@@ -106,6 +106,15 @@ function ReelNav({ clips, reel }: { clips: Clip[]; reel: ReturnType<typeof useRe
 
 const withVideo = (clips: Clip[] | undefined) => (clips ?? []).filter((c) => c.video);
 
+/**
+ * EN: The reel starts at the video drawn for this visit (`draw`, 0 to 1, from the server) and the others follow in order
+ *     (owner 2026-12-29). PT: A sequência começa no vídeo sorteado para esta visita e os outros seguem pela ordem.
+ */
+function fromDraw(clips: Clip[], draw = 0): Clip[] {
+  const first = Math.floor(draw * clips.length) % clips.length;
+  return [...clips.slice(first), ...clips.slice(0, first)];
+}
+
 export interface HeroV3Data {
   videoDesktop: string;
   /** EN: Lighter copy for phones (optional). PT: Cópia mais leve para o telemóvel (opcional). */
@@ -120,6 +129,8 @@ export interface HeroV3Data {
   loop?: boolean;
   /** EN: More videos after the first, as slides. PT: Mais vídeos a seguir ao primeiro, em slides. */
   clips?: Clip[];
+  /** EN: Which video opens this visit (0 to 1). PT: Que vídeo abre esta visita (0 a 1). */
+  draw?: number;
 }
 
 /**
@@ -130,7 +141,7 @@ export interface HeroV3Data {
  */
 export function HeroV3({ data }: { data: HeroV3Data }) {
   const { dict, locale } = useI18n();
-  const clips: Clip[] = [{ video: data.videoDesktop, videoPhone: data.videoMobile, poster: data.poster, videoLabel: data.videoLabel }, ...withVideo(data.clips)];
+  const clips = fromDraw([{ video: data.videoDesktop, videoPhone: data.videoMobile, poster: data.poster, videoLabel: data.videoLabel }, ...withVideo(data.clips)], data.draw);
   const reel = useReel(clips.length, data.autoplay !== false);
   const { playing, setPlaying } = reel;
   return (
@@ -262,9 +273,9 @@ export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; aut
 }
 
 /** EN: Bridal video band (parallax), pill and pause. PT: Faixa em vídeo da Bridal, cápsula e pausa. */
-export function VideoBand({ src, srcPhone, poster, label, pill, more }: { src: string; srcPhone?: string; poster: string; label: string; pill: string; more?: Clip[] }) {
+export function VideoBand({ src, srcPhone, poster, label, pill, more, draw }: { src: string; srcPhone?: string; poster: string; label: string; pill: string; more?: Clip[]; draw?: number }) {
   const { dict } = useI18n();
-  const clips: Clip[] = [{ video: src, videoPhone: srcPhone, poster, videoLabel: label }, ...withVideo(more)];
+  const clips = fromDraw([{ video: src, videoPhone: srcPhone, poster, videoLabel: label }, ...withVideo(more)], draw);
   const reel = useReel(clips.length, true);
   const { playing, setPlaying } = reel;
   return (

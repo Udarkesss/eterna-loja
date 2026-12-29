@@ -113,7 +113,7 @@ export interface CategoryDetails {
    */
   keepPieces?: boolean;
   history?: boolean; // EN: old collection, archive only (not on the site). PT: colecção antiga, só arquivo.
-  message?: Localized; // EN: home "entrada" text while active. PT: texto da entrada enquanto activa.
+  message?: Localized; // EN: text of its home section while active. PT: texto da secção dela no Início enquanto activa.
   buttonText?: Localized;
   buttonLink?: string; // EN: "auto" = this collection. PT: "auto" = esta colecção.
   // EN: Gestão · Categorias e filtros (design V3). PT: Gestão · Categorias e filtros (V3).

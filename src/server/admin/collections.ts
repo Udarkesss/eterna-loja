@@ -16,7 +16,7 @@ import { collectionPieceIds, fixedProductIds, putInStore, sendToWarehouse } from
 /**
  * EN: "Gestão · Colecções" of design V3: seasonal collections (one active at a time), special editions (inside a
  *     collection) and the archive of old collections (covers only, never on the site). Activating a collection replaces
- *     the previous one in the menu, the hero button, the home "Colecção" section and the "entrada" message; the previous
+ *     the previous one in the menu, the hero button, the home "Colecção" section and its message; the previous
  *     one goes to the archive with its pieces kept. Price campaigns live in src/server/admin/campaigns.ts.
  * PT: Colecções do V3: colecções sazonais (uma activa de cada vez), edições especiais (dentro de uma colecção) e o
  *     arquivo das colecções antigas (só capas, nunca no site). Activar uma colecção substitui a anterior no menu, no

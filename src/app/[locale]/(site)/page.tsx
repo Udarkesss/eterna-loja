@@ -107,14 +107,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // EN: The label over the video names the active collection when the content still speaks of another one.
   // PT: A etiqueta sobre o vídeo diz a colecção activa quando o conteúdo ainda fala de outra.
   const badgeOf = (d: HeroV3Data) => (active && follow(d.cta)?.href !== d.cta?.href ? active.name : d.videoBadge);
-  // EN: The "entrada" phrase now opens the collection section (owner 2026-12-13); the message and the button come from
-  //     the active collection. PT: A frase da entrada abre agora a secção da colecção; a mensagem e o botão vêm da activa.
-  type EntradaData = { eyebrow?: string; title?: string; body: string; cta: { label: string; href: string } };
-  const entradaOf = (d: EntradaData): EntradaData =>
-    active?.message
-      ? { ...d, body: active.message, cta: { label: active.buttonText ?? `${locale === "pt" ? "Descobrir" : "Discover"} ${active.name}`, href: active.buttonLink ?? `category:${active.slug}` } }
-      : { ...d, cta: follow(d.cta) };
-  const entrada = data("entrada") as EntradaData | undefined;
+  // EN: The collection's own message and button (Gestão → Colecções). PT: A mensagem e o botão da própria colecção.
+  const introOf = (c: NonNullable<typeof collection>): SeasonIntro => {
+    const own = active?.slug === c.slug ? active : null;
+    return { body: own?.message ?? c.description ?? "", cta: { label: own?.buttonText ?? `${locale === "pt" ? "Descobrir" : "Discover"} ${c.name}`, href: own?.buttonLink ?? `category:${c.slug}` } };
+  };
   // EN: Festa and Executiva of the collection: the photo and words of the content, three pieces of each line.
   // PT: Festa e Executiva da colecção: a foto e o texto do conteúdo, três peças de cada linha.
   // EN: The collection's pieces in stock (their count closes the section). PT: As peças em stock (o número fecha a secção).
@@ -145,22 +142,22 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */
   const render: Record<string, (d: any) => ReactNode> = {
-    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), videoBadge: badgeOf(d), cta: follow(d.cta) }),
-    // EN: The "entrada" phrase only opens the seasonal collection section below; it has no section of its own (owner
-    //     2026-12-29). PT: A frase da entrada só abre a secção da colecção sazonal; não tem secção própria.
+    // EN: A different opening video on each visit, drawn here so the page never starts one and swaps it. PT: O vídeo de
+    //     abertura muda em cada visita; é sorteado aqui para a página nunca começar um e trocá-lo.
+    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), videoBadge: badgeOf(d), cta: follow(d.cta), draw: Math.random() }),
     colecao: () => (
       <>
         {campaign?.homePlacement === "before" && band}
         {season?.placement === "before" && seasonBand}
         {holidays}
-        {collection && <SeasonCollection collection={collection} intro={entradaOf((entrada ?? { body: collection.description ?? "", cta: { label: collection.name, href: `category:${collection.slug}` } }) as EntradaData) as SeasonIntro} lines={lineData} pieces={pieceCount} locale={locale} />}
+        {collection && <SeasonCollection collection={collection} intro={introOf(collection)} lines={lineData} pieces={pieceCount} locale={locale} />}
         {season?.placement === "after" && seasonBand}
         {campaign?.homePlacement === "after" && band}
       </>
     ),
     ocasioes: (d) => <Ocasioes data={d} tiles={tiles} locale={locale} />,
     novidades: (d) => <Novidades data={{ ...d, href: follow({ label: "", href: d.href }).href }} clothes={newClothes} accessories={newAccessories} bridal={newBridal} showPrice={showPrice} locale={locale} />,
-    noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips) }} locale={locale} />,
+    noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips), draw: Math.random() }} locale={locale} />,
     acessorios: (d) => <Acessorios data={d} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
     sobre: (d) => <Sobre data={d} social={contacts.social} catalogues={catalogues} locale={locale} />,
@@ -174,7 +171,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       {season && season.effect !== "none" && <SeasonFx effect={season.effect} />}
       <Parallax enabled={hero?.parallax ?? true} intensity={hero?.parallaxIntensity ?? 0.25} />
       <ScrollEffects progress={hero?.progress !== false} reveal={hero?.reveal !== false} />
-      {sections.map((s, i) => (
+      {sections.filter((s) => s.key in render).map((s, i) => (
         <div key={s.key} data-reveal={i > 0 ? "" : undefined}>
           {render[s.key]?.(s.data)}
         </div>
