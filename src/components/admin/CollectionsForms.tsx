@@ -134,6 +134,8 @@ export function CollectionEditor(props: {
   const [type, setType] = useState<string | null>(null);
   const [inSet, setInSet] = useState(() => new Set(props.pieces.filter((p) => p.inCollection).map((p) => p.id)));
   const [query, setQuery] = useState("");
+  // EN: Show only pieces with or without a photo (owner 2026-12-30). PT: Ver só as peças com ou sem foto (dona 30-12-2026).
+  const [photo, setPhoto] = useState<null | "sem" | "com">(null);
   // EN: Piece picker like "Nova campanha" (owner 2026-12-13). PT: Escolha de peças como em «Nova campanha» (dona 13-12-2026).
   const [picker, setPicker] = useState<null | "collection" | "occasion" | "type" | "codes">(null);
   const [codes, setCodes] = useState("");
@@ -241,7 +243,9 @@ export function CollectionEditor(props: {
     });
 
   const partIds = new Set(parts.find((p) => p.key === part)?.ids ?? []);
-  const linePieces = props.pieces.filter((p) => inSet.has(p.id) && (festive ? partIds.has(p.id) : special || p.line === line) && (festive || !type || p.typeId === type));
+  const allLinePieces = props.pieces.filter((p) => inSet.has(p.id) && (festive ? partIds.has(p.id) : special || p.line === line) && (festive || !type || p.typeId === type));
+  const noPhoto = allLinePieces.filter((p) => !p.image).length;
+  const linePieces = photo ? allLinePieces.filter((p) => (photo === "sem") === !p.image) : allLinePieces;
   const candidates = query.trim() ? props.pieces.filter((p) => !(festive ? partIds.has(p.id) : inSet.has(p.id)) && codeKey(p.code).includes(codeKey(query))) : [];
   const byCode = useMemo(() => new Map(props.pieces.map((p) => [codeKey(p.code), p])), [props.pieces]);
   // EN: Put pieces in (in Natal & Réveillon, into the part on screen). PT: Juntar peças (no Natal & Réveillon, à parte aberta).
@@ -787,6 +791,14 @@ export function CollectionEditor(props: {
                   )}
                 </div>
 
+                <div className={k.chips} role="group" aria-label="Fotografia">
+                  {([[null, "Todas", allLinePieces.length], ["sem", "Sem foto", noPhoto], ["com", "Com foto", allLinePieces.length - noPhoto]] as const).map(([key, label, n]) => (
+                    <button key={label} type="button" className={k.chip} data-on={photo === key || undefined} aria-pressed={photo === key} onClick={() => setPhoto(key)}>
+                      {label} {n}
+                    </button>
+                  ))}
+                </div>
+
                 <div className={k.grid}>
                   {linePieces.slice(0, 120).map((p) => (
                     <div key={p.id} className={k.piece}>
@@ -806,6 +818,11 @@ export function CollectionEditor(props: {
                       <span className={c.xsMuted} style={{ color: "var(--ink)" }}>
                         <b style={{ fontWeight: 500 }}>{p.code}</b> · {p.status}
                       </span>
+                      {!p.image && (
+                        <Link href={`/gestao/produtos/${p.id}`} target="_blank" className={c.xsMuted} style={{ textDecoration: "underline" }}>
+                          Juntar foto
+                        </Link>
+                      )}
                       {sale && (
                         <>
                           <span className={c.xsMuted}>
@@ -832,7 +849,7 @@ export function CollectionEditor(props: {
                   ))}
                 </div>
                 {linePieces.length > 120 && <span className={c.xsMuted}>A mostrar 120 de {linePieces.length}.</span>}
-                {!linePieces.length && <span className={c.xsMuted}>Ainda sem peças aqui. Use os botões acima.</span>}
+                {!linePieces.length && <span className={c.xsMuted}>{photo ? `Nenhuma peça ${photo} foto aqui.` : "Ainda sem peças aqui. Use os botões acima."}</span>}
               </div>
             </section>
           )}

@@ -332,6 +332,9 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
   const [mode, setMode] = useState<Mode>("missing");
   const [failures, setFailures] = useState<string[]>([]);
   const [publish, setPublish] = useState(false);
+  // EN: Unedited photos stay out unless asked for: a piece without a photo may already be in the shop (owner 2026-12-30).
+  // PT: As não editadas ficam de fora, a não ser que se peça: uma peça sem foto pode já estar na loja (dona 30-12-2026).
+  const [rawToo, setRawToo] = useState(false);
   const [total, setTotal] = useState(0);
   const [tableNote, setTableNote] = useState("");
   const stop = useRef(false);
@@ -387,10 +390,11 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
   const isDone = (t: Task) =>
     !!t.done ||
     (t.kind !== "create" && (mode === "replace" ? !!t.same : mode === "missing" ? t.sources.length > 0 : t.entries.every((e) => t.sources.includes(`pasta:${e.source}`))));
+  const wanted = (t: Task) => !isDone(t) && (rawToo || t.kind !== "raw");
   const stats = useMemo(() => {
     const by = (k: Task["kind"]) => tasks.filter((t) => t.kind === k);
     const create = by("create");
-    const noPhoto = tasks.filter((t) => t.kind !== "create" && !t.sources.length).length;
+    const noPhoto = tasks.filter((t) => t.kind === "edited" && !t.sources.length).length;
     return { edited: by("edited"), raw: by("raw"), complete: create.filter((t) => t.product?.complete), incomplete: create.filter((t) => !t.product?.complete), noPhoto };
   }, [tasks]);
 
@@ -428,7 +432,7 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
     stop.current = false;
     setPhase("running");
     setFailures([]);
-    const queue = tasks.filter((t) => !isDone(t));
+    const queue = tasks.filter(wanted);
     setTotal(queue.length);
     const c = { n: 0, replaced: 0, added: 0, created: 0, skipped: 0, photos: 0, failed: 0 };
     setCount({ ...c });
@@ -455,7 +459,8 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
     setPhase("done");
   }
 
-  const todo = tasks.filter((t) => !isDone(t)).length;
+  const todo = tasks.filter(wanted).length;
+  const already = tasks.filter(isDone).length;
   const pct = total ? Math.round((count.n / total) * 100) : 100;
   const skippedTotal = read ? Object.values(read.skipped).reduce((a, b) => a + b, 0) : 0;
   const list = (items: Task[], extra: (t: Task) => string) => (
@@ -526,14 +531,14 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
             <p className={s.muted}>
               {read.entries.length} fotos lidas · {skippedTotal} ignoradas ({read.skipped.copies} cópias, {read.skipped.repeated} repetidas noutras pastas de tamanho,{" "}
               {read.skipped.format} noutros formatos, {read.skipped.outside + read.skipped.name} fora das pastas ou com nome sem código)
-              {tasks.length - todo ? ` · ${tasks.length - todo} produtos já estão assim (saltam-se)` : ""}.
+              {already ? ` · ${already} produtos já estão assim (saltam-se)` : ""}.
             </p>
             <p className={s.muted}>{tableNote}</p>
             <fieldset className={s.card} style={{ gap: 8 }}>
               <legend className={s.label}>O que fazer com as fotos que os produtos já têm</legend>
               {(
                 [
-                  ["missing", `Só pôr fotos nos produtos que ainda não têm nenhuma (${stats.noPhoto} produtos da pasta). Os que já têm fotos ficam como estão.`],
+                  ["missing", `Só pôr fotos nos produtos que ainda não têm nenhuma (${stats.noPhoto} produtos com foto editada na pasta). Os que já têm fotos ficam como estão.`],
                   ["replace", "Substituir: as fotos da pasta ficam no lugar das actuais (as antigas são apagadas)."],
                   ["add", "Juntar: as fotos da pasta ficam depois das actuais, sem repetir as que já lá estão."],
                 ] as const
@@ -548,6 +553,12 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
               Os produtos que estão em rascunho também recebem as fotos. Os códigos que ainda não existem na loja são criados em rascunho (armazém); os que não têm preço, tipo ou
               stock nas tabelas só vão para a loja depois de a equipa completar a ficha.
             </p>
+            {stats.raw.length > 0 && (
+              <label className={s.check}>
+                <input type="checkbox" checked={rawToo} onChange={(e) => setRawToo(e.target.checked)} />
+                Importar também as fotos não editadas ({stats.raw.length} produtos). Sem este tique, só entram as editadas.
+              </label>
+            )}
             {canPublish && stats.complete.length > 0 && (
               <label className={s.check}>
                 <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
@@ -614,7 +625,7 @@ export function PhotoFolderImport({ canPublish }: { canPublish: boolean }) {
               <Link href="/gestao/produtos" className={s.btn}>
                 Ver produtos
               </Link>
-              <Link href="/gestao/produtos?tab=Rascunhos" className={s.btnOutline}>
+              <Link href="/gestao/produtos?vista=rascunhos" className={s.btnOutline}>
                 Ver rascunhos
               </Link>
             </div>

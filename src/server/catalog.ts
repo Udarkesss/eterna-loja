@@ -158,14 +158,21 @@ export interface ProductFilter {
 }
 
 /**
- * EN: Published (or scheduled with the date reached) and with at least one photo (design: products without a photo
- *     do not appear in the store).
- * PT: Publicado (ou agendado com a data atingida) e com pelo menos uma fotografia (design: sem foto não aparece).
+ * EN: Published (or scheduled with the date reached) and with at least one photo. The pieces of an active collection
+ *     also show without one ("Fotografia em breve") until the team uploads it (owner 2026-12-30).
+ * PT: Publicado (ou agendado com a data atingida) e com pelo menos uma fotografia. As peças de uma colecção activa
+ *     também aparecem sem foto («Fotografia em breve») até a equipa a carregar (dona 30-12-2026).
  */
-function visibleCondition(): SQL {
+const hasPhoto = () => sql`exists (select 1 from product_images pi where pi.product_id = ${products.id})`;
+
+function visibleCondition(preview: CollectionPreview | null = null): SQL {
   return and(
     or(eq(products.status, "published"), and(eq(products.status, "scheduled"), lte(products.publishAt, new Date()))),
-    sql`exists (select 1 from product_images pi where pi.product_id = ${products.id})`,
+    or(
+      hasPhoto(),
+      sql`exists (select 1 from product_categories pc join categories c on c.id = pc.category_id where pc.product_id = ${products.id}
+        and c.kind = 'collection' and (c.details->>'active' = 'true' or c.id::text = ${preview?.id ?? ""}))`,
+    ),
   )!;
 }
 
@@ -240,8 +247,8 @@ async function queryProducts(where: SQL | undefined, sort: ProductSort = "recomm
       : sort === "price_desc"
         ? [desc(products.price)]
         : sort === "newest"
-          ? [desc(products.createdAt)]
-          : [desc(products.isNew), desc(products.createdAt)];
+          ? [desc(hasPhoto()), desc(products.createdAt)]
+          : [desc(hasPhoto()), desc(products.isNew), desc(products.createdAt)]; // EN: no photo = last. PT: sem foto = no fim.
   const rows = await db.query.products.findMany({
     where,
     limit,
@@ -321,7 +328,7 @@ export const listProducts = cache(async (filter: ProductFilter, locale: Locale) 
 export async function listProductsLive(filter: ProductFilter, locale: Locale, preview: CollectionPreview | null = null): Promise<ProductDTO[]> {
   const db = await getDb();
   const rows = await storedCategories();
-  const conditions: SQL[] = [visibleCondition()];
+  const conditions: SQL[] = [visibleCondition(preview)];
 
   const inCategories = (ids: string[]) =>
     inArray(
@@ -412,7 +419,8 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
   const where = searchCondition(search, rows);
   if (!where) return { total: 0, places: [], types: [], products: [] };
   const db = await getDb();
-  const priceOf = await livePricing(await currentPreview());
+  const preview = await currentPreview();
+  const priceOf = await livePricing(preview);
   const found = byRelevance(
     await db
       .select({
@@ -425,8 +433,8 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
         salePrice: products.salePrice,
       })
       .from(products)
-      .where(and(visibleCondition(), where))
-      .orderBy(desc(products.isNew), desc(products.createdAt)),
+      .where(and(visibleCondition(preview), where))
+      .orderBy(desc(hasPhoto()), desc(products.isNew), desc(products.createdAt)),
     search,
   );
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -500,7 +508,7 @@ export const findProduct = cache(async (slug: string, locale: Locale) => {
 });
 
 async function findProductLive(slug: string, locale: Locale, preview: CollectionPreview | null = null): Promise<ProductDTO | null> {
-  const [row] = await queryProducts(and(eq(products.slug, slug.toLowerCase()), visibleCondition()), "recommended", 1, undefined, preview);
+  const [row] = await queryProducts(and(eq(products.slug, slug.toLowerCase()), visibleCondition(preview)), "recommended", 1, undefined, preview);
   return row ? toProductDTO(row, locale) : null;
 }
 
@@ -513,7 +521,7 @@ export async function relatedProducts(product: ProductDTO, locale: Locale, limit
   const rows = await loadCategories();
   const type = product.type ? rows.find((r) => r.slug === product.type!.slug) : undefined;
   const line = type?.parentId ? rows.find((r) => r.id === type.parentId)?.slug : undefined;
-  const pool = (await listProducts({ category: line ?? product.occasions[0]?.slug }, locale)).filter((p) => p.id !== product.id);
+  const pool = (await listProducts({ category: line ?? product.occasions[0]?.slug }, locale)).filter((p) => p.id !== product.id && p.images.length);
   const score = (p: ProductDTO) => (p.collection?.slug === product.collection?.slug ? 0 : 2) + (p.type?.slug === product.type?.slug ? 1 : 0);
   return pool.sort((a, b) => score(a) - score(b)).slice(0, limit);
 }

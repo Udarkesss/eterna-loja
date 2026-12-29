@@ -45,7 +45,7 @@ export type ProductView = keyof typeof PRODUCT_VIEWS;
  */
 export async function listProductsAdmin(
   staff: StaffContext,
-  filter: { view?: ProductView; q?: string; type?: string; collection?: string; occasion?: string; group?: string; campaign?: string; order?: "recentes" | "antigas" },
+  filter: { view?: ProductView; q?: string; type?: string; collection?: string; occasion?: string; group?: string; campaign?: string; photo?: "sem" | "com"; order?: "recentes" | "antigas" },
 ) {
   const db = await getDb();
   // EN: Newest or oldest pieces first, by the day they entered the catalogue (owner 2026-11-25: choose new or old
@@ -143,6 +143,7 @@ export async function listProductsAdmin(
   const q = (filter.q ?? "").toLowerCase().trim();
   const list = visible
     .filter((i) => inView(i, filter.view ?? "todos"))
+    .filter((i) => !filter.photo || (filter.photo === "sem") === !i.image)
     .filter((i) => !q || i.search.includes(q))
     .filter((i) => !filter.type || i.typeId === filter.type)
     .filter((i) => !filter.collection || i.collectionIds.includes(filter.collection))

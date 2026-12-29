@@ -14,7 +14,7 @@ import { accessOf, canEdit, requireStaffPage } from "@/server/staff/access";
 
 export const metadata = { title: "Produtos" };
 
-type Props = { searchParams: Promise<{ vista?: string; q?: string; tipo?: string; colecao?: string; ocasiao?: string; grupo?: string; campanha?: string; ordem?: string }> };
+type Props = { searchParams: Promise<{ vista?: string; q?: string; tipo?: string; colecao?: string; ocasiao?: string; grupo?: string; campanha?: string; foto?: string; ordem?: string }> };
 
 /**
  * EN: "Gestão · Produtos" of design V3-G-Produtos. PT: Produtos do V3.
@@ -23,16 +23,17 @@ export default async function ProductsPage({ searchParams }: Props) {
   const staff = await requireStaffPage("products.view");
   const p = await searchParams;
   const view: ProductView = p.vista && p.vista in PRODUCT_VIEWS ? (p.vista as ProductView) : "todos";
+  const photo = p.foto === "sem" || p.foto === "com" ? p.foto : undefined;
   const order = p.ordem === "antigas" ? "antigas" : "recentes";
   const [{ list, counts }, cats, fixed, sales] = await Promise.all([
-    listProductsAdmin(staff, { view, q: p.q, type: p.tipo, collection: p.colecao, occasion: p.ocasiao, group: p.grupo, campaign: p.campanha, order }),
+    listProductsAdmin(staff, { view, q: p.q, type: p.tipo, collection: p.colecao, occasion: p.ocasiao, group: p.grupo, campaign: p.campanha, photo, order }),
     listCategoriesByKind(),
     getFixedPieces(),
     getDb().then((db) => db.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)),
   ]);
   const link = (vista: ProductView) =>
     `?${new URLSearchParams(
-      Object.entries({ q: p.q, tipo: p.tipo, colecao: p.colecao, ocasiao: p.ocasiao, grupo: p.grupo, campanha: p.campanha, ordem: p.ordem, vista: vista === "todos" ? undefined : vista }).filter(
+      Object.entries({ q: p.q, tipo: p.tipo, colecao: p.colecao, ocasiao: p.ocasiao, grupo: p.grupo, campanha: p.campanha, foto: p.foto, ordem: p.ordem, vista: vista === "todos" ? undefined : vista }).filter(
         (e): e is [string, string] => !!e[1],
       ),
     )}`;
@@ -114,6 +115,12 @@ export default async function ProductsPage({ searchParams }: Props) {
                 ))}
               </AutoSubmitSelect>
             )}
+            {/* EN: Works with any tab and collection (owner 2026-12-30). PT: Junta-se a qualquer separador e colecção (dona 30-12-2026). */}
+            <AutoSubmitSelect className={c.select} name="foto" defaultValue={photo ?? ""} aria-label="Fotografia" style={{ width: 180 }}>
+              <option value="">Com e sem foto</option>
+              <option value="sem">Sem foto</option>
+              <option value="com">Com foto</option>
+            </AutoSubmitSelect>
             <AutoSubmitSelect className={c.select} name="ordem" defaultValue={order} aria-label="Ordem" style={{ width: 170 }}>
               <option value="recentes">Mais recentes primeiro</option>
               <option value="antigas">Mais antigas primeiro</option>
@@ -127,6 +134,7 @@ export default async function ProductsPage({ searchParams }: Props) {
               ))}
             </AutoSubmitSelect>
           </form>
+          {photo && list.length > 0 && <span className={c.xsMuted}>{list.length} {list.length === 1 ? "peça" : "peças"} {photo} foto.</span>}
           {list.length === 0 ? (
             <p className={d3.empty}>{p.q ? "Nenhum produto encontrado." : `Nenhum produto em “${PRODUCT_VIEWS[view]}”.`}</p>
           ) : (

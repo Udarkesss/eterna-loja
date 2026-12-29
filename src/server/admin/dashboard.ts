@@ -57,7 +57,7 @@ export async function dashboardFor(staff: StaffContext) {
   const withImages = db.select({ id: productImages.productId }).from(productImages);
   const noPhoto = await db.select({ id: products.id }).from(products).where(notInArray(products.id, withImages));
   if (noPhoto.length) {
-    attention.push({ tone: "warn", title: `${noPhoto.length} ${noPhoto.length === 1 ? "produto sem fotografia" : "produtos sem fotografia"}`, body: "Não aparecem na loja até terem pelo menos uma imagem.", href: "/gestao/produtos" });
+    attention.push({ tone: "warn", title: `${noPhoto.length} ${noPhoto.length === 1 ? "produto sem fotografia" : "produtos sem fotografia"}`, body: "Só as da colecção activa aparecem na loja, com «Fotografia em breve». Carregue as fotos que faltam.", href: "/gestao/produtos?vista=sem-foto" });
   }
   // EN: Requests from the store managers (price, refund, team, customer cards). PT: Pedidos da gestão das lojas.
   const waiting = await pendingApprovalsFor(staff);

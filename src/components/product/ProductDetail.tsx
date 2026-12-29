@@ -73,6 +73,13 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
     return forColor.length ? forColor : product.images;
   }, [product.images, color]);
   const main = images[Math.min(imageIndex, images.length - 1)];
+  // EN: Piece of the active collection still without a photo. PT: Peça da colecção activa ainda sem foto.
+  const noPhoto = (
+    <span className={styles.noPhoto}>
+      <Icon name="image" size={28} />
+      {dict.product.noPhoto}
+    </span>
+  );
   const selected = product.variants.find((v) => v.id === variantId) ?? null;
   const colorName = product.colors.find((c) => c.key === color)?.name ?? null;
   const price = product.salePrice ?? product.price;
@@ -135,6 +142,7 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
               <Image src={main.url} alt={main.alt} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className={styles.coverTop} />
             </button>
           )}
+          {!main && noPhoto}
           {badge && <span className={styles.badge}>{badge}</span>}
           {colorName && <span className={styles.colorBadge}>{t(dict.product.colorBadge, { color: colorName })}</span>}
         </div>
@@ -146,6 +154,7 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
               <Image src={img.url} alt={img.alt} fill priority={i === 0} sizes="100vw" className={styles.coverTop} />
             </button>
           ))}
+          {!main && <div className={styles.slide}>{noPhoto}</div>}
           {badge && <span className={styles.badge}>{badge}</span>}
         </div>
       </div>

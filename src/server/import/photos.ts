@@ -17,7 +17,7 @@ import { readZip } from "../xlsx";
  *     original folder is changed. Rules agreed with the owner (2026-11-06):
  *     - The Word "Stock Total" decides which products exist (Importar → Stock Total, owner 2026-12-12); here photos only
  *       go to the product with the same code, drafts included
- *       (exact code first, then the code without the last letters: "11291B" → "11291", other angles of the piece).
+ *       (exact code first, then the code without the last letters: "11291B" → "11291", other angles or colour).
  *     - Edited photos win over unedited ones. Mode (owner 2026-12-12): only products without photos (default),
  *       replace the current photos, or add after them. A photo may also be named by the model ("Alexandra-1.jpg").
  *     - Edited photos of a code that is not in the store create that product as a draft ("no armazém": price, texts
@@ -84,7 +84,15 @@ export async function planPhotoImport({ groups }: z.infer<typeof planInputSchema
   const db = await getDb();
   const rows = await db.select({ id: products.id, code: products.code, name: products.name, typeId: products.typeId, sourceId: products.sourceId, status: products.status }).from(products);
   const byCode = new Map(rows.map((r) => [r.code.toUpperCase(), r]));
-  const resolve = (code: string) => (byCode.has(code) ? code : byCode.has(baseCode(code)) ? baseCode(code) : null);
+  // EN: Also letters stuck to the code: another angle of a "W" code ("CD0192WA" → "CD0192W") or a colour / view
+  //     ("012769PRETO" → "012769"). Never a "W…" suffix: there the W is another product (the white one).
+  // PT: Também letras coladas ao código: outro ângulo de um código com «W» ou uma cor / vista. Nunca um sufixo «W…»:
+  //     aí o W é outro produto (o branco).
+  const stuck = (code: string) => {
+    for (let n = code.length - 1; n >= 3 && /[A-Z]/.test(code[n]); n--) if (code[n] !== "W" && byCode.has(code.slice(0, n))) return code.slice(0, n);
+    return null;
+  };
+  const resolve = (code: string) => (byCode.has(code) ? code : byCode.has(baseCode(code)) ? baseCode(code) : stuck(code));
 
   const resolved: PhotoPlan["resolved"] = {};
   for (const g of groups) resolved[g.code] = resolve(g.code);

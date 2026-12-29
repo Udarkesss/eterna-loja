@@ -56,6 +56,12 @@ export function CardMedia({
               <Image src={src} alt={i === 0 ? alt : ""} fill sizes={sizes} priority={priority && i === 0} className={styles.image} />
             </span>
           ))}
+          {!images.length && (
+            <span className={styles.noPhoto}>
+              <Icon name="image" size={22} />
+              {dict.product.noPhoto}
+            </span>
+          )}
         </span>
         {children}
       </Link>
