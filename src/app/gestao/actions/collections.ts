@@ -77,12 +77,12 @@ export async function setCollectionStatusAction(id: string, status: "active" | "
   }
 }
 
-export async function scheduleCollectionAction(id: string, on: boolean): Promise<CollectionActionResult> {
+export async function scheduleCollectionAction(id: string, on: boolean, toWarehouse = true): Promise<CollectionActionResult> {
   try {
     const staff = await requireStaffAction("products.publish");
-    await scheduleCollection(staff, z.string().uuid().parse(id), z.boolean().parse(on));
+    await scheduleCollection(staff, z.string().uuid().parse(id), z.boolean().parse(on), z.boolean().parse(toWarehouse));
     refresh();
-    return { ok: true, message: on ? "Colecção agendada: entra sozinha na data de início." : "Agendamento retirado. A colecção ficou em rascunho." };
+    return { ok: true, message: on ? `Colecção agendada: entra sozinha na data de início. As peças que saem ${toWarehouse ? "vão para o armazém" : "ficam na loja"}.` : "Agendamento retirado. A colecção ficou em rascunho." };
   } catch (e) {
     return fail(e, "Não foi possível agendar.");
   }

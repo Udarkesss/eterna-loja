@@ -67,6 +67,7 @@ export default async function CollectionEditPage({ params, searchParams }: Props
       buttonLink: "auto",
       imageUrl: null,
       history: antiga === "1",
+      toWarehouse: true,
       status: antiga === "1" ? "archived" : "draft",
     };
   } else {
@@ -98,6 +99,7 @@ export default async function CollectionEditPage({ params, searchParams }: Props
       buttonLink: d.buttonLink ?? "auto",
       imageUrl: e.row.imageUrl,
       history: !!d.history,
+      toWarehouse: !d.keepPieces,
       status: d.active ? "active" : d.scheduled ? "scheduled" : d.history || d.status === "archived" ? "archived" : "draft",
     };
   }

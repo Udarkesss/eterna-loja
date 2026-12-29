@@ -103,6 +103,7 @@ export interface CollectionFormData {
   buttonLink: string;
   imageUrl: string | null;
   history: boolean;
+  toWarehouse: boolean; // EN: when the schedule changes the collection. PT: quando a agenda muda a colecção.
   status: "draft" | "active" | "archived" | "scheduled";
 }
 
@@ -170,15 +171,40 @@ export function CollectionEditor(props: {
   const sale = d.collectionType === "sale";
   const pctOf = (id: string) => overrides[id] ?? d.salePercent;
 
-  const schedule = (on: boolean) =>
+  const schedule = (on: boolean, toWarehouse = d.toWarehouse) =>
     start(async () => {
-      const r = await scheduleCollectionAction(d.id!, on);
+      const r = await scheduleCollectionAction(d.id!, on, toWarehouse);
       setRes(r);
       if (r.ok) {
-        set({ status: on ? "scheduled" : "draft" });
+        set({ status: on ? "scheduled" : "draft", toWarehouse: on ? toWarehouse : true });
         router.refresh();
       }
     });
+  // EN: Ticked by default; on a scheduled collection the change is saved at once (owner 2026-12-29).
+  // PT: Com visto por omissão; numa colecção já agendada a mudança fica logo guardada (dona 29-12-2026).
+  const warehouseTick = (
+    <label className={c.small} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        checked={d.toWarehouse}
+        disabled={pending}
+        onChange={(e) => (d.status === "scheduled" ? schedule(true, e.target.checked) : set({ toWarehouse: e.target.checked }))}
+      />
+      <span>
+        Enviar para o armazém as peças da colecção que sai
+        {props.activeName && props.shop.previous > 0 && (
+          <>
+            {" "}
+            <b className={c.num}>({props.shop.previous} da {props.activeName})</b>
+          </>
+        )}
+        <br />
+        <span className={c.xsMuted}>
+          Também as desta, quando acabar. Ficam sempre na loja as fixas{props.shop.fixedNames.length > 0 && ` (${props.shop.fixedNames.join(", ")})`} e as que estejam na colecção que entra.
+        </span>
+      </span>
+    </label>
+  );
   const save = () =>
     start(async () => {
       const r = await saveCollectionAction({
@@ -831,17 +857,21 @@ export function CollectionEditor(props: {
               {d.id && !d.history && !special && d.status === "scheduled" && (
                 <>
                   <span className={c.xsMuted}>
-                    Entra sozinha nesse dia, no lugar da colecção activa, e sai a seguir a {ptDate(props.data.endsOn) || "ser desactivada"}. Nenhuma peça vai para o armazém.
+                    Entra sozinha nesse dia, no lugar da colecção activa, e sai a seguir a {ptDate(props.data.endsOn) || "ser desactivada"}.
                   </span>
+                  {warehouseTick}
                   <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(false)}>
                     Tirar da agenda
                   </button>
                 </>
               )}
               {d.id && !d.history && !special && d.status !== "scheduled" && props.data.startsOn > props.today && (
-                <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(true)}>
-                  Agendar para {ptDate(props.data.startsOn)}
-                </button>
+                <>
+                  {warehouseTick}
+                  <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(true)}>
+                    Agendar para {ptDate(props.data.startsOn)}
+                  </button>
+                </>
               )}
               {d.id && !d.history && d.status === "active" && (
                 <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => setDeactivating(true)}>

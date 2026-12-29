@@ -426,9 +426,11 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
 
 /**
  * EN: Schedules a collection for its planned start date (see collectionSchedule.ts), or takes it off the schedule.
+ *     `toWarehouse`: the pieces of the collection that leaves go to the warehouse (default).
  * PT: Agenda uma colecção para a data de início planeada (ver collectionSchedule.ts), ou tira-a da agenda.
+ *     `toWarehouse`: as peças da colecção que sai vão para o armazém (por omissão).
  */
-export async function scheduleCollection(staff: StaffContext, id: string, on: boolean) {
+export async function scheduleCollection(staff: StaffContext, id: string, on: boolean, toWarehouse = true) {
   const db = await getDb();
   const rows = await db.select().from(categories);
   const row = rows.find((r) => r.id === id);
@@ -437,9 +439,9 @@ export async function scheduleCollection(staff: StaffContext, id: string, on: bo
   if (on && (!d.startsOn || d.startsOn <= toMaputo(new Date()).date)) throw new AppError("VALIDATION_ERROR", "Para agendar, a data de início tem de ser depois de hoje.", 400);
   await db
     .update(categories)
-    .set({ details: { ...d, scheduled: on, endsAlone: false, active: false, status: "draft" }, updatedAt: new Date() })
+    .set({ details: { ...d, scheduled: on, endsAlone: false, active: false, status: "draft", keepPieces: on && !toWarehouse ? true : undefined }, updatedAt: new Date() })
     .where(eq(categories.id, id));
-  await audit({ actor: actor(staff), action: on ? "Colecção agendada" : "Agendamento retirado", detail: `${row.name.pt}${on ? ` · entra a ${d.startsOn}` : ""}` });
+  await audit({ actor: actor(staff), action: on ? "Colecção agendada" : "Agendamento retirado", detail: `${row.name.pt}${on ? ` · entra a ${d.startsOn} · as peças que saem ${toWarehouse ? "vão para o armazém" : "ficam na loja"}` : ""}` });
 }
 
 /** EN: "Importar Excel + capas" of old collections. PT: Importar colecções antigas (Excel + ZIP de capas). */

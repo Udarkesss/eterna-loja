@@ -106,6 +106,12 @@ export interface CategoryDetails {
   scheduled?: boolean;
   /** EN: Went live by schedule: leaves by itself after endsOn. PT: Entrou pela agenda: sai sozinha depois de endsOn. */
   endsAlone?: boolean;
+  /**
+   * EN: Changes made by the schedule leave the outgoing pieces in the shop. Off by default: they go to the warehouse
+   *     (owner 2026-12-29).
+   * PT: Nas mudanças feitas pela agenda, as peças que saem ficam na loja. Por omissão não: vão para o armazém.
+   */
+  keepPieces?: boolean;
   history?: boolean; // EN: old collection, archive only (not on the site). PT: colecção antiga, só arquivo.
   message?: Localized; // EN: home "entrada" text while active. PT: texto da entrada enquanto activa.
   buttonText?: Localized;
