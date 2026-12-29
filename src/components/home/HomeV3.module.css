@@ -473,36 +473,6 @@
   }
 }
 
-/* ── Entrada ── */
-.entrada {
-  padding-top: 120px;
-  padding-bottom: 120px;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 24px;
-  align-items: end;
-}
-
-.entradaTitle {
-  grid-column: span 8;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.entradaText {
-  grid-column: span 4;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  padding-bottom: 12px;
-}
-
-.entradaText strong {
-  font-weight: 500;
-  color: var(--ink);
-}
-
 /* EN: Photos that open a page (Collection lines, Accessories, Shapewear), with the Bridal cards' hover: the photo
        zooms in slowly, the gradient deepens and the link rises from below. Touch screens always show the link.
    PT: Fotos que abrem uma página (linhas da Colecção, Acessórios, Modeladores), com o efeito das Noivas: a foto
@@ -1836,21 +1806,6 @@
     line-height: 76px;
   }
 
-  .entrada {
-    padding-top: 96px;
-    padding-bottom: 96px;
-  }
-
-  .entradaTitle,
-  .entradaText {
-    grid-column: 1 / -1;
-  }
-
-  .entradaText {
-    margin-top: 28px;
-    max-width: 560px;
-  }
-
   .occGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -2007,20 +1962,6 @@
   .band[data-reel] .bandPill {
     top: auto;
     bottom: 20px;
-  }
-
-  .entrada {
-    padding-top: 56px;
-    padding-bottom: 48px;
-  }
-
-  .entradaTitle {
-    gap: 20px;
-  }
-
-  .entradaText {
-    margin-top: 20px;
-    gap: 20px;
   }
 
   .btnDark {
@@ -2526,7 +2467,6 @@
     margin-bottom: 28px;
   }
 
-  .entrada,
   .experience {
     padding-top: 72px;
     padding-bottom: 72px;

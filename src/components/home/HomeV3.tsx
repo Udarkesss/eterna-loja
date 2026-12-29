@@ -18,30 +18,6 @@ import { SocialIcon } from "@/components/ui/SocialIcon";
  * PT: Secções do Início V3, a partir do conteúdo de Gestão → Conteúdo do site.
  */
 
-type Cta = { label: string; href: string };
-
-// ── Entrada ───────────────────────────────────────────────────────────
-export function Entrada({ data, locale }: { data: { eyebrow: string; title: string; body: string; cta: Cta }; locale: Locale }) {
-  return (
-    <section className={`page-x ${styles.entrada}`} aria-label="Eterna">
-      <div className={styles.entradaTitle}>
-        <span className="eyebrow">{data.eyebrow}</span>
-        <h2 className={styles.display92}>
-          <RichText text={data.title} />
-        </h2>
-      </div>
-      <div className={styles.entradaText}>
-        <p className={styles.muted}>
-          <RichText text={data.body} />
-        </p>
-        <Link href={resolveHref(data.cta.href, locale)} className={styles.btnDark}>
-          {data.cta.label}
-        </Link>
-      </div>
-    </section>
-  );
-}
-
 // ── Ocasiões ──────────────────────────────────────────────────────────
 function OccasionTile({ tile, locale, big }: { tile: OccasionTileDTO; locale: Locale; big?: "large" | "tall" }) {
   return (

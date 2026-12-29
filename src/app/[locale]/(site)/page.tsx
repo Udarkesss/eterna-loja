@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { HeroSlides, HeroV3, type Clip, type HeroSlide, type HeroV3Data } from "@/components/home/HomeInteractive";
-import { Acessorios, Contactos, Entrada, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
+import { Acessorios, Contactos, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
 import { Parallax } from "@/components/home/Parallax";
 import { FestiveSection, SaleSection } from "@/components/home/HolidaySections";
 import { SeasonCollection, type SeasonIntro, type SeasonLine } from "@/components/home/SeasonCollection";
@@ -146,8 +146,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */
   const render: Record<string, (d: any) => ReactNode> = {
     hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), videoBadge: badgeOf(d), cta: follow(d.cta) }),
-    // EN: Alone only when no seasonal collection is shown. PT: Sozinha só quando não há colecção sazonal à vista.
-    entrada: (d) => (collection && colecao ? null : <Entrada data={{ eyebrow: "", title: "", ...entradaOf(d) }} locale={locale} />),
+    // EN: The "entrada" phrase only opens the seasonal collection section below; it has no section of its own (owner
+    //     2026-12-29). PT: A frase da entrada só abre a secção da colecção sazonal; não tem secção própria.
     colecao: () => (
       <>
         {campaign?.homePlacement === "before" && band}
@@ -159,7 +159,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       </>
     ),
     ocasioes: (d) => <Ocasioes data={d} tiles={tiles} locale={locale} />,
-    novidades: (d) => <Novidades data={d} clothes={newClothes} accessories={newAccessories} bridal={newBridal} showPrice={showPrice} locale={locale} />,
+    novidades: (d) => <Novidades data={{ ...d, href: follow({ label: "", href: d.href }).href }} clothes={newClothes} accessories={newAccessories} bridal={newBridal} showPrice={showPrice} locale={locale} />,
     noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips) }} locale={locale} />,
     acessorios: (d) => <Acessorios data={d} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
