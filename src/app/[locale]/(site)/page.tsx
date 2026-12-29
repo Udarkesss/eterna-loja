@@ -104,6 +104,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     const label = cta.label.startsWith(`${shop} `) ? `${shop} ${active.name}` : cta.label;
     return { ...cta, href: cta.href.replace(`category:${slug}`, `category:${active.slug}`), label } as T;
   };
+  // EN: The label over the video names the active collection when the content still speaks of another one.
+  // PT: A etiqueta sobre o vídeo diz a colecção activa quando o conteúdo ainda fala de outra.
+  const badgeOf = (d: HeroV3Data) => (active && follow(d.cta)?.href !== d.cta?.href ? active.name : d.videoBadge);
   // EN: The "entrada" phrase now opens the collection section (owner 2026-12-13); the message and the button come from
   //     the active collection. PT: A frase da entrada abre agora a secção da colecção; a mensagem e o botão vêm da activa.
   type EntradaData = { eyebrow?: string; title?: string; body: string; cta: { label: string; href: string } };
@@ -142,7 +145,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */
   const render: Record<string, (d: any) => ReactNode> = {
-    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), cta: follow(d.cta) }),
+    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), videoBadge: badgeOf(d), cta: follow(d.cta) }),
     // EN: Alone only when no seasonal collection is shown. PT: Sozinha só quando não há colecção sazonal à vista.
     entrada: (d) => (collection && colecao ? null : <Entrada data={{ eyebrow: "", title: "", ...entradaOf(d) }} locale={locale} />),
     colecao: () => (
