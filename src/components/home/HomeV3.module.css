@@ -405,6 +405,13 @@
   height: 44px;
 }
 
+/* EN: The header comes down over the hero while the announcement bar shows. PT: O cabeçalho desce com a faixa de avisos. */
+.hero[data-reel] .reelNav,
+.hero[data-reel] .pause {
+  top: calc(var(--reel-top, 24px) + var(--ann-offset, 0px));
+  transition: top var(--dur-ui) var(--ease-out);
+}
+
 .hero[data-reel] .heroVideo,
 .band[data-reel] .bandVideo {
   object-position: center bottom;
@@ -1972,7 +1979,10 @@
     top: 16px;
   }
 
-  .hero[data-reel] .pause,
+  .hero[data-reel] {
+    --reel-top: 16px;
+  }
+
   .band[data-reel] .bandPause {
     top: 16px;
   }
