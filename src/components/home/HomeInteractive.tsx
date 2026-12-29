@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SiteImage } from "@/components/ui/SiteImage";
 import { Icon } from "@/components/ui/Icon";
 import { RichText } from "@/components/ui/RichText";
@@ -16,21 +16,95 @@ import styles from "./HomeV3.module.css";
  * PT: Partes interactivas do Início V3. Os vídeos respeitam "reduzir movimento" e a poupança de dados.
  */
 
-function useAutoplay(initial: boolean) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(initial);
+/** EN: One video of a reel. PT: Um vídeo da sequência. */
+export interface Clip {
+  video: string;
+  /** EN: Lighter copy for phones (optional). PT: Cópia mais leve para o telemóvel (opcional). */
+  videoPhone?: string;
+  poster?: string;
+  videoLabel?: string;
+}
+
+/**
+ * EN: Videos as slides (owner 2026-12-29): each plays to its end, then the next fades in; dashes and arrows change it
+ *     by hand. Only the video on screen downloads; the others wait for their turn. With one video, it just loops.
+ * PT: Vídeos em slides (dona 29-12-2026): cada um toca até ao fim e o seguinte entra a esbater; traços e setas mudam à
+ *     mão. Só o vídeo à vista é descarregado; os outros esperam pela vez. Com um só vídeo, repete-se.
+ */
+function useReel(count: number, autoplay: boolean) {
+  const videos = useRef<(HTMLVideoElement | null)[]>([]);
+  const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(autoplay);
   useEffect(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || connection?.saveData) setPlaying(false);
   }, []);
+  // EN: The video that enters starts from its beginning. PT: O vídeo que entra começa do início.
   useEffect(() => {
-    const v = video.current;
-    if (!v) return;
-    if (playing) v.play().catch(() => setPlaying(false));
-    else v.pause();
-  }, [playing]);
-  return { video, playing, setPlaying };
+    const v = videos.current[current];
+    if (v && v.currentTime > 0) v.currentTime = 0;
+  }, [current]);
+  useEffect(() => {
+    videos.current.forEach((v, i) => {
+      if (!v) return;
+      if (i !== current || !playing) return v.pause();
+      // EN: A pause during loading also rejects play(): only a real refusal stops the reel. PT: Uma pausa durante o
+      //     carregamento também rejeita o play(): só uma recusa a sério pára a sequência.
+      v.play().catch((e: DOMException) => e.name !== "AbortError" && setPlaying(false));
+    });
+  }, [current, playing]);
+  const go = (i: number) => setCurrent((i + count) % count);
+  return { videos, current, go, playing, setPlaying };
 }
+
+function ReelVideos({ clips, reel, loop = true, className }: { clips: Clip[]; reel: ReturnType<typeof useReel>; loop?: boolean; className?: string }) {
+  const one = clips.length === 1;
+  return clips.map((c, i) => (
+    <video
+      key={`${i} ${c.video}`}
+      ref={(el) => {
+        reel.videos.current[i] = el;
+      }}
+      className={`${styles.reelVideo} ${className ?? ""}`}
+      data-on={i === reel.current}
+      aria-hidden={i !== reel.current}
+      muted
+      loop={one && loop}
+      playsInline
+      preload={i === reel.current ? "metadata" : "none"}
+      poster={c.poster || undefined}
+      aria-label={c.videoLabel}
+      onEnded={() => {
+        if (one) return;
+        if (loop || i < clips.length - 1) reel.go(i + 1);
+      }}
+    >
+      {/* EN: Phones download the lighter copy when there is one. PT: O telemóvel descarrega a cópia leve, se houver. */}
+      {c.videoPhone && c.videoPhone !== c.video && <source src={c.videoPhone} type="video/mp4" media="(max-width: 767px)" />}
+      <source src={c.video} type="video/mp4" />
+    </video>
+  ));
+}
+
+function ReelNav({ clips, reel }: { clips: Clip[]; reel: ReturnType<typeof useReel> }) {
+  const h = useI18n().dict.home;
+  if (clips.length < 2) return null;
+  return (
+    <div className={styles.reelNav}>
+      <button type="button" className={styles.reelArrow} aria-label={h.prevSlide} onClick={() => reel.go(reel.current - 1)}>
+        <Icon name="chevronLeft" size={16} />
+      </button>
+      {clips.map((c, i) => (
+        <button key={i} type="button" className={styles.reelDash} aria-current={i === reel.current ? "true" : undefined} aria-label={`${h.slide} ${i + 1}${c.videoLabel ? `: ${c.videoLabel}` : ""}`} onClick={() => reel.go(i)} />
+      ))}
+      <button type="button" className={styles.reelArrow} aria-label={h.nextSlide} onClick={() => reel.go(reel.current + 1)}>
+        <Icon name="chevronRight" size={16} />
+      </button>
+    </div>
+  );
+}
+
+const withVideo = (clips: Clip[] | undefined) => (clips ?? []).filter((c) => c.video);
 
 export interface HeroV3Data {
   videoDesktop: string;
@@ -44,6 +118,8 @@ export interface HeroV3Data {
   cta?: { label: string; href: string };
   autoplay?: boolean;
   loop?: boolean;
+  /** EN: More videos after the first, as slides. PT: Mais vídeos a seguir ao primeiro, em slides. */
+  clips?: Clip[];
 }
 
 /**
@@ -54,26 +130,13 @@ export interface HeroV3Data {
  */
 export function HeroV3({ data }: { data: HeroV3Data }) {
   const { dict, locale } = useI18n();
-  const { video, playing, setPlaying } = useAutoplay(data.autoplay !== false);
+  const clips: Clip[] = [{ video: data.videoDesktop, videoPhone: data.videoMobile, poster: data.poster, videoLabel: data.videoLabel }, ...withVideo(data.clips)];
+  const reel = useReel(clips.length, data.autoplay !== false);
+  const { playing, setPlaying } = reel;
   return (
-    <section className={styles.hero} aria-label={data.videoLabel}>
-      <Image src={data.poster} alt="" fill sizes="100vw" className={styles.heroBlur} aria-hidden="true" />
-      <video
-        ref={video}
-        className={styles.heroVideo}
-        muted
-        loop={data.loop !== false}
-        playsInline
-        preload="metadata"
-        poster={data.poster}
-        aria-label={data.videoLabel}
-      >
-        {/* EN: Phones download the lighter copy when there is one. PT: O telemóvel descarrega a cópia leve, se houver. */}
-        {data.videoMobile && data.videoMobile !== data.videoDesktop && (
-          <source src={data.videoMobile} type="video/mp4" media="(max-width: 767px)" />
-        )}
-        <source src={data.videoDesktop} type="video/mp4" />
-      </video>
+    <section className={styles.hero} data-reel={clips.length > 1 || undefined} aria-label={clips[reel.current].videoLabel}>
+      <Image src={clips[reel.current].poster || data.poster} alt="" fill sizes="100vw" className={styles.heroBlur} aria-hidden="true" />
+      <ReelVideos clips={clips} reel={reel} loop={data.loop !== false} className={styles.heroVideo} />
       {data.showTitle !== false && data.title ? (
         <>
           <span className={styles.heroScrim} aria-hidden="true" />
@@ -92,6 +155,7 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
       ) : (
         <span className={styles.heroPill}>{data.videoBadge}</span>
       )}
+      <ReelNav clips={clips} reel={reel} />
       <button type="button" className={styles.pause} aria-label={playing ? dict.home.pauseVideo : dict.home.playVideo} onClick={() => setPlaying(!playing)}>
         <Icon name={playing ? "pause" : "play"} size={18} />
       </button>
@@ -198,19 +262,26 @@ export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; aut
 }
 
 /** EN: Bridal video band (parallax), pill and pause. PT: Faixa em vídeo da Bridal, cápsula e pausa. */
-export function VideoBand({ src, srcPhone, poster, label, pill }: { src: string; srcPhone?: string; poster: string; label: string; pill: string }) {
+export function VideoBand({ src, srcPhone, poster, label, pill, more }: { src: string; srcPhone?: string; poster: string; label: string; pill: string; more?: Clip[] }) {
   const { dict } = useI18n();
-  const { video, playing, setPlaying } = useAutoplay(true);
+  const clips: Clip[] = [{ video: src, videoPhone: srcPhone, poster, videoLabel: label }, ...withVideo(more)];
+  const reel = useReel(clips.length, true);
+  const { playing, setPlaying } = reel;
   return (
-    <div className={styles.band}>
-      <div className={styles.parallaxLayer} data-parallax="">
-        <video ref={video} muted loop playsInline preload="metadata" poster={poster} aria-label={label}>
-          {/* EN: Optional other video on phones (Gestão). PT: Outro vídeo opcional no telemóvel (gestão). */}
-          {srcPhone && srcPhone !== src && <source src={srcPhone} type="video/mp4" media="(max-width: 767px)" />}
-          <source src={src} type="video/mp4" />
-        </video>
-      </div>
+    <div className={styles.band} data-reel={clips.length > 1 || undefined}>
+      {clips.length > 1 ? (
+        // EN: Subtitled videos stay still and whole: the parallax would cut the words. PT: Com legendas, sem parallax (cortava-as).
+        <>
+          <Image src={clips[reel.current].poster || poster} alt="" fill sizes="100vw" className={styles.heroBlur} aria-hidden="true" />
+          <ReelVideos clips={clips} reel={reel} className={styles.bandVideo} />
+        </>
+      ) : (
+        <div className={styles.parallaxLayer} data-parallax="">
+          <ReelVideos clips={clips} reel={reel} />
+        </div>
+      )}
       <span className={styles.bandPill}>{pill}</span>
+      <ReelNav clips={clips} reel={reel} />
       <button type="button" className={styles.bandPause} aria-label={playing ? dict.home.pauseVideo : dict.home.playVideo} onClick={() => setPlaying(!playing)}>
         <Icon name={playing ? "pause" : "play"} size={16} />
       </button>
@@ -218,28 +289,167 @@ export function VideoBand({ src, srcPhone, poster, label, pill }: { src: string;
   );
 }
 
-/** EN: Horizontal carousel with previous / next buttons. PT: Carrossel horizontal com anterior / seguinte. */
-export function Carousel({ head, children }: { head: ReactNode; children: ReactNode }) {
+export interface ArrivalTab {
+  key: string;
+  label: string;
+  href: string;
+  cards: ReactNode[];
+}
+
+/**
+ * EN: "Acabadas de chegar": tabs (Roupas, Noivas, Acessórios) over a native scroll-snap rail.
+ *     - Tabs: the list is drawn twice; the dark copy on top is clipped to the chosen tab, and the clip slides, so the
+ *       pill and its text colour change as one (no two states overlapping). Arrow keys move between tabs.
+ *     - Changing tab: the rail goes back to the start and the new cards come in with a short stagger.
+ *     - Rail: the browser's own scroll and snap (touch and trackpad feel native); a hairline shows where you are;
+ *       the arrows (mouse screens) dim at the ends.
+ * PT: «Acabadas de chegar»: separadores (Roupas, Noivas, Acessórios) sobre uma fila com deslizar nativo.
+ *     - Separadores: a lista é desenhada duas vezes; a cópia escura por cima fica recortada no separador escolhido e
+ *       o recorte desliza, por isso a pastilha e a cor do texto mudam juntas (sem dois estados sobrepostos). As setas
+ *       do teclado passam de um separador para outro.
+ *     - Ao trocar: a fila volta ao início e os cartões novos entram em escada curta.
+ *     - Fila: o deslizar e o encaixe do próprio browser (toque e trackpad naturais); um filete mostra onde se está;
+ *       as setas (ecrãs com rato) esbatem-se nas pontas.
+ */
+export function NewArrivals({ title, subtitle, tabs }: { title: string; subtitle: string; tabs: ArrivalTab[] }) {
   const { dict } = useI18n();
+  const [current, setCurrent] = useState(0);
+  const [switched, setSwitched] = useState(false);
+  const [clip, setClip] = useState<string | null>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const list = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const track = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLSpanElement>(null);
+
+  // EN: Clip the dark copy to the chosen tab. PT: Recorta a cópia escura no separador escolhido.
+  useEffect(() => {
+    const measure = () => {
+      const el = tabRefs.current[current];
+      const box = list.current;
+      if (!el || !box) return;
+      const right = box.offsetWidth - el.offsetLeft - el.offsetWidth;
+      setClip(`inset(0 ${right}px 0 ${el.offsetLeft}px round 999px)`);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [current]);
+
+  // EN: Where the rail is: the hairline's thumb moves with the scroll (set directly, no re-render).
+  // PT: Onde a fila está: o cursor do filete segue o deslizar (posto directamente, sem voltar a desenhar).
+  const onScroll = () => {
+    const t = track.current;
+    if (!t) return;
+    const max = t.scrollWidth - t.clientWidth;
+    if (thumb.current) {
+      thumb.current.style.width = `${Math.min(100, (t.clientWidth / t.scrollWidth) * 100)}%`;
+      thumb.current.style.transform = `translateX(${(t.scrollLeft / t.clientWidth) * 100}%)`;
+    }
+    const start = t.scrollLeft < 4;
+    const end = t.scrollLeft > max - 4;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  };
+  useEffect(() => {
+    const t = track.current;
+    if (t) t.scrollLeft = 0;
+    onScroll();
+    window.addEventListener("resize", onScroll);
+    return () => window.removeEventListener("resize", onScroll);
+  }, [current]);
+
+  const pick = (i: number) => {
+    if (i === current) return;
+    setSwitched(true);
+    setCurrent(i);
+  };
   const move = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: "smooth" });
+  const tab = tabs[current];
+
+  const tabList = (live: boolean) =>
+    tabs.map((t, i) => (
+      <button
+        key={t.key}
+        ref={live ? (el) => void (tabRefs.current[i] = el) : undefined}
+        type="button"
+        role={live ? "tab" : undefined}
+        id={live ? `arrivals-tab-${t.key}` : undefined}
+        aria-selected={live ? i === current : undefined}
+        aria-controls={live ? "arrivals-panel" : undefined}
+        tabIndex={live ? (i === current ? 0 : -1) : -1}
+        className={styles.arrTab}
+        onClick={live ? () => pick(i) : undefined}
+      >
+        {t.label}
+      </button>
+    ));
+
   return (
-    <>
-      <div className={styles.carouselHead}>
-        {head}
-        <div className={styles.carouselButtons}>
-          <button type="button" className={styles.round} aria-label={dict.home.previous} onClick={() => move(-1)}>
+    <section className={`page-x ${styles.arrivals}`}>
+      <div className={styles.arrHead}>
+        <div className={styles.arrTitles}>
+          <h2 className={styles.title44}>{title}</h2>
+          <p className={styles.small}>{subtitle}</p>
+        </div>
+        {tabs.length > 1 && (
+          <div className={styles.arrTabsWrap}>
+            <div
+              ref={list}
+              role="tablist"
+              aria-label={title}
+              className={styles.arrTabs}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                e.preventDefault();
+                const i = (current + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                pick(i);
+                tabRefs.current[i]?.focus();
+              }}
+            >
+              {tabList(true)}
+            </div>
+            <div className={styles.arrTabsInk} style={clip ? { clipPath: clip } : { visibility: "hidden" }} aria-hidden="true">
+              {tabList(false)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div
+        id="arrivals-panel"
+        role="tabpanel"
+        aria-labelledby={`arrivals-tab-${tab.key}`}
+        key={tab.key}
+        ref={track}
+        className={styles.arrTrack}
+        data-switched={switched ? "" : undefined}
+        onScroll={onScroll}
+      >
+        {tab.cards.map((card, i) => (
+          <div key={i} className={styles.arrCard} style={{ "--i": Math.min(i, 6) } as CSSProperties}>
+            {card}
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.arrFoot}>
+        <span className={styles.arrBar} aria-hidden="true">
+          <span ref={thumb} className={styles.arrThumb} />
+        </span>
+        <Link href={tab.href} className={styles.ulink}>
+          {dict.home.arrivalsSeeAll.replace("{name}", tab.label.toLowerCase())}
+        </Link>
+        <div className={styles.arrArrows}>
+          <button type="button" className={styles.arrRound} aria-label={dict.home.previous} disabled={edges.start} onClick={() => move(-1)}>
             <Icon name="chevronLeft" size={18} />
           </button>
-          <button type="button" className={styles.round} aria-label={dict.home.next} onClick={() => move(1)}>
+          <button type="button" className={styles.arrRound} aria-label={dict.home.next} disabled={edges.end} onClick={() => move(1)}>
             <Icon name="chevronRight" size={18} />
           </button>
         </div>
       </div>
-      <div ref={track} className={styles.track}>
-        {children}
-      </div>
-    </>
+    </section>
   );
 }
 
@@ -273,72 +483,168 @@ export interface AccessoryTab {
 }
 
 /**
- * EN: Accessories section: one picture and the Festa / Executivos selector, which changes by itself every N seconds
- *     (set in the back-office) until the visitor picks one.
- * PT: Secção Acessórios: uma imagem e o seletor Festa / Executivos, que troca sozinho a cada N segundos (definido na
- *     gestão) até a visitante escolher um.
+ * EN: Accessories section, editorial index. Left: a photo stage; each new photo is revealed upwards over the old one
+ *     (clip-path wipe) while it settles from slightly closer. Right: a numbered list (01 Festa, 02 Executivos…); the
+ *     chosen line opens its text and link, and the hairline above it fills up while the timer (seconds from the
+ *     back-office) runs. The timer waits while the section is off screen, the window is hidden or the mouse / keyboard
+ *     is in the section, and stops for good once the visitor picks a line. Phones: a sideways swipe on the photo
+ *     changes the line.
+ * PT: Secção Acessórios, índice editorial. À esquerda, um palco de fotos: cada foto nova é revelada de baixo para
+ *     cima sobre a anterior (cortina com clip-path) enquanto assenta de um pouco mais perto. À direita, uma lista
+ *     numerada (01 Festa, 02 Executivos…): a linha escolhida abre o texto e a ligação, e o filete por cima dela
+ *     enche-se enquanto o tempo (segundos da gestão) corre. O tempo espera com a secção fora do ecrã, a janela
+ *     escondida ou o rato / teclado na secção, e pára de vez quando a visitante escolhe uma linha. Telemóvel:
+ *     deslizar o dedo para o lado sobre a foto troca a linha.
  */
 export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: string; title: string; tabs: AccessoryTab[]; seconds: number }) {
-  const { dict, locale } = useI18n();
+  const { locale } = useI18n();
   const [current, setCurrent] = useState(0);
+  const [prev, setPrev] = useState<number | null>(null);
   const [auto, setAuto] = useState(true);
+  const [motionOk, setMotionOk] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const swipe = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
+  const autoplay = auto && motionOk && tabs.length > 1;
+  const paused = !inView || !visible || hovered || focused;
+
   useEffect(() => {
-    if (!auto || tabs.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setCurrent((c) => (c + 1) % tabs.length), Math.max(3, seconds) * 1000);
-    return () => window.clearInterval(id);
-  }, [auto, seconds, tabs.length]);
+    setMotionOk(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const onVis = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.4 });
+    if (sectionRef.current) io.observe(sectionRef.current);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      io.disconnect();
+    };
+  }, []);
+
+  const show = (i: number, manual: boolean) => {
+    const next = (i + tabs.length) % tabs.length;
+    if (manual) setAuto(false);
+    if (next === current) return;
+    setPrev(current);
+    setCurrent(next);
+  };
   const tab = tabs[current];
+  const pad = (n: number) => String(n).padStart(2, "0");
   return (
-    <section id="acessorios" className={styles.split}>
-      {/* EN: The photo opens the tab's page, with the Bridal hover (owner 2026-11-22). PT: A foto abre a página do
-          separador, com o efeito das Noivas (dona 22-11-2026). */}
-      <Link href={resolveHref(tab.href, locale)} className={`${styles.splitImage} ${styles.photoLink}`} tabIndex={-1} aria-hidden="true">
+    <section
+      id="acessorios"
+      ref={sectionRef}
+      className={styles.acc}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHovered(false)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+    >
+      {/* EN: The photo opens the line's page, with the Bridal hover (owner 2026-11-22). PT: A foto abre a página da
+          linha, com o efeito das Noivas (dona 22-11-2026). */}
+      <Link
+        href={resolveHref(tab.href, locale)}
+        className={`${styles.accStage} ${styles.photoLink}`}
+        tabIndex={-1}
+        aria-hidden="true"
+        draggable={false}
+        onPointerDown={(e) => {
+          if (e.pointerType !== "mouse") swipe.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+        }}
+        onPointerUp={(e) => {
+          const s = swipe.current;
+          if (!s || tabs.length < 2) return;
+          const dx = e.clientX - s.x;
+          const dy = e.clientY - s.y;
+          const fast = Math.abs(dx) / Math.max(1, performance.now() - s.t) > 0.11;
+          if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 50 || (fast && Math.abs(dx) > 20))) {
+            s.moved = true;
+            show(current + (dx < 0 ? 1 : -1), true);
+          }
+        }}
+        onPointerCancel={() => (swipe.current = null)}
+        onClickCapture={(e) => {
+          // EN: A swipe is not a tap: stay on the page. PT: Deslizar não é tocar: fica na página.
+          if (swipe.current?.moved) e.preventDefault();
+          swipe.current = null;
+        }}
+      >
         {tabs.map((t, i) => (
-          <SiteImage
-            key={t.image}
-            src={t.image}
-            phone={t.imagePhone}
-            alt=""
-            fill
-            sizes="(min-width: 768px) 50vw, 100vw"
-            className={`${styles.fadeImage} ${t.contain ? styles.contain : ""}`}
-            style={{ opacity: i === current ? 1 : 0 }}
-          />
+          <span key={t.image} className={styles.accSlide} data-state={i === current ? "active" : i === prev ? "prev" : "idle"}>
+            <SiteImage
+              src={t.image}
+              phone={t.imagePhone}
+              alt=""
+              fill
+              sizes="(min-width: 768px) 55vw, 100vw"
+              className={`${styles.accImg} ${t.contain ? styles.contain : ""}`}
+            />
+          </span>
         ))}
         <span className={styles.photoShade} />
         <span className={styles.photoCta}>{tab.linkLabel}</span>
+        {tabs.length > 1 && (
+          <span className={styles.accCount}>
+            <span key={current} className={styles.accCountNow}>
+              {pad(current + 1)}
+            </span>
+            <span className={styles.accCountAll}>/ {pad(tabs.length)}</span>
+          </span>
+        )}
       </Link>
-      <div className={styles.splitText}>
+
+      <div className={styles.accText}>
         <span className="eyebrow">{eyebrow}</span>
         <h2 className={styles.title44}>
           <RichText text={title} />
         </h2>
-        <div role="tablist" aria-label={eyebrow} className={styles.accTabs}>
-          {tabs.map((t, i) => (
-            <button
-              key={t.label}
-              type="button"
-              role="tab"
-              aria-selected={i === current}
-              className={styles.accTab}
-              onClick={() => {
-                setCurrent(i);
-                setAuto(false);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-          {auto && tabs.length > 1 && <span className={styles.accTimer}>{dict.home.changesEvery.replace("{s}", String(seconds))}</span>}
-        </div>
-        {/* EN: Re-mounted per tab so the text fades in with the photo instead of jumping. PT: Volta a montar em cada
-            separador para o texto aparecer com a foto em vez de saltar. */}
-        <div role="tabpanel" key={current} className={styles.accPanel}>
-          <p className={styles.muted}>{tab.body}</p>
-          <Link href={resolveHref(tab.href, locale)} className={styles.ulink}>
-            {tab.linkLabel}
-          </Link>
-        </div>
+        <ol className={styles.accList}>
+          {tabs.map((t, i) => {
+            const active = i === current;
+            return (
+              <li key={t.label} className={styles.accRow} data-active={active}>
+                <span className={styles.accLine} aria-hidden="true">
+                  {active &&
+                    (autoplay ? (
+                      <span
+                        key={current}
+                        className={`${styles.accFill} ${styles.accFillTimed}`}
+                        style={{ animationDuration: `${Math.max(3, seconds)}s`, animationPlayState: paused ? "paused" : "running" }}
+                        onAnimationEnd={() => show(current + 1, false)}
+                      />
+                    ) : (
+                      <span className={styles.accFill} />
+                    ))}
+                </span>
+                <button
+                  type="button"
+                  className={styles.accHead}
+                  aria-expanded={active}
+                  aria-controls={`acc-body-${i}`}
+                  onClick={() => show(i, true)}
+                >
+                  <span className={styles.accNum}>{pad(i + 1)}</span>
+                  <span className={styles.accLabel}>{t.label}</span>
+                  <svg className={styles.accArrow} width="28" height="12" viewBox="0 0 28 12" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
+                    <path d="M0 6h26M21 1l5 5-5 5" />
+                  </svg>
+                </button>
+                {/* EN: Closed lines keep their text for the height animation, out of reach (inert).
+                    PT: As linhas fechadas guardam o texto para a animação da altura, fora de alcance (inert). */}
+                <div id={`acc-body-${i}`} className={styles.accBody} inert={!active}>
+                  <div className={styles.accBodyInner}>
+                    <p className={styles.muted}>{t.body}</p>
+                    <Link href={resolveHref(t.href, locale)} className={styles.ulink}>
+                      {t.linkLabel}
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     </section>
   );

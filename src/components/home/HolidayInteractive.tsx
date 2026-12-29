@@ -112,9 +112,11 @@ export function NightCount({ names }: { names: [string, string] }) {
   return (
     <p className={styles.count} data-ready="" role="timer" aria-live="off">
       {item(xmas, t.christmasLeft, t.christmasNow, names[0])}
-      <span className={styles.countStar} aria-hidden="true">
-        ✦
-      </span>
+      {now < ny + 36 * 3_600_000 && (
+        <span className={styles.countStar} aria-hidden="true">
+          ✦
+        </span>
+      )}
       {item(ny, t.newYearLeft, t.newYearNow, names[1])}
     </p>
   );
@@ -166,7 +168,9 @@ export function SaleEnds({ endsAt }: { endsAt: string }) {
       setLeft(ms);
       return ms;
     };
-    tick();
+    // EN: Already over when the page opened: nothing to count, and a reload would never stop. PT: Já tinha acabado ao
+    //     abrir a página: não há que contar, e recarregar nunca mais parava.
+    if (tick() <= 0) return;
     const id = setInterval(() => {
       if (tick() <= 0) {
         clearInterval(id);

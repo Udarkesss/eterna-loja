@@ -132,6 +132,9 @@ export function readStockTotal(docx: Buffer): StockLine[] {
       if (t) section = t.replace(/\s*\(\d+\)\s*$/, "").trim();
       continue;
     }
+    // EN: The Saldos list at the end of the Word repeats pieces already counted above. PT: A lista dos Saldos no fim do
+    //     Word repete peças que já foram contadas acima.
+    if (/^SALDOS\b/i.test(section)) continue;
     let group: string | null = null;
     for (const row of block.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) ?? []) {
       const cells = (row.match(/<w:tc(?: [^>]*)?>[\s\S]*?<\/w:tc>/g) ?? []).map(xmlText);

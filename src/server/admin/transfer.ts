@@ -153,6 +153,7 @@ export async function receivePart(staff: StaffContext, input: TransferPart): Pro
       const d = { ...c.details };
       if (d.parts) d.parts = d.parts.map((p) => ({ ...p, ids: ids(p.ids) }));
       if (d.saleItems) d.saleItems = Object.fromEntries(Object.entries(d.saleItems).flatMap(([code, n]) => (named.get(code) ? [[named.get(code)!, n]] : [])));
+      if (d.confirmed) d.confirmed = Object.fromEntries(Object.entries(d.confirmed).flatMap(([code, n]) => (named.get(code) ? [[named.get(code)!, n]] : [])));
       if (d.listing?.featured) d.listing = { ...d.listing, featured: ids(d.listing.featured) };
       return d;
     };

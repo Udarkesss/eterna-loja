@@ -147,6 +147,7 @@ const heroPatchSchema = z
     media: z.enum(["video", "slides"]),
     videoDesktop: path,
     videoMobile: path,
+    clips: z.array(z.object({ video: path, videoPhone: path.optional(), poster: path.optional(), videoLabel: text(160).optional() })).max(5, "No máximo 6 vídeos."),
     poster: path,
     posterMobile: path,
     image: path,

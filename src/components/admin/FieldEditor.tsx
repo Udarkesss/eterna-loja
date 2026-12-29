@@ -90,6 +90,8 @@ const LABELS: Record<string, string> = {
   signature: "Assinatura",
   video: "Vídeo",
   poster: "Imagem de capa do vídeo",
+  clips: "Mais vídeos (passam em slides, um a seguir ao outro)",
+  clip: "Vídeo",
 };
 
 // EN: Hero media, slides and effects are edited on their own page. PT: Media, slides e efeitos do topo têm página própria.
@@ -352,7 +354,7 @@ export const GROUPS: Record<string, [string, string[]][]> = {
     ["Roupa de Festa e Roupa Executiva", ["lines"]],
   ],
   noivas: [
-    ["Faixa em vídeo", ["video", "poster", "videoLabel", "pill"]],
+    ["Faixa em vídeo", ["video", "poster", "videoLabel", "clips", "pill"]],
     ["Título e texto", ["title", "body"]],
     ["Cartões", ["cards"]],
     ["A experiência Eterna", ["experience"]],
@@ -454,7 +456,7 @@ export function FieldEditor({ name, value, onChange, group }: { name: string; va
     if (value.length && value.every((x) => x && typeof x === "object" && !Array.isArray(x) && !isLocalized(x))) {
       const titleOf = (item: Json, i: number) => {
         const o = item as Record<string, Json>;
-        for (const k of ["eyebrow", "title", "name", "label", "value", "code"]) {
+        for (const k of ["eyebrow", "title", "name", "label", "videoLabel", "value", "code"]) {
           const v = o[k];
           const t = isLocalized(v) ? v.pt : typeof v === "string" ? v : "";
           if (t.trim()) return t.replace(/\*/g, "").slice(0, 60);

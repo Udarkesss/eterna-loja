@@ -7,6 +7,8 @@ import type { CategoryDTO, CategorySummary, ColorFamily, Locale, ProductDTO, Sea
 import { CATALOG_SECONDS, CATALOG_TAG } from "./catalogCache";
 import { getDb } from "./db";
 import { livePricing } from "./campaigns";
+import { applySchedule } from "./collectionSchedule";
+import { currentPreview, isActiveIn, type CollectionPreview } from "./preview";
 import { categories, orderLines, orders, productCategories, productImages, products, productVariants } from "./db/schema";
 
 /**
@@ -24,16 +26,27 @@ export type CategoryRow = typeof categories.$inferSelect;
  * EN: All categories, read once per request and kept in the catalog cache (see catalogCache.ts).
  * PT: Todas as categorias, lidas uma vez por pedido e guardadas na cache do catálogo (ver catalogCache.ts).
  */
-export const loadCategories = cache(
+const storedCategories = cache(
   unstable_cache(
     async (): Promise<CategoryRow[]> => {
       const db = await getDb();
-      return db.select().from(categories).orderBy(asc(categories.position));
+      return applySchedule(await db.select().from(categories).orderBy(asc(categories.position)));
     },
     ["catalog-categories"],
     { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS },
   ),
 );
+
+/**
+ * EN: The same, as the site shows them: a staff preview (Gestão → Colecções → "Ver no site") sees its collection active.
+ * PT: As mesmas, como o site as mostra: na pré-visualização da equipa, a colecção escolhida aparece activa.
+ */
+export const loadCategories = cache(async (): Promise<CategoryRow[]> => {
+  const [rows, preview] = await Promise.all([storedCategories(), currentPreview()]);
+  if (!preview) return rows;
+  const now = new Date().toISOString();
+  return rows.map((r) => (r.kind !== "collection" || !r.details ? r : { ...r, details: { ...r.details, active: isActiveIn(r, preview), ...(r.id === preview.id ? { activatedAt: now, status: "active" as const } : {}) } }));
+});
 
 function toCategoryDTO(row: CategoryRow, rows: CategoryRow[], locale: Locale): CategoryDTO {
   const parent = row.parentId ? rows.find((r) => r.id === row.parentId) : undefined;
@@ -116,6 +129,8 @@ export type ProductSort = "recommended" | "newest" | "price_asc" | "price_desc" 
 
 export interface ProductFilter {
   category?: string; // EN: includes sub-categories. PT: inclui subcategorias.
+  /** EN: In any of these categories (with sub-categories), e.g. Roupas = Festa + Executiva. PT: Em qualquer destas. */
+  anyCategory?: string[];
   types?: string[]; // EN: type slugs (chips "Vestidos longos", "Cocktail"). PT: slugs de tipo.
   sizes?: string[];
   sizeLetters?: string[]; // EN: "S", "M"… of sizes in stock (design V3 filter). PT: letras dos tamanhos em stock.
@@ -209,7 +224,7 @@ function byRelevance<T extends { code: string }>(list: T[], search: string): T[]
   return list.map((p, i) => ({ p, i, s: score(p) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.p);
 }
 
-async function queryProducts(where: SQL | undefined, sort: ProductSort = "recommended", limit?: number, offset?: number) {
+async function queryProducts(where: SQL | undefined, sort: ProductSort = "recommended", limit?: number, offset?: number, preview: CollectionPreview | null = null) {
   const db = await getDb();
   const orderBy =
     sort === "price_asc"
@@ -235,9 +250,9 @@ async function queryProducts(where: SQL | undefined, sort: ProductSort = "recomm
   // EN: "Saldo numa peça" switched off (Gestão · Descontos): no struck-through prices. PT: Saldo desligado: sem preço riscado.
   // EN: Running campaigns: the larger discount of sale and campaign. PT: Campanhas a decorrer: o maior entre saldo e campanha.
   // EN: …and active Saldos collections (Gestão → Colecções). PT: …e colecções Saldos activas.
-  const priceOf = await livePricing();
+  const priceOf = await livePricing(preview);
   // EN: Piece types under Acessórios (any depth). PT: Tipos de peça debaixo de Acessórios (a qualquer nível).
-  const cats = await loadCategories();
+  const cats = await storedCategories();
   const accRoot = cats.find((c) => c.slug === "acessorios");
   const accTypes = new Set(accRoot ? withDescendants(accRoot.id, cats) : []);
   return rows.map((r) => {
@@ -262,6 +277,8 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
     salePrice: row.salePrice,
     isNew: row.isNew,
     bridal: !!row.fitting,
+    // EN: "BELLA" / "bella" → "Bella". PT: «BELLA» / «bella» → «Bella».
+    modelName: row.model?.trim() ? row.model.trim().toLocaleLowerCase("pt").replace(/(^|[\s-])\p{L}/gu, (c) => c.toLocaleUpperCase("pt")) : null,
     accessory: row.accessory,
     type: row.type ? { slug: row.type.slug, name: (row.type.singular ?? row.type.name)[locale] } : null,
     collection: row.collection ? { slug: row.collection.slug, name: row.collection.name[locale] } : null,
@@ -286,13 +303,16 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
  * EN: Shop lists, from the catalog cache. Checkout and the gestão use listProductsLive (always the database).
  * PT: Listas da loja, da cache do catálogo. O checkout e a gestão usam listProductsLive (sempre a base).
  */
-export const listProducts = cache(
-  unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS }),
-);
+const storedProducts = unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
+export const listProducts = cache(async (filter: ProductFilter, locale: Locale) => {
+  // EN: A staff preview never reads or fills the customers' cache. PT: A pré-visualização nunca lê nem enche a cache das clientes.
+  const preview = await currentPreview();
+  return preview ? listProductsLive(filter, locale, preview) : storedProducts(filter, locale);
+});
 
-export async function listProductsLive(filter: ProductFilter, locale: Locale): Promise<ProductDTO[]> {
+export async function listProductsLive(filter: ProductFilter, locale: Locale, preview: CollectionPreview | null = null): Promise<ProductDTO[]> {
   const db = await getDb();
-  const rows = await loadCategories();
+  const rows = await storedCategories();
   const conditions: SQL[] = [visibleCondition()];
 
   const inCategories = (ids: string[]) =>
@@ -313,6 +333,11 @@ export async function listProductsLive(filter: ProductFilter, locale: Locale): P
     };
     const away = rows.filter((r) => r.kind === "type" && r.details?.showIn === "acessorios" && r.id !== root.id && under(r)).map((r) => r.id);
     if (away.length) conditions.push(or(isNull(products.typeId), notInArray(products.typeId, away))!);
+  }
+  if (filter.anyCategory) {
+    const roots = rows.filter((r) => filter.anyCategory!.includes(r.slug));
+    if (!roots.length) return [];
+    conditions.push(inCategories(roots.flatMap((r) => withDescendants(r.id, rows))));
   }
   if (filter.fitting) conditions.push(eq(products.fitting, true));
   if (filter.types?.length) {
@@ -340,7 +365,7 @@ export async function listProductsLive(filter: ProductFilter, locale: Locale): P
     conditions.push(found);
   }
 
-  let list = (await queryProducts(and(...conditions), filter.sort, filter.limit, filter.offset)).map((r) =>
+  let list = (await queryProducts(and(...conditions), filter.sort, filter.limit, filter.offset, preview)).map((r) =>
     toProductDTO(r, locale),
   );
   if (filter.search && (filter.sort ?? "recommended") === "recommended") list = byRelevance(list, filter.search);
@@ -379,7 +404,7 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
   const where = searchCondition(search, rows);
   if (!where) return { total: 0, places: [], types: [], products: [] };
   const db = await getDb();
-  const priceOf = await livePricing();
+  const priceOf = await livePricing(await currentPreview());
   const found = byRelevance(
     await db
       .select({
@@ -460,12 +485,14 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
 }
 
 /** EN: Slugs are lower-case codes; "8G1L7" and "8g1l7" find the same product. PT: O mesmo produto nos dois casos. */
-export const findProduct = cache(
-  unstable_cache((slug: string, locale: Locale) => findProductLive(slug, locale), ["catalog-product"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS }),
-);
+const storedProduct = unstable_cache((slug: string, locale: Locale) => findProductLive(slug, locale), ["catalog-product"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
+export const findProduct = cache(async (slug: string, locale: Locale) => {
+  const preview = await currentPreview();
+  return preview ? findProductLive(slug, locale, preview) : storedProduct(slug, locale);
+});
 
-async function findProductLive(slug: string, locale: Locale): Promise<ProductDTO | null> {
-  const [row] = await queryProducts(and(eq(products.slug, slug.toLowerCase()), visibleCondition()), "recommended", 1);
+async function findProductLive(slug: string, locale: Locale, preview: CollectionPreview | null = null): Promise<ProductDTO | null> {
+  const [row] = await queryProducts(and(eq(products.slug, slug.toLowerCase()), visibleCondition()), "recommended", 1, undefined, preview);
   return row ? toProductDTO(row, locale) : null;
 }
 

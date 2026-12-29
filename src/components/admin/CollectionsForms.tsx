@@ -10,6 +10,7 @@ import {
   importHistoryAction,
   saveCollectionAction,
   setCollectionPiecesAction,
+  scheduleCollectionAction,
   setCollectionStatusAction,
   uploadCoverAction,
   type CollectionActionResult,
@@ -77,6 +78,9 @@ type Opt = { id: string; name: string };
 type Part = { key: string; name: string; text: string; imageUrl: string | null; ids: string[] };
 const mt = (n: number) => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} MT`;
 // EN: Codes as written in the owner's tables ("09755" = "9755"). PT: Códigos como nas tabelas da dona ("09755" = "9755").
+/** EN: "2027-01-06" → "6 de Janeiro". PT: Data por extenso. */
+const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const ptDate = (iso: string) => (iso ? `${Number(iso.slice(8))} de ${MONTHS[Number(iso.slice(5, 7)) - 1]}` : "");
 const codeKey = (v: string) => v.trim().toUpperCase().replace(/^0+(?=\w)/, "");
 
 export interface CollectionFormData {
@@ -99,12 +103,13 @@ export interface CollectionFormData {
   buttonLink: string;
   imageUrl: string | null;
   history: boolean;
-  status: "draft" | "active" | "archived";
+  status: "draft" | "active" | "archived" | "scheduled";
 }
 
 const NUMBERS = ["I", "II", "III", "IV", "V", "VI"];
 
 export function CollectionEditor(props: {
+  today: string;
   data: CollectionFormData;
   parents: { id: string; name: string }[];
   pieces: Piece[];
@@ -165,6 +170,15 @@ export function CollectionEditor(props: {
   const sale = d.collectionType === "sale";
   const pctOf = (id: string) => overrides[id] ?? d.salePercent;
 
+  const schedule = (on: boolean) =>
+    start(async () => {
+      const r = await scheduleCollectionAction(d.id!, on);
+      setRes(r);
+      if (r.ok) {
+        set({ status: on ? "scheduled" : "draft" });
+        router.refresh();
+      }
+    });
   const save = () =>
     start(async () => {
       const r = await saveCollectionAction({
@@ -250,10 +264,19 @@ export function CollectionEditor(props: {
         </span>
         <span className={`${c.row} ${mob.mfix}`}>
           {d.id && d.slug && !d.history && (
-            <a href={`/pt/category/${props.data.slug ?? ""}`} target="_blank" rel="noopener noreferrer" className={`${c.btn} ${c.sm} ${mob.dOnly}`}>
-              <Icon name="eye" size={15} />
-              Pré-visualizar
-            </a>
+            <>
+              {sale && (
+                <Link href={`/gestao/coleccoes/${d.id}/previa`} className={`${c.btn} ${c.sm}`}>
+                  <Icon name="check" size={15} />
+                  Ver e confirmar peças
+                </Link>
+              )}
+              {/* EN: Not active yet: the staff-only preview of the site. PT: Ainda não activa: a pré-visualização só da equipa. */}
+              <a href={d.status === "active" || special ? `/pt/category/${props.data.slug ?? ""}` : `/gestao/coleccoes/${d.id}/ver?em=inicio`} target="_blank" rel="noopener noreferrer" className={`${c.btn} ${c.sm} ${mob.dOnly}`}>
+                <Icon name="eye" size={15} />
+                Pré-visualizar
+              </a>
+            </>
           )}
           <button type="button" className={`${c.btnPrimary} ${c.sm}`} disabled={pending} onClick={save}>
             Guardar
@@ -795,13 +818,29 @@ export function CollectionEditor(props: {
               <h2>Estado</h2>
             </div>
             <div className={k.body}>
-              <span className={c.st} data-tone={d.status === "active" ? "ok" : undefined} style={{ alignSelf: "flex-start" }}>
-                {d.status === "active" ? "Activa" : d.status === "archived" ? (d.history ? "Arquivada · histórico" : "Arquivada") : "Rascunho"}
+              <span className={c.st} data-tone={d.status === "active" ? "ok" : d.status === "scheduled" ? "warn" : undefined} style={{ alignSelf: "flex-start" }}>
+                {d.status === "active" ? "Activa" : d.status === "scheduled" ? `Agendada · entra a ${ptDate(props.data.startsOn)}` : d.status === "archived" ? (d.history ? "Arquivada · histórico" : "Arquivada") : "Rascunho"}
               </span>
               {!d.history && d.id && !special && <span className={c.small} style={{ color: "var(--muted)" }}>{props.activeName ? `Colecção activa agora: ${props.activeName}.` : "Nenhuma colecção activa."}</span>}
               {d.id && !d.history && d.status !== "active" && (
                 <button type="button" className={`${c.btnPrimary} ${c.sm} ${c.full}`} onClick={() => setConfirm(true)}>
                   Activar {special ? "edição" : "colecção"}
+                </button>
+              )}
+              {/* EN: Scheduled: goes live by itself on the saved start date. PT: Agendar: entra sozinha na data de início guardada. */}
+              {d.id && !d.history && !special && d.status === "scheduled" && (
+                <>
+                  <span className={c.xsMuted}>
+                    Entra sozinha nesse dia, no lugar da colecção activa, e sai a seguir a {ptDate(props.data.endsOn) || "ser desactivada"}. Nenhuma peça vai para o armazém.
+                  </span>
+                  <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(false)}>
+                    Tirar da agenda
+                  </button>
+                </>
+              )}
+              {d.id && !d.history && !special && d.status !== "scheduled" && props.data.startsOn > props.today && (
+                <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(true)}>
+                  Agendar para {ptDate(props.data.startsOn)}
                 </button>
               )}
               {d.id && !d.history && d.status === "active" && (

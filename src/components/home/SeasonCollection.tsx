@@ -124,6 +124,9 @@ export function SeasonCollection({ collection, intro, lines, pieces, locale }: {
               <>
                 <SiteImage src={line.image} phone={line.imagePhone} alt={line.eyebrow} fill sizes="(min-width: 768px) 45vw, 100vw" style={{ objectPosition: line.position }} />
                 <span className={styles.lineShade} aria-hidden="true" />
+                {/* EN: The line's name inside the arch, at the bottom, over the darker shade (owner 2026-12-19).
+                    PT: O nome da linha dentro do arco, em baixo, sobre o degradê mais escuro (dona 19-12-2026). */}
+                <span className={styles.lineName}>{line.eyebrow}</span>
               </>
             );
             return (
@@ -136,13 +139,12 @@ export function SeasonCollection({ collection, intro, lines, pieces, locale }: {
                   ) : (
                     <div className={styles.lineArch}>{photo}</div>
                   )}
-                  {/* EN: The gold thread that traces the arch. PT: O fio dourado que desenha o arco. */}
-                  <svg className={styles.thread} viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M1 125 V50 A49 49 0 0 1 99 50 V125" pathLength={1} />
-                  </svg>
+                  {/* EN: The gold thread that traces the arch, a little wider and longer than the photo; drawn with CSS so
+                      it follows the arch's exact curve. PT: O fio dourado que desenha o arco, um pouco mais largo e
+                      comprido do que a foto; feito com CSS para seguir a curva exacta do arco. */}
+                  <span className={styles.thread} aria-hidden="true" />
                 </div>
                 <div className={styles.lineText}>
-                  <span className={styles.lineEyebrow}>{line.eyebrow}</span>
                   <span className={styles.lineTitle}>{line.title}</span>
                   {line.products.length > 0 && (
                     <ul className={styles.thumbs}>
@@ -179,9 +181,7 @@ export function SeasonCollection({ collection, intro, lines, pieces, locale }: {
               <Image src={collection.imageUrl} alt="" fill sizes="(min-width: 768px) 440px, 90vw" style={{ objectPosition: "center 42%" }} />
             </span>
           )}
-          <svg className={styles.doorThread} viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M1 125 V50 A49 49 0 0 1 99 50 V125" pathLength={1} />
-          </svg>
+          <span className={styles.doorThread} aria-hidden="true" />
           <span className={styles.doorText}>
             {edition && <span className={styles.doorEyebrow}>{edition}</span>}
             <span className={styles.doorName}>{collection.name}</span>

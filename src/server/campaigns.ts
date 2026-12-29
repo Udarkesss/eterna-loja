@@ -4,7 +4,9 @@ import { cache } from "react";
 import type { Locale } from "@/types";
 import { getDb } from "./db";
 import { campaignItems, campaigns, categories, type CampaignColors } from "./db/schema";
+import { applySchedule } from "./collectionSchedule";
 import { discountSettings } from "./discounts";
+import { isActiveIn, type CollectionPreview } from "./preview";
 
 /**
  * EN: Price campaigns on the site (design V3): a campaign runs between its dates once scheduled; its pieces show the −%
@@ -49,14 +51,14 @@ export const liveCampaigns = cache(async (): Promise<LiveCampaign[]> => {
  *     when the collection is deactivated (owner 2026-12-13).
  * PT: Colecções «Saldos» activas: productId → %. O preço volta sozinho ao desactivar a colecção (dona 13-12-2026).
  */
-export const salePercents = cache(async (): Promise<Map<string, number>> => {
+export const salePercents = cache(async (preview: CollectionPreview | null = null): Promise<Map<string, number>> => {
   const out = new Map<string, number>();
   if (!(await discountSettings()).sale) return out;
   const db = await getDb();
-  const rows = await db.select({ details: categories.details }).from(categories).where(eq(categories.kind, "collection"));
+  const rows = await applySchedule(await db.select({ id: categories.id, kind: categories.kind, parentId: categories.parentId, name: categories.name, details: categories.details }).from(categories).where(eq(categories.kind, "collection")));
   for (const r of rows) {
     const d = r.details;
-    if (!d?.active || d.collectionType !== "sale" || d.history) continue;
+    if (!d || !isActiveIn(r, preview) || d.collectionType !== "sale" || d.history) continue;
     for (const [id, pct] of Object.entries(d.saleItems ?? {})) if (pct > 0) out.set(id, Math.max(out.get(id) ?? 0, Math.min(90, pct)));
   }
   return out;
@@ -70,8 +72,8 @@ export const salePriceOf = (price: number, percent: number) => Math.round((price
  *     collection; the lowest wins.
  * PT: As regras de preço de agora: o saldo da peça, uma campanha a decorrer e uma colecção Saldos activa; ganha o mais baixo.
  */
-export async function livePricing(): Promise<(p: { id: string; price: number; salePrice: number | null }) => number | null> {
-  const [{ sale }, camp, saldo] = await Promise.all([discountSettings(), campaignPercents(), salePercents()]);
+export async function livePricing(preview: CollectionPreview | null = null): Promise<(p: { id: string; price: number; salePrice: number | null }) => number | null> {
+  const [{ sale }, camp, saldo] = await Promise.all([discountSettings(), campaignPercents(), salePercents(preview)]);
   return (p) => {
     const options = [sale ? p.salePrice : null, camp.get(p.id) ? campaignPrice(p.price, camp.get(p.id)!) : null, saldo.get(p.id) ? salePriceOf(p.price, saldo.get(p.id)!) : null].filter(
       (v): v is number => v != null && v < p.price,

@@ -55,7 +55,7 @@ export function ProductCard({
         <span className={styles.body}>
           {/* EN: Wedding dresses go by their name and never show a price (owner 2026-12-17); the code stays for the shop.
               PT: Vestidos de noiva pelo nome e nunca com preço (dona 17-12-2026); a referência fica para a loja. */}
-          <span className={styles.code}>{product.bridal ? product.name : product.code}</span>
+          <span className={styles.code}>{product.bridal ? product.modelName ?? product.name : product.code}</span>
           {!product.bridal && (showPrice === true || (sale && showPrice === "sale")) && (
             <span className={styles.prices}>
               {sale ? (
@@ -103,7 +103,7 @@ export function ProductCard({
           )}
         </span>
       </Link>
-      <FavoriteButton slug={product.slug} code={product.bridal ? product.name : product.code} />
+      <FavoriteButton slug={product.slug} code={product.bridal ? product.modelName ?? product.name : product.code} />
     </div>
   );
 }

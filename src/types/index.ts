@@ -85,6 +85,11 @@ export interface CategoryDetails {
   salePercent?: number;
   saleItems?: Record<string, number>;
   /**
+   * EN: Saldos: pieces checked before activating (product id → the % that was checked; a new % asks again).
+   * PT: Saldos: peças confirmadas antes de activar (id da peça → a % confirmada; uma % nova volta a pedir).
+   */
+  confirmed?: Record<string, number>;
+  /**
    * EN: Saldos: own cover of each line on the home page (line slug → image; owner 2026-12-17). Without one, the line
    *     shows the photo of its first piece.
    * PT: Saldos: capa própria de cada linha no Início (dona 17-12-2026). Sem capa, mostra a foto da 1.ª peça.
@@ -97,6 +102,10 @@ export interface CategoryDetails {
   startsOn?: string; // EN: planned, yyyy-mm-dd. PT: planeado.
   endsOn?: string;
   status?: "draft" | "active" | "archived";
+  /** EN: Goes live by itself on startsOn, in place of the active one. PT: Entra sozinha em startsOn, no lugar da activa. */
+  scheduled?: boolean;
+  /** EN: Went live by schedule: leaves by itself after endsOn. PT: Entrou pela agenda: sai sozinha depois de endsOn. */
+  endsAlone?: boolean;
   history?: boolean; // EN: old collection, archive only (not on the site). PT: colecção antiga, só arquivo.
   message?: Localized; // EN: home "entrada" text while active. PT: texto da entrada enquanto activa.
   buttonText?: Localized;
@@ -165,6 +174,8 @@ export interface ProductDTO {
   isNew: boolean;
   /** EN: Wedding dress ("Pode ir a prova"). PT: Vestido de noiva. */
   bridal: boolean;
+  /** EN: Bridal dress name (Word column MARCA, e.g. "Bella"), shown on bridal cards. PT: Nome do vestido de noiva (coluna MARCA do Word, ex.: «Bella»), mostrado nos cartões de noiva. */
+  modelName: string | null;
   /** EN: Under Acessórios (shoes, bags, jewellery…): square photo frame. PT: Debaixo de Acessórios: moldura quadrada. */
   accessory: boolean;
   type: CategorySummary | null; // "Vestido midi"

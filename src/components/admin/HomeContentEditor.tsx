@@ -66,6 +66,7 @@ const INFO: Record<string, { name: string; menu: string; desc: string }> = {
 };
 const str = (v: unknown, d = "") => (typeof v === "string" ? v : d);
 const loc = (v: unknown): Localized => (v && typeof v === "object" && "pt" in (v as object) ? (v as Localized) : { pt: str(v), en: str(v) });
+type HeroClip = { video: string; videoPhone?: string; poster?: string; videoLabel?: Localized };
 const newSlide = (): Slide => ({
   image: "/images/v3/s-festa.webp",
   position: "center 35%",
@@ -130,6 +131,7 @@ export function HomeContentEditor(props: {
   const hero = sec("hero")?.data ?? {};
   const slides = (Array.isArray(hero.slides) ? hero.slides : []) as Slide[];
   const media = hero.media === "slides" || hero.media === "image" ? "slides" : "video";
+  const clips = (Array.isArray(hero.clips) ? hero.clips : []) as HeroClip[];
   const setSlides = (next: Slide[]) => setData("hero", { slides: next });
   const entrada = sec("entrada")?.data ?? {};
   const novidades = sec("novidades");
@@ -161,6 +163,7 @@ export function HomeContentEditor(props: {
         slidesSeconds: typeof h.slidesSeconds === "number" ? h.slidesSeconds : 7,
         videoDesktop: str(h.videoDesktop),
         videoMobile: str(h.videoMobile),
+        clips: (Array.isArray(h.clips) ? h.clips : []) as HeroClip[],
         poster: str(h.poster),
         posterMobile: str(h.posterMobile),
         image: str(h.image),
@@ -448,6 +451,28 @@ export function HomeContentEditor(props: {
                     <span className={c.small}>O telemóvel mostra o vídeo inteiro (16:9) com 375 px de largura: uma cópia de 854 × 480 a 30 imagens/s poupa dados. Ao trocar o vídeo do computador este campo fica vazio e o telemóvel usa o mesmo.</span>
                   </div>
                   <MediaField name="Imagem de capa (enquanto o vídeo carrega)" value={str(hero.poster)} onChange={(v) => setData("hero", { poster: v, posterMobile: v })} />
+                  {/* EN: More videos, as slides: each plays to its end and the next one enters. PT: Mais vídeos, em slides. */}
+                  <div className={k.box}>
+                    <span className={c.lbl}>Mais vídeos em slides ({clips.length + 1} no total)</span>
+                    <span className={c.xsMuted}>Cada vídeo toca até ao fim e entra o seguinte; no fim volta ao primeiro. A cliente também pode mudar nas setas.</span>
+                    {clips.map((x, i) => {
+                      const patch = (p: Partial<HeroClip>) => setData("hero", { clips: clips.map((y, j) => (j === i ? { ...y, ...p } : y)) });
+                      return (
+                        <div key={i} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 0", borderTop: "1px solid var(--line)" }}>
+                          <MediaField name={`Vídeo ${i + 2} (computador)`} value={x.video} onChange={(v) => patch({ video: v, videoPhone: "" })} />
+                          <MediaField name={`Vídeo ${i + 2} · cópia leve para o telemóvel (opcional)`} value={x.videoPhone ?? ""} onChange={(v) => patch({ videoPhone: v })} />
+                          <MediaField name="Imagem de capa" value={x.poster ?? ""} onChange={(v) => patch({ poster: v })} />
+                          <button type="button" className={c.textBtn} style={{ alignSelf: "flex-start" }} onClick={() => setData("hero", { clips: clips.filter((_, j) => j !== i) })}>
+                            Retirar este vídeo
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <button type="button" className={`${c.btn} ${c.sm}`} style={{ alignSelf: "flex-start" }} disabled={clips.length >= 5} onClick={() => setData("hero", { clips: [...clips, { video: "", videoPhone: "", poster: "", videoLabel: { pt: "", en: "" } }] })}>
+                      <Icon name="plus" size={14} />
+                      Juntar vídeo
+                    </button>
+                  </div>
                   <div className={k.box}>
                     <span className={c.lbl}>Texto sobre o vídeo</span>
                     <div className={c.seg}>

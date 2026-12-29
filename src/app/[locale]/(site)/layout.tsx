@@ -5,6 +5,7 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { BrandScrollbar } from "@/components/layout/Effects";
 import { FrameSize } from "@/components/layout/FrameSize";
 import { Header } from "@/components/layout/Header";
+import { PreviewBar } from "@/components/layout/PreviewBar";
 import { resolveLocale } from "@/i18n/params";
 import { assistantSettings } from "@/server/assistant/engine";
 import { getSiteEffects } from "@/server/content";
@@ -28,6 +29,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <Header locale={locale} />
       <FrameSize />
       <main id="main">{children}</main>
+      <PreviewBar />
       <QuickCart />
       {/* EN: Store assistant (Gestão → Assistente · Chat no site). PT: Assistente da loja. */}
       {assistant.site && <ChatWidget alwaysHuman={assistant.alwaysHuman} hours={{ week: assistant.teamWeek, sat: assistant.teamSat }} />}

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
-import { codesFromExcel, groupPieceIds, importHistory, saveCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
+import { codesFromExcel, confirmSalePieces, groupPieceIds, importHistory, removeSalePiece, saveCollection, scheduleCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 import { savePublicUpload } from "@/server/uploads";
@@ -77,6 +77,17 @@ export async function setCollectionStatusAction(id: string, status: "active" | "
   }
 }
 
+export async function scheduleCollectionAction(id: string, on: boolean): Promise<CollectionActionResult> {
+  try {
+    const staff = await requireStaffAction("products.publish");
+    await scheduleCollection(staff, z.string().uuid().parse(id), z.boolean().parse(on));
+    refresh();
+    return { ok: true, message: on ? "Colecção agendada: entra sozinha na data de início." : "Agendamento retirado. A colecção ficou em rascunho." };
+  } catch (e) {
+    return fail(e, "Não foi possível agendar.");
+  }
+}
+
 export async function setCollectionPiecesAction(id: string, add: string[], remove: string[]): Promise<CollectionActionResult> {
   try {
     const staff = await requireStaffAction("products.publish");
@@ -86,6 +97,29 @@ export async function setCollectionPiecesAction(id: string, add: string[], remov
     return { ok: true, message: "Peças guardadas." };
   } catch (e) {
     return fail(e, "Não foi possível guardar as peças.");
+  }
+}
+
+/** EN: "Ver e confirmar" of Saldos. PT: «Ver e confirmar» dos Saldos. */
+export async function confirmSalePiecesAction(id: string, ids: string[], on: boolean): Promise<CollectionActionResult> {
+  try {
+    const staff = await requireStaffAction("products.publish");
+    await confirmSalePieces(staff, z.string().uuid().parse(id), z.array(z.string().uuid()).min(1).max(2000).parse(ids), z.boolean().parse(on));
+    revalidatePath(`/gestao/coleccoes/${id}/previa`);
+    return { ok: true, message: on ? (ids.length === 1 ? "Peça confirmada." : `${ids.length} peças confirmadas.`) : "Confirmação retirada." };
+  } catch (e) {
+    return fail(e, "Não foi possível guardar a confirmação.");
+  }
+}
+
+export async function removeSalePieceAction(id: string, productId: string): Promise<CollectionActionResult> {
+  try {
+    const staff = await requireStaffAction("products.publish");
+    await removeSalePiece(staff, z.string().uuid().parse(id), z.string().uuid().parse(productId));
+    refresh();
+    return { ok: true, message: "Peça retirada dos saldos." };
+  } catch (e) {
+    return fail(e, "Não foi possível retirar a peça.");
   }
 }
 

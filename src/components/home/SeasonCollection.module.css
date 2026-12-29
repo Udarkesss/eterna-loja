@@ -360,7 +360,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 32px;
+  gap: 60px; /* EN: room for the thread, which runs 32px below the photo. PT: espaço para o fio, que desce 32px abaixo da foto. */
 }
 
 .line:nth-child(2) {
@@ -404,32 +404,60 @@
 .lineShade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, rgba(22, 16, 10, 0.18) 0%, transparent 40%);
+  background: linear-gradient(0deg, rgba(22, 16, 10, 0.55) 0%, rgba(22, 16, 10, 0.18) 28%, transparent 50%);
   pointer-events: none;
 }
 
-.thread {
+/* EN: The line's name at the bottom of the arch; it rises in once the photo has opened.
+   PT: O nome da linha no fundo do arco; sobe depois de a foto abrir. */
+.lineName {
   position: absolute;
-  inset: -14px -14px 0;
-  width: calc(100% + 28px);
-  height: calc(100% + 14px);
-  overflow: visible;
+  left: 24px;
+  right: 24px;
+  bottom: clamp(28px, 4vw, 48px);
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(30px, 3.2vw, 46px);
+  line-height: 1.05;
+  color: var(--on-contrast);
+  text-shadow: 0 1px 18px rgba(22, 16, 10, 0.35);
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 700ms var(--ease-out), transform 900ms var(--ease-out);
+  transition-delay: calc(var(--n) * 140ms + 650ms);
   pointer-events: none;
 }
 
-.thread path {
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 1800ms var(--ease-out), stroke 300ms ease;
-  transition-delay: calc(var(--n) * 140ms + 500ms);
+[data-seen] .lineName {
+  opacity: 1;
+  transform: none;
 }
 
-[data-seen] .thread path {
-  stroke-dashoffset: 0;
+/* EN: The thread: the arch's own shape, 16px out and running 32px below the photo (owner 2026-12-19: "stretch the
+       frame"). It is drawn from the bottom up — both sides rise and meet at the top of the arch.
+   PT: O fio: a forma do próprio arco, 16px para fora e a descer 32px abaixo da foto (dona 19-12-2026: «estica a
+       moldura»). Desenha-se de baixo para cima — os dois lados sobem e encontram-se no topo do arco. */
+.thread,
+.doorThread {
+  position: absolute;
+  inset: -16px -16px -32px;
+  border: 1px solid var(--gold);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  pointer-events: none;
+  clip-path: inset(100% -2px 0 -2px);
+  transition: clip-path 1800ms var(--ease-out), border-color 300ms ease;
+  transition-delay: calc(var(--n, 0) * 140ms + 500ms), 0ms;
+}
+
+.doorThread {
+  inset: -14px -14px 0;
+}
+
+[data-seen] .thread,
+[data-seen] .doorThread {
+  clip-path: inset(-2px);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -438,8 +466,8 @@
     transition: transform 900ms var(--ease-out);
   }
 
-  .lineFrame:has(.lineArch:hover) .thread path {
-    stroke: var(--accent-ink);
+  .lineFrame:has(.lineArch:hover) .thread {
+    border-color: var(--accent-ink);
   }
 }
 
@@ -450,14 +478,6 @@
   gap: 12px;
   text-align: center;
   max-width: 420px;
-}
-
-.lineEyebrow {
-  font-family: var(--font-caps);
-  font-size: 12px;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--accent-ink);
 }
 
 .lineTitle {
@@ -580,29 +600,6 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(0deg, rgba(22, 16, 10, 0.78) 0%, rgba(22, 16, 10, 0.4) 45%, rgba(22, 16, 10, 0.12) 100%);
-}
-
-.doorThread {
-  position: absolute;
-  inset: -14px -14px 0;
-  width: calc(100% + 28px);
-  height: calc(100% + 14px);
-  overflow: visible;
-  pointer-events: none;
-}
-
-.doorThread path {
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  transition: stroke-dashoffset 1800ms var(--ease-out);
-}
-
-[data-seen] .doorThread path {
-  stroke-dashoffset: 0;
 }
 
 .doorText {
@@ -832,9 +829,13 @@
     transition: none;
   }
 
-  .thread path,
-  .doorThread path {
-    stroke-dashoffset: 0;
+  .thread,
+  .doorThread {
+    clip-path: none;
     transition: none;
+  }
+
+  .lineName {
+    transform: none;
   }
 }

@@ -8,6 +8,7 @@ import { pickerGroups } from "@/server/admin/campaigns";
 import { changePreview } from "@/server/admin/warehouse";
 import { getDb } from "@/server/db";
 import { categories } from "@/server/db/schema";
+import { todayMaputo } from "@/lib/time";
 import { requireStaffPage } from "@/server/staff/access";
 
 export const metadata = { title: "Editar colecção" };
@@ -97,7 +98,7 @@ export default async function CollectionEditPage({ params, searchParams }: Props
       buttonLink: d.buttonLink ?? "auto",
       imageUrl: e.row.imageUrl,
       history: !!d.history,
-      status: d.active ? "active" : d.history || d.status === "archived" ? "archived" : "draft",
+      status: d.active ? "active" : d.scheduled ? "scheduled" : d.history || d.status === "archived" ? "archived" : "draft",
     };
   }
   const [pieces, groups] = await Promise.all([data.history ? [] : collectionPieces(pieceIds), pickerGroups()]);
@@ -113,7 +114,7 @@ export default async function CollectionEditPage({ params, searchParams }: Props
           </>
         }
       />
-      <CollectionEditor data={data} parents={parents} pieces={pieces} lines={lines} activeName={activeName} check={check} shop={shop} special={special} groups={{ ...groups, departments: [...lineGroups, ...groups.departments] }} openConfirm={activar === "1"} openDeactivate={desactivar === "1"} />
+      <CollectionEditor today={todayMaputo()} data={data} parents={parents} pieces={pieces} lines={lines} activeName={activeName} check={check} shop={shop} special={special} groups={{ ...groups, departments: [...lineGroups, ...groups.departments] }} openConfirm={activar === "1"} openDeactivate={desactivar === "1"} />
     </>
   );
 }

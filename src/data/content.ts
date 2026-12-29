@@ -32,6 +32,31 @@ export const HOME_KEYS = [
   "contactos",
 ] as const;
 
+/**
+ * EN: Videos that open the home page and the Bridal section, as slides (owner 2026-12-29): the new one first, the one
+ *     that was there after it. PT: Vídeos que abrem o Início e a secção Bridal, em slides: o novo primeiro, o que já lá
+ *     estava a seguir.
+ */
+export const heroVideos = {
+  videoDesktop: "/videos/loja-legendas.mp4",
+  videoMobile: "/videos/loja-legendas-mobile.mp4",
+  poster: V3("loja-legendas-poster"),
+  posterMobile: V3("loja-legendas-poster"),
+  videoLabel: L("Vídeo: vestidos de festa, roupa executiva e acessórios na loja Eterna", "Video: party dresses, business wear and accessories at the Eterna store"),
+  clips: [
+    { video: "/videos/hero-principal.mp4", videoPhone: "/videos/hero-principal-mobile.mp4", poster: V3("hero-principal-poster"), videoLabel: L("Vídeo: a loja Eterna no Glória Mall", "Video: the Eterna store at Glória Mall") },
+  ],
+};
+export const bridalVideos = {
+  video: "/videos/bridal-showroom.mp4",
+  videoPhone: "/videos/bridal-showroom-mobile.mp4",
+  poster: V3("bridal-showroom-poster"),
+  videoLabel: L("Vídeo: o showroom Eterna Bridal no Glória Mall", "Video: the Eterna Bridal showroom at Glória Mall"),
+  clips: [
+    { video: "/videos/bridal-abertura.mp4", poster: V3("bridal-abertura-poster"), videoLabel: L("Vídeo: Eterna Bridal, The White Collection", "Video: Eterna Bridal, The White Collection") },
+  ],
+};
+
 /** EN: Hero slides of design V3. PT: Slides do topo do V3. */
 export const heroSlides = [
   {
@@ -86,12 +111,8 @@ export const homeSections: SectionSeed[] = [
     key: "hero",
     data: {
       media: "video",
-      videoDesktop: "/videos/hero-principal.mp4",
-      videoMobile: "/videos/hero-principal-mobile.mp4",
-      poster: V3("hero-principal-poster"),
-      posterMobile: V3("hero-principal-poster"),
+      ...heroVideos,
       image: V3("s-festa"),
-      videoLabel: L("Vídeo: a loja Eterna no Glória Mall", "Video: the Eterna store at Glória Mall"),
       imageAlt: L("Colecção Essenza", "Essenza collection"),
       videoBadge: L("Colecção II · Essenza", "Collection II · Essenza"),
       imageBadge: L("Colecção II · Essenza", "Collection II · Essenza"),
@@ -169,9 +190,7 @@ export const homeSections: SectionSeed[] = [
   {
     key: "noivas",
     data: {
-      video: "/videos/bridal-abertura.mp4",
-      poster: V3("bridal-abertura-poster"),
-      videoLabel: L("Vídeo: Eterna Bridal, The White Collection", "Video: Eterna Bridal, The White Collection"),
+      ...bridalVideos,
       pill: L("Eterna Bridal · The White Collection", "Eterna Bridal · The White Collection"),
       title: L("Duas colecções, *uma essência*", "Two collections, *one essence*"),
       body: L(

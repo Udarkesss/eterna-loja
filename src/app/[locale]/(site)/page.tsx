@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HeroSlides, HeroV3, type HeroSlide, type HeroV3Data } from "@/components/home/HomeInteractive";
+import { HeroSlides, HeroV3, type Clip, type HeroSlide, type HeroV3Data } from "@/components/home/HomeInteractive";
 import { Acessorios, Contactos, Entrada, Modeladores, Noivas, Novidades, Ocasioes, Sobre } from "@/components/home/HomeV3";
 import { Parallax } from "@/components/home/Parallax";
 import { FestiveSection, SaleSection } from "@/components/home/HolidaySections";
@@ -34,9 +34,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const [campaign, season, framing, contacts] = await Promise.all([siteCampaign(locale), activeSeason(locale), getFraming(), contactsView("contacts")]);
   // EN: Cover picked from a video frame in Gestão → Enquadrar. PT: Capa escolhida de um fotograma em Enquadrar.
   const posterOf = (video: string | undefined, fallback: string) => (video && framing[video]?.poster) || fallback;
-  const [tiles, newProducts, stores, active, showPrice, seasonal, campaignProducts, actives] = await Promise.all([
+  const clipsOf = (clips: Clip[] | undefined) => clips?.map((x) => ({ ...x, poster: posterOf(x.video, x.poster ?? "") }));
+  const [tiles, [newClothes, newAccessories, newBridal], stores, active, showPrice, seasonal, campaignProducts, actives] = await Promise.all([
     getOccasionTiles(locale),
-    listProducts({ sort: "newest", limit: Number(novidades?.count) || 8 }, locale),
+    // EN: "Acabadas de chegar" in three tabs: Roupas (Festa + Executiva), Acessórios and Noivas.
+    // PT: «Acabadas de chegar» em três separadores: Roupas (Festa + Executiva), Acessórios e Noivas.
+    Promise.all([
+      listProducts({ anyCategory: ["roupa-de-festa", "roupa-executiva"], sort: "newest", limit: Number(novidades?.count) || 8 }, locale),
+      listProducts({ category: "acessorios", sort: "newest", limit: Number(novidades?.count) || 8 }, locale),
+      // EN: Noivas = Eterna Bridal pieces only (fitting pieces, no bridal shoes or accessories).
+      // PT: Noivas = só peças da Eterna Bridal (as que vão a prova, sem sapatos nem acessórios de noiva).
+      listProducts({ category: "noivas", fitting: true, sort: "newest", limit: Number(novidades?.count) || 8 }, locale),
+    ]),
     listStores(locale),
     activeCollection(locale),
     cardPriceVisible(),
@@ -133,7 +142,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- EN: section data comes from the content editor. PT: dados vindos do editor. */
   const render: Record<string, (d: any) => ReactNode> = {
-    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), cta: follow(d.cta) }),
+    hero: (d) => heroView({ ...d, poster: posterOf(d.videoDesktop, d.poster), clips: clipsOf(d.clips), cta: follow(d.cta) }),
     // EN: Alone only when no seasonal collection is shown. PT: Sozinha só quando não há colecção sazonal à vista.
     entrada: (d) => (collection && colecao ? null : <Entrada data={{ eyebrow: "", title: "", ...entradaOf(d) }} locale={locale} />),
     colecao: () => (
@@ -147,8 +156,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       </>
     ),
     ocasioes: (d) => <Ocasioes data={d} tiles={tiles} locale={locale} />,
-    novidades: (d) => <Novidades data={d} products={newProducts} showPrice={showPrice} locale={locale} />,
-    noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster) }} locale={locale} />,
+    novidades: (d) => <Novidades data={d} clothes={newClothes} accessories={newAccessories} bridal={newBridal} showPrice={showPrice} locale={locale} />,
+    noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips) }} locale={locale} />,
     acessorios: (d) => <Acessorios data={d} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
     sobre: (d) => <Sobre data={d} social={contacts.social} catalogues={catalogues} locale={locale} />,

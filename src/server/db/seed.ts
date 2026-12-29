@@ -1,7 +1,7 @@
 import { and, count, eq, inArray, isNull, like, ne, notInArray } from "drizzle-orm";
 import { GUIDE_TOPICS, SITUATION_TOPICS, TOPICS_BEFORE_GUIDE, type Topic } from "@/data/assistant";
 import { CALENDAR_2027, CATEGORY_IMAGES, COLLECTION_DETAILS, categoryTree, type CategorySeed, type PlannedCollection } from "@/data/catalog";
-import { HOME_KEYS, heroSlides, homeSections, occasionTiles as tileSeeds } from "@/data/content";
+import { bridalVideos, HOME_KEYS, heroSlides, heroVideos, homeSections, occasionTiles as tileSeeds } from "@/data/content";
 import { infoSeeds } from "@/data/pages";
 import { deliveryZoneSeeds, paymentMethodSeeds, permissionMatrix, roleSeeds, settingSeeds, storeSeeds } from "@/data/site";
 import type { Database } from "./client";
@@ -533,6 +533,24 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
     //     rascunho com as datas planeadas (Gestão → Colecções → Calendário de planeamento).
     name: "calendario-2027",
     run: (db) => seedPlannedCollections(db, CALENDAR_2027),
+  },
+  {
+    // EN: The owner's two new videos (2026-12-29) open the home page and the Bridal section, followed by the ones that
+    //     were there. Only where the team has not chosen other videos.
+    // PT: Os dois vídeos novos da dona (29-12-2026) abrem o Início e a secção Bridal, seguidos dos que lá estavam. Só
+    //     onde a equipa não escolheu outros vídeos.
+    name: "videos-em-slides",
+    run: async (db) => {
+      for (const [key, field, old, next] of [
+        ["hero", "videoDesktop", "/videos/hero-principal.mp4", heroVideos],
+        ["noivas", "video", "/videos/bridal-abertura.mp4", bridalVideos],
+      ] as const) {
+        const [row] = await db.select().from(contentSections).where(and(eq(contentSections.page, "home"), eq(contentSections.key, key)));
+        const data = row?.data as Record<string, unknown> | undefined;
+        if (!row || data?.[field] !== old || Array.isArray(data.clips)) continue;
+        await db.update(contentSections).set({ data: { ...data, ...next }, updatedAt: new Date() }).where(eq(contentSections.id, row.id));
+      }
+    },
   },
 ];
 

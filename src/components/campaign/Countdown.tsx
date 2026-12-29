@@ -18,6 +18,8 @@ const two = (n: number) => String(n).padStart(2, "0");
 export function useCountdown(endsAt: string) {
   const [left, setLeft] = useState(() => Date.parse(endsAt) - Date.now());
   useEffect(() => {
+    // EN: Already over when the page opened: a reload would never stop. PT: Já tinha acabado: recarregar nunca mais parava.
+    if (Date.parse(endsAt) <= Date.now()) return;
     const id = setInterval(() => {
       const next = Date.parse(endsAt) - Date.now();
       setLeft(next);

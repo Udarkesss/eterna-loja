@@ -275,6 +275,14 @@ export function ProductDetail({ product, eyebrow, badge, reserve, children }: { 
             )}
             <FavoriteButton slug={product.slug} code={product.code} variant="square" />
           </div>
+          {/* EN: Wedding dresses: book a fitting with this dress (the booking asks for the size). PT: Vestidos de noiva:
+              marcar uma prova com este vestido (a marcação pede o tamanho). */}
+          {product.bridal && (
+            <Link href={`${href("/fitting")}?piece=${encodeURIComponent(product.slug)}`} className={styles.fitting}>
+              <Icon name="calendar" size={18} />
+              {dict.product.bookFitting}
+            </Link>
+          )}
         </div>
 
         {children}

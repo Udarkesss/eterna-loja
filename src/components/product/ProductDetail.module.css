@@ -345,6 +345,38 @@
   height: 56px;
 }
 
+/* EN: "Marcar prova" (wedding dresses): gold fill (accent-ink, readable with light text), full width.
+   PT: «Marcar prova» (noivas): fundo dourado (accent-ink, legível com texto claro), largura toda. */
+.fitting {
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-ink);
+  color: var(--on-contrast);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-fast) ease;
+}
+
+.fitting:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fitting:hover {
+    opacity: 0.88;
+  }
+}
+
 .actionRow {
   display: flex;
   gap: 12px;

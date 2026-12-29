@@ -8,6 +8,7 @@ import { getDb } from "../db";
 import { categories, productCategories, productImages, products, productVariants } from "../db/schema";
 import { AppError } from "../errors";
 import type { StaffContext } from "../staff/access";
+import { salePriceOf } from "../campaigns";
 import { readXlsx, readZip } from "../xlsx";
 import { savePublicUpload } from "../uploads";
 import { collectionPieceIds, fixedProductIds, putInStore, sendToWarehouse } from "./warehouse";
@@ -30,8 +31,8 @@ const SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 
 /** EN: Seasonal and special-edition collections (not the bridal ones). PT: Sazonais e edições especiais (não as de noivas). */
 export const isSeasonalTree = (r: Row, rows: Row[]) => r.kind === "collection" && (!r.parentId || rows.find((x) => x.id === r.parentId)?.kind === "collection");
-export const statusOf = (r: Row): "draft" | "active" | "archived" =>
-  r.details?.active ? "active" : r.details?.history || r.details?.status === "archived" ? "archived" : "draft";
+export const statusOf = (r: Pick<Row, "details">): "draft" | "active" | "archived" | "scheduled" =>
+  r.details?.active ? "active" : r.details?.scheduled ? "scheduled" : r.details?.history || r.details?.status === "archived" ? "archived" : "draft";
 
 export function plannedDates(d: CategoryDetails | null) {
   if (!d?.startsOn || !d?.endsOn) return "[datas]";
@@ -244,6 +245,63 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
   return id!;
 }
 
+/**
+ * EN: "Ver e confirmar" of a Saldos collection: every piece as the site will sell it (price, %, final price), what stops
+ *     it from appearing, and whether it was already confirmed.
+ * PT: «Ver e confirmar» de uma colecção Saldos: cada peça como o site a vai vender (preço, %, preço final), o que a
+ *     impede de aparecer e se já foi confirmada.
+ */
+export async function saleReview(id: string) {
+  const { row, pieceIds } = await getCollectionForEdit(id);
+  const d = row.details ?? {};
+  if (d.collectionType !== "sale") throw new AppError("NOT_FOUND", "Só para colecções Saldos.", 404);
+  const db = await getDb();
+  const rows = pieceIds.length
+    ? await db.query.products.findMany({ where: inArray(products.id, pieceIds), with: { variants: { orderBy: (v, o) => [o.asc(v.position)] }, images: { orderBy: (i, o) => [o.asc(i.position)] } } })
+    : [];
+  const lineOf = new Map((await collectionPieces(pieceIds)).map((p) => [p.id, p]));
+  const pieces = rows
+    .map((p) => {
+      const percent = d.saleItems?.[p.id] ?? 0;
+      const stock = p.variants.reduce((n, v) => n + v.stock, 0);
+      const warnings = [
+        p.status === "draft" ? "No armazém: não aparece" : p.status === "archived" ? "Arquivada: não aparece" : null,
+        p.images.length ? null : "Sem fotografia: não aparece",
+        stock ? null : "Sem stock",
+        percent ? null : "Sem desconto",
+      ].filter((w): w is string => !!w);
+      const info = lineOf.get(p.id);
+      return { id: p.id, code: p.code, brand: p.model ?? p.name.pt, type: info?.type ?? "—", line: info?.line ?? "", sizes: [...new Set(p.variants.map((v) => v.size))].join(" · "), price: p.price, percent, salePrice: percent ? salePriceOf(p.price, percent) : p.price, image: p.images[0]?.url ?? null, warnings, confirmed: !!percent && d.confirmed?.[p.id] === percent };
+    })
+    .sort((a, b) => a.salePrice - b.salePrice || a.code.localeCompare(b.code));
+  return { id: row.id, slug: row.slug, name: row.name.pt, dates: plannedDates(d), status: statusOf(row), pieces };
+}
+
+/** EN: Confirms pieces of Saldos (or takes the confirmation back). PT: Confirma peças dos Saldos (ou volta atrás). */
+export async function confirmSalePieces(staff: StaffContext, id: string, ids: string[], on: boolean) {
+  const db = await getDb();
+  const [row] = await db.select().from(categories).where(eq(categories.id, id));
+  if (!row || row.details?.collectionType !== "sale") throw new AppError("NOT_FOUND", "Colecção não encontrada.", 404);
+  const confirmed = { ...(row.details.confirmed ?? {}) };
+  for (const x of ids) {
+    const percent = row.details.saleItems?.[x];
+    if (on && percent) confirmed[x] = percent;
+    else delete confirmed[x];
+  }
+  await db.update(categories).set({ details: { ...row.details, confirmed }, updatedAt: new Date() }).where(eq(categories.id, id));
+  await audit({ actor: actor(staff), action: on ? "Peças dos saldos confirmadas" : "Confirmação de peças retirada", detail: `${row.name.pt} · ${ids.length}` });
+}
+
+/** EN: Takes a piece out of Saldos: its discount goes too. PT: Tira uma peça dos Saldos: o desconto também sai. */
+export async function removeSalePiece(staff: StaffContext, id: string, productId: string) {
+  await setCollectionPieces(staff, id, [], [productId]);
+  const db = await getDb();
+  const [row] = await db.select().from(categories).where(eq(categories.id, id));
+  if (!row?.details) return;
+  const without = (m?: Record<string, number>) => Object.fromEntries(Object.entries(m ?? {}).filter(([k]) => k !== productId));
+  await db.update(categories).set({ details: { ...row.details, saleItems: without(row.details.saleItems), confirmed: without(row.details.confirmed) }, updatedAt: new Date() }).where(eq(categories.id, id));
+}
+
 /** EN: Pieces in and out of a collection. PT: Peças a entrar e a sair de uma colecção. */
 export async function setCollectionPieces(staff: StaffContext, id: string, add: string[], remove: string[]) {
   const db = await getDb();
@@ -333,7 +391,7 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
     for (const other of rows.filter((r) => r.id !== id && isSeasonalTree(r, rows) && !r.parentId && r.details?.active)) {
       await db
         .update(categories)
-        .set({ details: { ...(other.details ?? {}), active: false, status: "archived" }, updatedAt: new Date() })
+        .set({ details: { ...(other.details ?? {}), active: false, endsAlone: false, status: "archived" }, updatedAt: new Date() })
         .where(eq(categories.id, other.id));
       replaced = other.name.pt;
       replacedIds.push(other.id);
@@ -341,7 +399,7 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
   }
   await db
     .update(categories)
-    .set({ details: { ...(row.details ?? {}), active: status === "active", status, activatedAt: status === "active" ? new Date().toISOString() : row.details?.activatedAt }, updatedAt: new Date() })
+    .set({ details: { ...(row.details ?? {}), scheduled: false, endsAlone: false, active: status === "active", status, activatedAt: status === "active" ? new Date().toISOString() : row.details?.activatedAt }, updatedAt: new Date() })
     .where(eq(categories.id, id));
 
   // EN: The shop follows the collection change. PT: A loja acompanha a mudança de colecção.
@@ -364,6 +422,24 @@ export async function setCollectionStatus(staff: StaffContext, id: string, statu
     detail: `${row.name.pt}${replaced ? ` · substitui ${replaced}` : ""}${sent ? ` · ${sent} peças para o armazém` : ""}${published ? ` · ${published} peças na loja` : ""}`,
   });
   return { sent, published };
+}
+
+/**
+ * EN: Schedules a collection for its planned start date (see collectionSchedule.ts), or takes it off the schedule.
+ * PT: Agenda uma colecção para a data de início planeada (ver collectionSchedule.ts), ou tira-a da agenda.
+ */
+export async function scheduleCollection(staff: StaffContext, id: string, on: boolean) {
+  const db = await getDb();
+  const rows = await db.select().from(categories);
+  const row = rows.find((r) => r.id === id);
+  if (!row || row.parentId || !isSeasonalTree(row, rows) || row.details?.history || row.details?.collectionType === "special") throw new AppError("NOT_FOUND", "Colecção não encontrada.", 404);
+  const d = row.details ?? {};
+  if (on && (!d.startsOn || d.startsOn <= toMaputo(new Date()).date)) throw new AppError("VALIDATION_ERROR", "Para agendar, a data de início tem de ser depois de hoje.", 400);
+  await db
+    .update(categories)
+    .set({ details: { ...d, scheduled: on, endsAlone: false, active: false, status: "draft" }, updatedAt: new Date() })
+    .where(eq(categories.id, id));
+  await audit({ actor: actor(staff), action: on ? "Colecção agendada" : "Agendamento retirado", detail: `${row.name.pt}${on ? ` · entra a ${d.startsOn}` : ""}` });
 }
 
 /** EN: "Importar Excel + capas" of old collections. PT: Importar colecções antigas (Excel + ZIP de capas). */

@@ -6,11 +6,16 @@
  *       npm run transfer:export
  *     Only the pieces of the owner's Word "Stock Total" (owner 2026-12-14: "os produtos têm de ser os do Word"):
  *       npm run transfer:export -- --word "D:\\…\\Stock Total.docx"
+ *     Only the edited ones (the yellow rows of the Word are still to be edited; owner 2026-12-29):
+ *       npm run transfer:export -- --word "D:\\…\\Stock Total.docx" --editadas
+ *     A Saldos collection planned for later goes scheduled, so its prices never start with the import.
  *     File format: first line = header length in bytes; then the header (JSON); then the photos one after the other.
  * PT: Junta o site deste computador (catálogo, fotos, conteúdo, definições e clientes importadas) num ficheiro para o
  *     site online: Gestão → Definições → "Trazer os dados do computador". Os dados de teste ficam cá: encomendas,
  *     reservas, provas, campanhas de teste, equipa, clientes de demonstração, pagamentos e contadores. Correr com o
- *     servidor local parado. Com `--word "<Stock Total.docx>"` só vão as peças que estão no Word.
+ *     servidor local parado. Com `--word "<Stock Total.docx>"` só vão as peças que estão no Word;
+ *     com `--editadas`, só as que já têm fotografia editada (sem as linhas amarelas). Uns Saldos com data futura vão
+ *     agendados: os preços nunca começam com a importação.
  */
 import { createWriteStream } from "node:fs";
 import { createRequire } from "node:module";
@@ -31,7 +36,7 @@ require.cache[require.resolve("server-only")] = { exports: {} } as NodeJS.Module
 //     segredos nunca viajam no ficheiro).
 const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*|auth\.social)$/;
 
-type Details = Record<string, unknown> & { parts?: { ids?: string[] }[]; saleItems?: Record<string, number>; listing?: { featured?: string[] } };
+type Details = Record<string, unknown> & { parts?: { ids?: string[] }[]; saleItems?: Record<string, number>; confirmed?: Record<string, number>; listing?: { featured?: string[] } };
 
 /** EN: Product ids inside category details → product codes. PT: Ids das peças nos detalhes da categoria → códigos. */
 function piecesByCode(details: unknown, codeOf: Map<string, string>) {
@@ -40,6 +45,13 @@ function piecesByCode(details: unknown, codeOf: Map<string, string>) {
   const codes = (ids: string[] = []) => ids.map((id) => codeOf.get(id)).filter((x): x is string => !!x);
   if (d.parts) d.parts = d.parts.map((p) => ({ ...p, ids: codes(p.ids) }));
   if (d.saleItems) d.saleItems = Object.fromEntries(Object.entries(d.saleItems).flatMap(([id, n]) => (codeOf.get(id) ? [[codeOf.get(id)!, n]] : [])));
+  if (d.confirmed) d.confirmed = Object.fromEntries(Object.entries(d.confirmed).flatMap(([id, n]) => (codeOf.get(id) ? [[codeOf.get(id)!, n]] : [])));
+  const today = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); // EN: Maputo. PT: Maputo.
+  if (d.collectionType === "sale" && d.active && typeof d.startsOn === "string" && d.startsOn > today) {
+    d.active = false;
+    d.scheduled = true;
+    d.status = "draft";
+  }
   if (d.listing?.featured) d.listing = { ...d.listing, featured: codes(d.listing.featured) };
   return d;
 }
@@ -63,7 +75,8 @@ async function main() {
     const docx = process.argv[wordAt + 1];
     if (!docx) throw new Error("--word needs the path of the Word file / --word precisa do caminho do Word");
     const { readStockTotal, wordProductCodes } = await import("../src/server/import/stock");
-    onlyCodes = new Set(await wordProductCodes(readStockTotal(await readFile(docx))));
+    const lines = readStockTotal(await readFile(docx));
+    onlyCodes = new Set(await wordProductCodes(process.argv.includes("--editadas") ? lines.filter((l) => !l.yellow) : lines));
     if (!onlyCodes.size) throw new Error("No product of this Word exists here / Nenhum produto deste Word existe cá");
   }
   const prods = (await db.select().from(s.products)).filter((p) => p.status !== "archived" && (!onlyCodes || onlyCodes.has(p.code)));

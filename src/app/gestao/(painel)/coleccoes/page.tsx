@@ -22,7 +22,7 @@ const CAMP_STATE = {
   ended: { label: "Terminada", tone: undefined },
 } as const;
 
-const STATE = { active: { label: "Activa", tone: "ok" }, draft: { label: "Rascunho", tone: undefined }, archived: { label: "Arquivada", tone: undefined } } as const;
+const STATE = { active: { label: "Activa", tone: "ok" }, scheduled: { label: "Agendada", tone: "warn" }, draft: { label: "Rascunho", tone: undefined }, archived: { label: "Arquivada", tone: undefined } } as const;
 
 /**
  * EN: "Gestão · Colecções" of design V3-G-Coleccoes: collections, special editions and campaigns; the archive of old

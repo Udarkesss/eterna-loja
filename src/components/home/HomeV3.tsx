@@ -8,7 +8,7 @@ import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
 import type { CardPrice, Locale, OccasionTileDTO, ProductDTO, StoreDTO } from "@/types";
-import { AccessoriesTabs, Carousel, MoreOccasions, VideoBand, type AccessoryTab } from "./HomeInteractive";
+import { AccessoriesTabs, MoreOccasions, NewArrivals, VideoBand, type AccessoryTab, type ArrivalTab, type Clip } from "./HomeInteractive";
 import styles from "./HomeV3.module.css";
 import type { ContactsView, SocialLink } from "@/data/contacts";
 import { SocialIcon } from "@/components/ui/SocialIcon";
@@ -102,39 +102,40 @@ export function Ocasioes({
 }
 
 // ── Acabadas de chegar ────────────────────────────────────────────────
+/**
+ * EN: The newest pieces in three tabs (Roupas = Festa + Executiva, Noivas = Eterna Bridal, Acessórios); an empty tab is left out.
+ *     "Ver tudo" opens the tab's own page, newest first (Roupas keeps the link set in the back-office).
+ * PT: As peças mais recentes em três separadores (Roupas = Festa + Executiva, Noivas = Eterna Bridal, Acessórios); um separador sem
+ *     peças não aparece. «Ver tudo» abre a página do separador, das mais recentes (Roupas fica com a ligação da gestão).
+ */
 export function Novidades({
   data,
-  products,
+  clothes,
+  accessories,
+  bridal,
   showPrice,
   locale,
 }: {
   data: { title: string; subtitle: string; linkLabel: string; href: string };
-  products: ProductDTO[];
+  clothes: ProductDTO[];
+  accessories: ProductDTO[];
+  bridal: ProductDTO[];
   showPrice: CardPrice;
   locale: Locale;
 }) {
-  if (!products.length) return null;
-  return (
-    <section className={`page-x ${styles.novidades}`}>
-      <Carousel
-        head={
-          <div className={styles.novidadesTitles}>
-            <h3 className={styles.subtitle}>{data.title}</h3>
-            <span className={styles.small}>{data.subtitle}</span>
-            <Link href={resolveHref(data.href, locale)} className={styles.ulink}>
-              {data.linkLabel}
-            </Link>
-          </div>
-        }
-      >
-        {products.map((p) => (
-          <div key={p.id} className={styles.slideCard}>
-            <ProductCard product={p} locale={locale} showPrice={showPrice} sizes="232px" swipe={false} />
-          </div>
-        ))}
-      </Carousel>
-    </section>
-  );
+  const h = getDictionary(locale).home;
+  const tabs: ArrivalTab[] = [
+    { key: "roupas", label: h.arrivalsClothes, href: resolveHref(data.href, locale), products: clothes },
+    { key: "noivas", label: h.arrivalsBridal, href: resolveHref("category:noivas?sort=newest", locale), products: bridal },
+    { key: "acessorios", label: h.arrivalsAccessories, href: resolveHref("category:acessorios?sort=newest", locale), products: accessories },
+  ]
+    .filter((t) => t.products.length)
+    .map(({ products, ...t }) => ({
+      ...t,
+      cards: products.map((p) => <ProductCard key={p.id} product={p} locale={locale} showPrice={showPrice} sizes="(min-width: 768px) 248px, 62vw" swipe={false} />),
+    }));
+  if (!tabs.length) return null;
+  return <NewArrivals title={data.title} subtitle={data.subtitle} tabs={tabs} />;
 }
 
 // ── Noivas ────────────────────────────────────────────────────────────
@@ -143,6 +144,7 @@ interface BridalData {
   videoPhone?: string;
   poster: string;
   videoLabel: string;
+  clips?: Clip[];
   pill: string;
   title: string;
   body: string;
@@ -156,7 +158,7 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
   const dict = getDictionary(locale);
   return (
     <section id="noivas">
-      <VideoBand src={data.video} srcPhone={data.videoPhone} poster={data.poster} label={data.videoLabel} pill={data.pill} />
+      <VideoBand src={data.video} srcPhone={data.videoPhone} poster={data.poster} label={data.videoLabel} pill={data.pill} more={data.clips} />
       <div data-theme="bridal" className={`page-x ${styles.bridal}`}>
         <div className={styles.bridalHead}>
           <Image src="/images/brand/eterna-bridal-logo.svg" alt="Eterna Bridal" width={160} height={60} unoptimized className={styles.bridalLogo} />
