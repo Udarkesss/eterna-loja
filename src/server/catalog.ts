@@ -329,8 +329,9 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
 /**
  * EN: Shop lists, from the catalog cache. Checkout and the gestão use listProductsLive (always the database).
  * PT: Listas da loja, da cache do catálogo. O checkout e a gestão usam listProductsLive (sempre a base).
+ * EN: Change the number in the key when the list rules change. PT: Mudar o número da chave quando mudam as regras.
  */
-const storedProducts = unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
+const storedProducts = unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products-2"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
 export const listProducts = cache(async (filter: ProductFilter, locale: Locale) => {
   // EN: A staff preview never reads or fills the customers' cache. PT: A pré-visualização nunca lê nem enche a cache das clientes.
   const preview = await currentPreview();
@@ -365,6 +366,14 @@ export async function listProductsLive(filter: ProductFilter, locale: Locale, pr
     const roots = rows.filter((r) => filter.anyCategory!.includes(r.slug));
     if (!roots.length) return [];
     conditions.push(inCategories(roots.flatMap((r) => withDescendants(r.id, rows))));
+  }
+  // EN: Clothing pages and the Roupas tab show clothes only: the old site also linked some handbags to Executiva; they
+  //     stay in Acessórios (owner 2026-12-30). PT: As páginas de roupa e o separador Roupas só mostram roupa: o site
+  //     antigo ligava algumas carteiras também à Executiva; ficam só em Acessórios (dona 30-12-2026).
+  if ([filter.category, ...(filter.anyCategory ?? [])].some((slug) => slug === "roupa-de-festa" || slug === "roupa-executiva")) {
+    const accessories = rows.find((r) => r.slug === "acessorios");
+    const ids = accessories ? withDescendants(accessories.id, rows) : [];
+    if (ids.length) conditions.push(or(isNull(products.typeId), notInArray(products.typeId, ids))!);
   }
   if (filter.fitting) conditions.push(eq(products.fitting, true));
   if (filter.types?.length) {
