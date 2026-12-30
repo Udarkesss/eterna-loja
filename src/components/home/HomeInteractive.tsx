@@ -333,15 +333,15 @@ export interface ArrivalTab {
  *     - Tabs: the list is drawn twice; the dark copy on top is clipped to the chosen tab, and the clip slides, so the
  *       pill and its text colour change as one (no two states overlapping). Arrow keys move between tabs.
  *     - Changing tab: the rail goes back to the start and the new cards come in with a short stagger.
- *     - Rail: the browser's own scroll and snap (touch and trackpad feel native); a hairline shows where you are;
- *       the arrows (mouse screens) dim at the ends.
+ *     - Rail: the browser's own scroll and snap (touch and trackpad feel native). With a mouse, round arrows sit over
+ *       the photos at each side and go away at the ends; phones and tablets get a hairline showing where you are.
  * PT: «Acabadas de chegar»: separadores (Roupas, Noivas, Acessórios) sobre uma fila com deslizar nativo.
  *     - Separadores: a lista é desenhada duas vezes; a cópia escura por cima fica recortada no separador escolhido e
  *       o recorte desliza, por isso a pastilha e a cor do texto mudam juntas (sem dois estados sobrepostos). As setas
  *       do teclado passam de um separador para outro.
  *     - Ao trocar: a fila volta ao início e os cartões novos entram em escada curta.
- *     - Fila: o deslizar e o encaixe do próprio browser (toque e trackpad naturais); um filete mostra onde se está;
- *       as setas (ecrãs com rato) esbatem-se nas pontas.
+ *     - Fila: o deslizar e o encaixe do próprio browser (toque e trackpad naturais). Com rato, setas redondas sobre as
+ *       fotos, de cada lado, que saem nas pontas; telemóveis e tablets têm um filete que mostra onde se está.
  */
 export function NewArrivals({ title, subtitle, tabs }: { title: string; subtitle: string; tabs: ArrivalTab[] }) {
   const { dict } = useI18n();
@@ -399,6 +399,14 @@ export function NewArrivals({ title, subtitle, tabs }: { title: string; subtitle
   const move = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: "smooth" });
   const tab = tabs[current];
 
+  // EN: Beside the tabs on a computer, under the rail on phones and tablets (CSS shows one of the two).
+  // PT: Ao lado dos separadores no computador, por baixo da fila em telemóveis e tablets (o CSS mostra uma das duas).
+  const seeAll = (
+    <Link href={tab.href} className={styles.ulink}>
+      {dict.home.arrivalsSeeAll.replace("{name}", tab.label.toLowerCase())}
+    </Link>
+  );
+
   const tabList = (live: boolean) =>
     tabs.map((t, i) => (
       <button
@@ -424,6 +432,7 @@ export function NewArrivals({ title, subtitle, tabs }: { title: string; subtitle
           <h2 className={styles.title44}>{title}</h2>
           <p className={styles.small}>{subtitle}</p>
         </div>
+        <span className={styles.arrSeeAll}>{seeAll}</span>
         {tabs.length > 1 && (
           <div className={styles.arrTabsWrap}>
             <div
@@ -448,38 +457,36 @@ export function NewArrivals({ title, subtitle, tabs }: { title: string; subtitle
         )}
       </div>
 
-      <div
-        id="arrivals-panel"
-        role="tabpanel"
-        aria-labelledby={`arrivals-tab-${tab.key}`}
-        key={tab.key}
-        ref={track}
-        className={styles.arrTrack}
-        data-switched={switched ? "" : undefined}
-        onScroll={onScroll}
-      >
-        {tab.cards.map((card, i) => (
-          <div key={i} className={styles.arrCard} style={{ "--i": Math.min(i, 6) } as CSSProperties}>
-            {card}
-          </div>
-        ))}
+      <div className={styles.arrRail}>
+        <div
+          id="arrivals-panel"
+          role="tabpanel"
+          aria-labelledby={`arrivals-tab-${tab.key}`}
+          key={tab.key}
+          ref={track}
+          className={styles.arrTrack}
+          data-switched={switched ? "" : undefined}
+          onScroll={onScroll}
+        >
+          {tab.cards.map((card, i) => (
+            <div key={i} className={styles.arrCard} style={{ "--i": Math.min(i, 6) } as CSSProperties}>
+              {card}
+            </div>
+          ))}
+        </div>
+        <button type="button" className={styles.arrRound} aria-label={dict.home.previous} disabled={edges.start} onClick={() => move(-1)}>
+          <Icon name="chevronLeft" size={18} />
+        </button>
+        <button type="button" className={styles.arrRound} aria-label={dict.home.next} disabled={edges.end} onClick={() => move(1)}>
+          <Icon name="chevronRight" size={18} />
+        </button>
       </div>
 
       <div className={styles.arrFoot}>
         <span className={styles.arrBar} aria-hidden="true">
           <span ref={thumb} className={styles.arrThumb} />
         </span>
-        <Link href={tab.href} className={styles.ulink}>
-          {dict.home.arrivalsSeeAll.replace("{name}", tab.label.toLowerCase())}
-        </Link>
-        <div className={styles.arrArrows}>
-          <button type="button" className={styles.arrRound} aria-label={dict.home.previous} disabled={edges.start} onClick={() => move(-1)}>
-            <Icon name="chevronLeft" size={18} />
-          </button>
-          <button type="button" className={styles.arrRound} aria-label={dict.home.next} disabled={edges.end} onClick={() => move(1)}>
-            <Icon name="chevronRight" size={18} />
-          </button>
-        </div>
+        {seeAll}
       </div>
     </section>
   );

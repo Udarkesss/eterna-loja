@@ -859,7 +859,7 @@
    PT: O cartão inteiro (foto 3:5 + código, cor e tamanho, ~184px) cabe abaixo do cabeçalho em janelas baixas de
        portátil; 232px como no design nos ecrãs mais altos. */
 .arrCard {
-  width: min(232px, max(170px, calc((100svh - var(--header-h) - 184px) * 0.6)));
+  width: var(--card-w);
   flex-shrink: 0;
   scroll-snap-align: start;
 }
@@ -901,28 +901,46 @@
   background: var(--ink);
 }
 
-.arrArrows {
-  display: flex;
-  gap: 10px;
+/* EN: Round arrows over the photos (their middle: the photo is 3:5), gone at the ends of the rail.
+   PT: Setas redondas sobre as fotos (a meio: a foto é 3:5), que saem nas pontas da fila. */
+.arrRail {
+  --card-w: min(232px, max(170px, calc((100svh - var(--nav-h) - 184px) * 0.6)));
+  position: relative;
 }
 
 .arrRound {
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--card-w) * 5 / 6 - 18px);
+  left: -18px;
+  width: 36px;
+  height: 36px;
+  border: 0;
   border-radius: var(--radius-full);
-  background: transparent;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+
+/* EN: Easier to hit than it looks. PT: Mais fácil de acertar do que parece. */
+.arrRound::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
+.arrRound + .arrRound {
+  right: -18px;
+  left: auto;
 }
 
 .arrRound:disabled {
-  opacity: 0.35;
-  cursor: default;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .arrRound:active:not(:disabled) {
@@ -931,13 +949,48 @@
 
 @media (hover: hover) and (pointer: fine) {
   .arrRound:hover:not(:disabled) {
-    border-color: var(--ink);
+    background: var(--surface);
   }
 }
 
 /* EN: Touch screens swipe the rail; the arrows are for the mouse. PT: No toque desliza-se a fila; as setas são para o rato. */
 @media (hover: none) {
-  .arrArrows {
+  .arrRound {
+    display: none;
+  }
+}
+
+.arrSeeAll {
+  display: none;
+}
+
+/* EN: Computer (owner 2026-12-30): title, tabs, link and whole cards on one screen, below the space of the menu; no
+       line or arrows under the cards. PT: Computador (dona 30-12-2026): título, separadores, ligação e cartões inteiros
+       num só ecrã, por baixo do espaço do menu; sem linha nem setas por baixo dos cartões. */
+@media (min-width: 1024px) {
+  .arrivals {
+    padding-top: calc(var(--nav-h) + 8px);
+    padding-bottom: 64px;
+  }
+
+  .arrHead {
+    align-items: center;
+    gap: 12px 32px;
+    margin-bottom: 18px;
+  }
+
+  .arrTitles {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 20px;
+    margin-right: auto;
+  }
+
+  .arrSeeAll {
+    display: block;
+  }
+
+  .arrFoot {
     display: none;
   }
 }
@@ -993,7 +1046,7 @@
     margin-top: 20px;
   }
 
-  .arrArrows {
+  .arrRound {
     display: none;
   }
 }
@@ -2727,10 +2780,16 @@
     scroll-margin-top: var(--nav-h);
   }
 
-  .arrivals,
   .darkBand,
   .acc {
     scroll-snap-align: start;
+  }
+
+  /* EN: On the title, not the section: a little taller than a low screen, the section would let the menu cover it.
+     PT: No título e não na secção: um pouco mais alta que um ecrã baixo, a secção deixava o menu tapá-lo. */
+  .arrHead {
+    scroll-snap-align: start;
+    scroll-margin-top: calc(var(--nav-h) + 8px);
   }
 }
 
