@@ -224,6 +224,14 @@
   scroll-margin-top: calc(var(--header-h) - 56px);
 }
 
+/* EN: With the floating header away there is nothing above: a little more air. PT: Com o cabeçalho recolhido não há
+   nada por cima: um pouco mais de ar. */
+@media (min-width: 1024px) {
+  :global(:root):has(:global([data-hero-full])) .section[id] {
+    scroll-margin-top: -24px;
+  }
+}
+
 .sectionHead {
   display: flex;
   justify-content: space-between;
@@ -452,7 +460,7 @@
 /* EN: The header comes down over the hero while the announcement bar shows. PT: O cabeçalho desce com a faixa de avisos. */
 .hero[data-reel] .reelNav,
 .hero[data-reel] .pause {
-  top: calc(var(--reel-top, 24px) + var(--ann-offset, 0px));
+  top: calc(var(--reel-top, 24px) + var(--over-nav, 0px) + var(--ann-offset, 0px));
   transition: top var(--dur-ui) var(--ease-out), opacity 250ms ease;
 }
 
@@ -2719,7 +2727,7 @@
        cabem num só ecrã por baixo do menu; 216px = título, texto e legenda. */
 .pastCover {
   display: flex;
-  width: clamp(200px, calc((var(--screen-h) - 216px) * 0.75), 320px);
+  width: clamp(200px, calc((100svh - var(--nav-h) - 215px) * 0.75), 320px);
   flex-direction: column;
   gap: 4px;
 }

@@ -77,7 +77,8 @@
   /* Layout — EN: design canvas is 1440px wide with 80px margins. PT: canvas de 1440px com margens de 80px. */
   --page-x: clamp(16px, 5.56vw, 80px);
   --section-y: clamp(64px, 6.67vw, 96px);
-  --header-h: 126px; /* EN: sticky header (logo bar + menu + 1px border); FrameSize.tsx keeps it exact. PT: cabeçalho fixo (com a borda); o FrameSize.tsx mantém-no exacto. */
+  --nav-h: 126px; /* EN: real height of the header (logo bar + menu + 1px border); FrameSize.tsx keeps it exact. PT: altura real do cabeçalho (com a borda); o FrameSize.tsx mantém-na exacta. */
+  --header-h: var(--nav-h); /* EN: space it takes from the page; 0 when it floats over the hero (below). PT: espaço que tira à página; 0 quando flutua sobre o topo (abaixo). */
   /* EN: A full screen below the header, 1px more so zoomed screens (125%…) never show a hairline of the next section.
      PT: Um ecrã inteiro abaixo do cabeçalho, mais 1px para ecrãs com zoom (125%…) nunca mostrarem um fio da secção seguinte. */
   --screen-h: calc(100svh - var(--header-h) + 1px);
@@ -88,19 +89,30 @@
 /* EN: Slimmer header on low laptop windows (Header.module.css). PT: Cabeçalho mais fino em janelas baixas de portátil. */
 @media (min-width: 1024px) and (max-height: 820px) {
   :root {
-    --header-h: 102px;
+    --nav-h: 102px;
   }
 }
 
 @media (max-width: 1023px) {
   :root {
-    --header-h: 77px;
+    --nav-h: 77px;
   }
 }
 
 @media (max-width: 767px) {
   :root {
-    --header-h: 61px;
+    --nav-h: 61px;
+  }
+}
+
+/* EN: Home page on a computer (owner 2026-12-30): the header floats over the opening video and steps aside while
+       scrolling down (Header.module.css, HeaderMotion.tsx), so the full-screen sections use the whole screen.
+   PT: Início no computador (dona 30-12-2026): o cabeçalho flutua sobre o vídeo de abertura e recolhe ao descer, por
+       isso as secções de ecrã inteiro usam o ecrã todo. */
+@media (min-width: 1024px) {
+  :root:has([data-hero-full]) {
+    --header-h: 0px;
+    --over-nav: var(--nav-h);
   }
 }
 

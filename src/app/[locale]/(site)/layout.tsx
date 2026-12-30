@@ -5,6 +5,7 @@ import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { BrandScrollbar } from "@/components/layout/Effects";
 import { FrameSize } from "@/components/layout/FrameSize";
 import { Header } from "@/components/layout/Header";
+import { HeaderMotion } from "@/components/layout/HeaderMotion";
 import { PreviewBar } from "@/components/layout/PreviewBar";
 import { resolveLocale } from "@/i18n/params";
 import { assistantSettings } from "@/server/assistant/engine";
@@ -28,6 +29,7 @@ export default async function SiteLayout({ children, params }: { children: React
       <AnnouncementBar locale={locale} />
       <Header locale={locale} />
       <FrameSize />
+      <HeaderMotion />
       <main id="main">{children}</main>
       <PreviewBar />
       <QuickCart />

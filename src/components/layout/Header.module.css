@@ -115,3 +115,60 @@
     min-height: 40px;
   }
 }
+
+/* EN: Home page on a computer: over the opening video the header is see-through with light text (a soft shade keeps it
+       readable); past the video it is cream again. It slides away when scrolling down and comes back when scrolling up
+       (HeaderMotion.tsx sets data-solid / data-away).
+   PT: Início no computador: sobre o vídeo de abertura o cabeçalho é transparente com letras claras (uma sombra leve
+       mantém a leitura); passado o vídeo volta ao creme. Recolhe ao descer e regressa ao subir. */
+@media (min-width: 1024px) {
+  :global(:root):has(:global([data-hero-full])) .header {
+    margin-bottom: calc(-1 * var(--nav-h));
+    transition:
+      top var(--dur-ui) var(--ease-out),
+      transform var(--dur-ui) var(--ease-out),
+      background-color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
+  }
+
+  :global(:root):has(:global([data-hero-full])) .header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -28px;
+    z-index: -1;
+    background: linear-gradient(rgba(23, 19, 17, 0.6), rgba(23, 19, 17, 0.34) 60%, rgba(23, 19, 17, 0));
+    pointer-events: none;
+    transition: opacity var(--dur-fast) ease;
+  }
+
+  :global(:root):has(:global([data-hero-full])) .header[data-solid]::before {
+    opacity: 0;
+  }
+
+  :global(:root):has(:global([data-hero-full])) .header:not([data-solid]) {
+    --ink: #fff;
+    --ink-muted: rgba(255, 255, 255, 0.82);
+    --accent-ink: #f0d9ae;
+    --line: rgba(255, 255, 255, 0.22);
+    --contrast: #fff;
+    --on-contrast: #2b2320;
+    --focus: #fff;
+    color: #fff;
+    background-color: transparent;
+  }
+
+  :global(:root):has(:global([data-hero-full])) .header:not([data-solid]) .logo {
+    filter: brightness(0) invert(1);
+  }
+
+  /* EN: Never away while the keyboard is in it. PT: Nunca recolhido com o teclado lá dentro. */
+  :global(:root):has(:global([data-hero-full])) .header[data-away]:not(:has(:focus-visible)) {
+    transform: translateY(-100%);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  :global(:root):has(:global([data-hero-full])) .header {
+    transition: none;
+  }
+}

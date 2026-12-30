@@ -186,7 +186,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <Parallax enabled={hero?.parallax ?? true} intensity={hero?.parallaxIntensity ?? 0.25} />
       <ScrollEffects progress={hero?.progress !== false} reveal={hero?.reveal !== false} />
       {sections.filter((s) => s.key in render).map((s, i) => (
-        <div key={s.key} data-reveal={i > 0 ? "" : undefined}>
+        <div key={s.key} data-reveal={i > 0 ? "" : undefined} data-hero-full={i === 0 && s.key === "hero" ? "" : undefined}>
           {render[s.key]?.(s.data)}
         </div>
       ))}
