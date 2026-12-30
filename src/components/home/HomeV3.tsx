@@ -516,7 +516,7 @@ function PastCovers({ items, locale }: { items: PastCover[]; locale: Locale }) {
   const cover = (x: PastCover, i: number, copy: boolean) => (
     <li key={`${copy ? "b" : "a"}${i}`} className={styles.pastCover} aria-hidden={copy || i >= items.length || undefined}>
       <div className={styles.pastCoverImage}>
-        <Image src={x.imageUrl} alt={copy || i >= items.length ? "" : x.name || dict.pastCoverAlt} fill sizes="(min-width: 768px) 300px, 220px" />
+        <Image src={x.imageUrl} alt={copy || i >= items.length ? "" : x.name || dict.pastCoverAlt} fill sizes="(min-width: 768px) 320px, 200px" />
       </div>
       {x.name && <span className={styles.pastCoverName}>{x.name}</span>}
       {x.period && <span className={styles.small}>{x.period}</span>}
@@ -525,7 +525,6 @@ function PastCovers({ items, locale }: { items: PastCover[]; locale: Locale }) {
   return (
     <div className={styles.pastCovers}>
       <div className={styles.pastCoversHead}>
-        <span className="eyebrow">{dict.pastCoversEyebrow}</span>
         <h3 className={styles.title36}>
           <RichText text={dict.pastCoversTitle} />
         </h3>

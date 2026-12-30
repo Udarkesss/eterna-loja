@@ -2661,7 +2661,7 @@
 .pastCovers {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 28px;
 }
 
 .pastCoversHead {
@@ -2714,9 +2714,12 @@
   animation: none;
 }
 
+/* EN: The title, a whole cover, its name and dates fit one screen under the menu (owner 2026-12-30), so the cover
+       follows the screen height: 216px = title, text and caption. PT: O título, a capa inteira, o nome e as datas
+       cabem num só ecrã por baixo do menu; 216px = título, texto e legenda. */
 .pastCover {
   display: flex;
-  width: 280px;
+  width: clamp(200px, calc((var(--screen-h) - 216px) * 0.75), 320px);
   flex-direction: column;
   gap: 4px;
 }
@@ -2736,14 +2739,14 @@
   margin-top: 10px;
   font-family: var(--font-caps);
   font-size: 13px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
 }
 
 @media (max-width: 767px) {
   .pastCovers {
-    gap: 28px;
+    gap: 24px;
   }
   .pastCover {
     width: 200px;
