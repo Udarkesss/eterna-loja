@@ -1294,12 +1294,12 @@
 }
 
 /* ── Acessórios: índice editorial / editorial index ── */
-/* EN: Photo stage (a little wider than half) and a numbered list; fills the screen below the header like the other
-       half-and-half sections. PT: Palco de fotos (um pouco mais de metade) e uma lista numerada; ocupa o ecrã abaixo
+/* EN: Photo stage (exactly half, in line with Modeladores below) and a numbered list; fills the screen below the header like the other
+       half-and-half sections. PT: Palco de fotos (metade certa, alinhado com os Modeladores em baixo) e uma lista numerada; ocupa o ecrã abaixo
        do cabeçalho como as outras secções de foto + texto. */
 .acc {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: 1fr 1fr;
   min-height: var(--screen-h);
 }
 
@@ -2654,14 +2654,24 @@
   }
 }
 
-/* EN: Past catalogues (owner 2026-12-17): a slow endless strip of covers, edges fading into the page. Constant motion
+/* EN: Covers of past collections (owner 2026-12-30): a slow endless strip, edges fading into the page. Constant motion
        = linear; transform only. Stops on hover (mouse only); reduced motion turns it into a plain horizontal scroll.
-   PT: Catálogos anteriores: faixa lenta e sem fim de capas, com as pontas a desvanecer na página. Movimento constante
+   PT: Capas das colecções antigas: faixa lenta e sem fim, com as pontas a desvanecer na página. Movimento constante
        = linear; só transform. Pára com o rato; com movimento reduzido passa a scroll horizontal. */
-.catalogues {
+.pastCovers {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 40px;
+}
+
+.pastCoversHead {
+  display: flex;
+  max-width: 620px;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 12px;
+  text-align: center;
 }
 
 .marquee {
@@ -2671,18 +2681,19 @@
 }
 
 .marqueeTrack {
+  --gap: 28px;
   display: flex;
   width: max-content;
-  gap: 28px;
+  gap: var(--gap);
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0;
   list-style: none;
-  animation: catalogues linear infinite;
+  animation: pastCovers linear infinite;
 }
 
-@keyframes catalogues {
+@keyframes pastCovers {
   to {
-    transform: translateX(calc(-50% - 14px));
+    transform: translateX(calc(-50% - var(--gap) / 2));
   }
 }
 
@@ -2692,27 +2703,37 @@
   }
 }
 
-.catalogue {
-  width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.marquee[data-still] {
+  overflow-x: auto;
+  mask-image: none;
 }
 
-.catalogueCover {
+.marquee[data-still] .marqueeTrack {
+  margin-inline: auto;
+  padding-inline: var(--page-x);
+  animation: none;
+}
+
+.pastCover {
+  display: flex;
+  width: 280px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pastCoverImage {
   position: relative;
   aspect-ratio: 3 / 4;
   overflow: hidden;
   background: var(--alt);
-  box-shadow: var(--shadow-lift);
 }
 
-.catalogueCover img {
+.pastCoverImage img {
   object-fit: cover;
 }
 
-.catalogueName {
-  margin-top: 8px;
+.pastCoverName {
+  margin-top: 10px;
   font-family: var(--font-caps);
   font-size: 13px;
   letter-spacing: 0.14em;
@@ -2721,16 +2742,14 @@
 }
 
 @media (max-width: 767px) {
-  .catalogue {
-    width: 170px;
+  .pastCovers {
+    gap: 28px;
+  }
+  .pastCover {
+    width: 200px;
   }
   .marqueeTrack {
-    gap: 16px;
-  }
-  @keyframes catalogues {
-    to {
-      transform: translateX(calc(-50% - 8px));
-    }
+    --gap: 14px;
   }
 }
 

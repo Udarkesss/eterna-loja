@@ -4,6 +4,7 @@ import { Acessorios, Contactos, Modeladores, Noivas, Novidades, Ocasioes, Sobre 
 import { Parallax } from "@/components/home/Parallax";
 import { FestiveSection, SaleSection } from "@/components/home/HolidaySections";
 import { SeasonCollection, type SeasonIntro, type SeasonLine } from "@/components/home/SeasonCollection";
+import { PAST_COVERS_KEY, type PastCover } from "@/data/pastCovers";
 import { ScrollEffects } from "@/components/layout/Effects";
 import { SiteFooter } from "@/components/layout/Footer";
 import { resolveLocale } from "@/i18n/params";
@@ -15,8 +16,9 @@ import { contactsView } from "@/server/contacts";
 import { getFraming } from "@/server/framing";
 import { activeSeason } from "@/server/seasons";
 import { siteCampaign } from "@/server/campaigns";
-import { activeCollection, activeCollections, festiveAccessories, findCategory, listProducts, pastCatalogues, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
+import { activeCollection, activeCollections, festiveAccessories, findCategory, listProducts, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
 import { cardPriceVisible, getOccasionTiles, getPageSections, listStores } from "@/server/content";
+import { getSetting } from "@/server/settings";
 
 /**
  * EN: Home page of design V3 (Início 1/2 and 2/2). Sections are drawn in the order and visibility set in
@@ -144,7 +146,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- EN: content editor data. PT: dados do editor.
   const lineData = await seasonLines(((colecao?.lines as any[]) ?? []));
   const pieceCount = (await seasonPieces).length;
-  const catalogues = await pastCatalogues(locale);
+  const pastCovers = await getSetting<PastCover[]>(PAST_COVERS_KEY, []);
   const hero = data("hero") as (HeroV3Data & { parallax?: boolean; parallaxIntensity?: number; progress?: boolean; reveal?: boolean }) | undefined;
   // EN: "Slides" or "Vídeo", chosen in Gestão; slides switched off are left out. PT: Slides desligados ficam de fora.
   const heroView = (d: HeroV3Data & { media?: string; slides?: HeroSlide[]; slidesAuto?: boolean; slidesSeconds?: number }) => {
@@ -172,7 +174,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips), draw: Math.random() }} locale={locale} />,
     acessorios: (d) => <Acessorios data={d} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
-    sobre: (d) => <Sobre data={d} social={contacts.social} catalogues={catalogues} locale={locale} />,
+    sobre: (d) => <Sobre data={d} social={contacts.social} pastCovers={pastCovers} locale={locale} />,
     contactos: (d) => <Contactos data={d} stores={stores} contacts={contacts} locale={locale} />,
   };
   /* eslint-enable @typescript-eslint/no-explicit-any */

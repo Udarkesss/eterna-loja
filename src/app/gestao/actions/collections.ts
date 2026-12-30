@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { PAST_COVERS_MAX, type PastCover } from "@/data/pastCovers";
 import { refreshCatalog } from "@/server/catalogCache";
 import { z } from "zod";
-import { codesFromExcel, confirmSalePieces, groupPieceIds, importHistory, removeSalePiece, saveCollection, scheduleCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
+import { codesFromExcel, confirmSalePieces, groupPieceIds, removeSalePiece, saveCollection, scheduleCollection, setCollectionPieces, setCollectionStatus, type ShopChange } from "@/server/admin/collections";
+import { savePastCovers } from "@/server/admin/pastCovers";
 import { AppError } from "@/server/errors";
 import { requireStaffAction } from "@/server/staff/access";
 import { savePublicUpload } from "@/server/uploads";
@@ -46,7 +48,6 @@ const input = z.object({
   buttonText: z.string().max(60),
   buttonLink: z.string().max(300),
   imageUrl: z.string().max(500).nullable(),
-  history: z.boolean(),
 });
 
 export async function saveCollectionAction(data: z.input<typeof input>): Promise<CollectionActionResult> {
@@ -134,17 +135,17 @@ export async function uploadCoverAction(form: FormData): Promise<CollectionActio
   }
 }
 
-export async function importHistoryAction(form: FormData): Promise<CollectionActionResult> {
+/** EN: Covers of past collections, on their own (no collection involved). PT: Capas das colecções antigas, à parte. */
+export async function savePastCoversAction(list: PastCover[]): Promise<CollectionActionResult> {
   try {
     const staff = await requireStaffAction("products.publish");
-    const excel = form.get("excel");
-    const zip = form.get("zip");
-    if (!(excel instanceof File) || !excel.size) return { ok: false, message: "Escolha o Excel." };
-    const n = await importHistory(staff, Buffer.from(await excel.arrayBuffer()), zip instanceof File && zip.size ? Buffer.from(await zip.arrayBuffer()) : null);
+    const v = z.array(z.object({ id: z.string().min(1).max(60), imageUrl: z.string().regex(/^(\/uploads\/content\/|https:\/\/[a-z0-9.-]+\.public\.blob\.vercel-storage\.com\/)/).max(500), name: z.string().trim().max(60), period: z.string().trim().max(40) })).max(PAST_COVERS_MAX).safeParse(list);
+    if (!v.success) return { ok: false, message: "Verifique as capas." };
+    await savePastCovers(staff, v.data);
     refresh();
-    return { ok: true, message: `${n} ${n === 1 ? "colecção antiga importada" : "colecções antigas importadas"}.` };
+    return { ok: true, message: v.data.length ? "Capas guardadas. Já aparecem no site, em «Sobre nós»." : "Sem capas: a faixa deixa de aparecer no site." };
   } catch (e) {
-    return fail(e, "Não foi possível importar.");
+    return fail(e, "Não foi possível guardar as capas.");
   }
 }
 

@@ -30,11 +30,11 @@ loadEnvConfig(process.cwd());
 const require = createRequire(import.meta.url);
 require.cache[require.resolve("server-only")] = { exports: {} } as NodeJS.Module;
 
-// EN: Settings that belong to this computer, payments, or the Google / Facebook keys (set in the online back-office;
+// EN: Settings that belong to this computer, payments, the covers of past collections (uploaded online), or the Google / Facebook keys (set in the online back-office;
 //     secrets never travel in the file).
-// PT: Definições deste computador, dos pagamentos ou as chaves do Google / Facebook (definem-se na gestão online; os
+// PT: Definições deste computador, dos pagamentos, as capas das colecções antigas (carregadas online) ou as chaves do Google / Facebook (definem-se na gestão online; os
 //     segredos nunca viajam no ficheiro).
-const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*|auth\.social)$/;
+const SKIP_SETTINGS = /^(data\.version|.*\.sequence(\..*)?|payments\..*|auth\.social|site\.pastCovers)$/;
 
 type Details = Record<string, unknown> & { parts?: { ids?: string[] }[]; saleItems?: Record<string, number>; confirmed?: Record<string, number>; listing?: { featured?: string[] } };
 

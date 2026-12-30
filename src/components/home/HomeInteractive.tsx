@@ -589,7 +589,7 @@ export function AccessoriesTabs({ eyebrow, title, tabs, seconds }: { eyebrow: st
               phone={t.imagePhone}
               alt=""
               fill
-              sizes="(min-width: 768px) 55vw, 100vw"
+              sizes="(min-width: 768px) 50vw, 100vw"
               className={`${styles.accImg} ${t.contain ? styles.contain : ""}`}
             />
           </span>

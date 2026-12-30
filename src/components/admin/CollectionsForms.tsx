@@ -7,7 +7,6 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import {
   codesExcelAction,
   groupPiecesAction,
-  importHistoryAction,
   saveCollectionAction,
   setCollectionPiecesAction,
   scheduleCollectionAction,
@@ -33,43 +32,6 @@ function Feedback({ result }: { result: CollectionActionResult | null }) {
     <span role={result.ok ? "status" : "alert"} className={result.ok ? c.ok : c.err}>
       {result.message}
     </span>
-  );
-}
-
-export function ImportHistory() {
-  const excel = useRef<HTMLInputElement>(null);
-  const zip = useRef<HTMLInputElement>(null);
-  const [pending, start] = useTransition();
-  const [res, setRes] = useState<CollectionActionResult | null>(null);
-  const [names, setNames] = useState<{ excel?: string; zip?: string }>({});
-  return (
-    <div className={k.import} id="historico">
-      <input ref={excel} type="file" accept=".xlsx" hidden onChange={(e) => setNames((n) => ({ ...n, excel: e.target.files?.[0]?.name }))} />
-      <input ref={zip} type="file" accept=".zip" hidden onChange={(e) => setNames((n) => ({ ...n, zip: e.target.files?.[0]?.name }))} />
-      <button type="button" className={`${c.btn} ${c.xs}`} onClick={() => excel.current?.click()}>
-        <Icon name="sheet" size={13} />
-        {names.excel ?? "Escolher Excel"}
-      </button>
-      <button type="button" className={`${c.btn} ${c.xs}`} onClick={() => zip.current?.click()}>
-        <Icon name="zip" size={13} />
-        {names.zip ?? "Escolher ZIP das capas"}
-      </button>
-      <button
-        type="button"
-        className={`${c.btnPrimary} ${c.xs}`}
-        disabled={pending || !names.excel}
-        onClick={() => {
-          const form = new FormData();
-          if (excel.current?.files?.[0]) form.set("excel", excel.current.files[0]);
-          if (zip.current?.files?.[0]) form.set("zip", zip.current.files[0]);
-          start(async () => setRes(await importHistoryAction(form)));
-        }}
-      >
-        <Icon name="upload" size={13} />
-        Importar
-      </button>
-      <Feedback result={res} />
-    </div>
   );
 }
 
@@ -102,7 +64,6 @@ export interface CollectionFormData {
   buttonText: string;
   buttonLink: string;
   imageUrl: string | null;
-  history: boolean;
   toWarehouse: boolean; // EN: when the schedule changes the collection. PT: quando a agenda muda a colecção.
   status: "draft" | "active" | "archived" | "scheduled";
 }
@@ -227,7 +188,6 @@ export function CollectionEditor(props: {
         buttonText: d.buttonText,
         buttonLink: d.buttonLink,
         imageUrl: d.imageUrl,
-        history: d.history,
       });
       if (r.ok && r.id) {
         const add = [...inSet].filter((x) => !original.has(x));
@@ -293,7 +253,7 @@ export function CollectionEditor(props: {
           <Feedback result={res} />
         </span>
         <span className={`${c.row} ${mob.mfix}`}>
-          {d.id && d.slug && !d.history && (
+          {d.id && d.slug && (
             <>
               {sale && (
                 <Link href={`/gestao/coleccoes/${d.id}/previa`} className={`${c.btn} ${c.sm}`}>
@@ -312,7 +272,7 @@ export function CollectionEditor(props: {
             Guardar
           </button>
           {/* EN: Phone (V3-M-G-Colecao-Editar): "Guardar · Activar colecção". PT: Telemóvel: também activar aqui. */}
-          {d.id && !d.history && d.status !== "active" && (
+          {d.id && d.status !== "active" && (
             <button type="button" className={`${c.btn} ${c.sm} ${mob.mOnly}`} onClick={() => setConfirm(true)}>
               Activar {special ? "edição" : "colecção"}
             </button>
@@ -326,7 +286,6 @@ export function CollectionEditor(props: {
               <h2>Informação</h2>
             </div>
             <div className={k.body}>
-              {!d.history && (
                 <div className={c.seg} role="group" aria-label="Tipo">
                   <button type="button" aria-pressed={d.collectionType === "seasonal"} onClick={() => set({ collectionType: "seasonal" })}>
                     Colecção sazonal
@@ -342,7 +301,6 @@ export function CollectionEditor(props: {
                   </button>
                   <Link href="/gestao/campanhas/nova">Campanha de preços</Link>
                 </div>
-              )}
               {/* EN: Natal & Réveillon and Saldos have no number («Colecção II»). PT: Natal & Réveillon e Saldos não têm número. */}
               <div className={festive || sale ? c.half : k.three}>
                 <label className={c.field}>
@@ -387,7 +345,6 @@ export function CollectionEditor(props: {
                   <input type="date" className={`${c.input} ${c.num}`} value={d.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />
                 </label>
               </div>
-              {!d.history && (
                 <>
                   <label className={c.field}>
                     <span className={c.lbl}>{festive || sale ? "Texto da secção" : "Texto curto"}</span>
@@ -426,7 +383,6 @@ export function CollectionEditor(props: {
                     </div>
                   )}
                 </>
-              )}
             </div>
           </section>
 
@@ -454,9 +410,9 @@ export function CollectionEditor(props: {
                 }}
               />
               <div className={c.field} style={{ maxWidth: 640 }}>
-                <span className={c.lbl}>{d.history ? "Capa · 3:4" : "Capa horizontal · 16:9"}</span>
+                <span className={c.lbl}>Capa horizontal · 16:9</span>
                 <div style={{ position: "relative" }}>
-                  <button type="button" className={d.history ? k.coverTall : k.cover} onClick={() => cover.current?.click()}>
+                  <button type="button" className={k.cover} onClick={() => cover.current?.click()}>
                     {d.imageUrl ? (
                       <Image src={d.imageUrl} alt="" fill sizes="640px" style={{ objectFit: "cover", objectPosition: "center 40%" }} />
                     ) : (
@@ -468,16 +424,14 @@ export function CollectionEditor(props: {
                   </button>
                   {d.imageUrl && (
                     <span style={{ position: "absolute", right: 10, bottom: 10 }}>
-                      <FrameButton url={d.imageUrl} kind={d.history ? "photo" : "cover"} title={`capa ${d.history ? "do arquivo" : "horizontal"}`} />
+                      <FrameButton url={d.imageUrl} kind="cover" title="capa horizontal" />
                     </span>
                   )}
                 </div>
                 <div className={c.note}>
                   <Icon name="info" size={16} />
                   <span className={c.xsMuted} style={{ color: "var(--ink)" }}>
-                    {d.history
-                      ? "Capa do arquivo: 3:4 · JPG ou WebP · até 2 MB."
-                      : festive
+                    {festive
                         ? "Topo da página da colecção, e foto da noite que não tiver a sua: 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
                         : sale
                           ? "Topo da página da colecção (as capas da página inicial escolhem-se em «Capas das linhas»): 16:9 · mínimo 2400 × 1350 px · JPG ou WebP · até 2 MB."
@@ -635,7 +589,6 @@ export function CollectionEditor(props: {
             </section>
           )}
 
-          {!d.history && (
             <section className={d3.panel} id="pecas-coleccao">
               <div className={d3.panelHead}>
                 <h2>Peças da colecção</h2>
@@ -852,7 +805,6 @@ export function CollectionEditor(props: {
                 {!linePieces.length && <span className={c.xsMuted}>{photo ? `Nenhuma peça ${photo} foto aqui.` : "Ainda sem peças aqui. Use os botões acima."}</span>}
               </div>
             </section>
-          )}
         </div>
 
         <div className={k.stack}>
@@ -862,16 +814,16 @@ export function CollectionEditor(props: {
             </div>
             <div className={k.body}>
               <span className={c.st} data-tone={d.status === "active" ? "ok" : d.status === "scheduled" ? "warn" : undefined} style={{ alignSelf: "flex-start" }}>
-                {d.status === "active" ? "Activa" : d.status === "scheduled" ? `Agendada · entra a ${ptDate(props.data.startsOn)}` : d.status === "archived" ? (d.history ? "Arquivada · histórico" : "Arquivada") : "Rascunho"}
+                {d.status === "active" ? "Activa" : d.status === "scheduled" ? `Agendada · entra a ${ptDate(props.data.startsOn)}` : d.status === "archived" ? "Arquivada" : "Rascunho"}
               </span>
-              {!d.history && d.id && !special && <span className={c.small} style={{ color: "var(--muted)" }}>{props.activeName ? `Colecção activa agora: ${props.activeName}.` : "Nenhuma colecção activa."}</span>}
-              {d.id && !d.history && d.status !== "active" && (
+              {d.id && !special && <span className={c.small} style={{ color: "var(--muted)" }}>{props.activeName ? `Colecção activa agora: ${props.activeName}.` : "Nenhuma colecção activa."}</span>}
+              {d.id && d.status !== "active" && (
                 <button type="button" className={`${c.btnPrimary} ${c.sm} ${c.full}`} onClick={() => setConfirm(true)}>
                   Activar {special ? "edição" : "colecção"}
                 </button>
               )}
               {/* EN: Scheduled: goes live by itself on the saved start date. PT: Agendar: entra sozinha na data de início guardada. */}
-              {d.id && !d.history && !special && d.status === "scheduled" && (
+              {d.id && !special && d.status === "scheduled" && (
                 <>
                   <span className={c.xsMuted}>
                     Entra sozinha nesse dia, no lugar da colecção activa, e sai a seguir a {ptDate(props.data.endsOn) || "ser desactivada"}.
@@ -882,7 +834,7 @@ export function CollectionEditor(props: {
                   </button>
                 </>
               )}
-              {d.id && !d.history && !special && d.status !== "scheduled" && props.data.startsOn > props.today && (
+              {d.id && !special && d.status !== "scheduled" && props.data.startsOn > props.today && (
                 <>
                   {warehouseTick}
                   <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => schedule(true)}>
@@ -890,7 +842,7 @@ export function CollectionEditor(props: {
                   </button>
                 </>
               )}
-              {d.id && !d.history && d.status === "active" && (
+              {d.id && d.status === "active" && (
                 <button type="button" className={`${c.btn} ${c.sm} ${c.full}`} disabled={pending} onClick={() => setDeactivating(true)}>
                   Desactivar
                 </button>
@@ -919,7 +871,7 @@ export function CollectionEditor(props: {
             </section>
           )}
 
-          {!d.history && !special && (
+          {!special && (
             <section className={d3.panel}>
               <div className={d3.panelHead}>
                 <h2>No site</h2>

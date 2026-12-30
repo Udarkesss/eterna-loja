@@ -568,20 +568,6 @@ const activeRows = (rows: CategoryRow[]) =>
     .sort((a, b) => (b.details?.activatedAt ?? "").localeCompare(a.details?.activatedAt ?? ""));
 
 /**
- * EN: Covers of the past catalogues (Gestão → Colecções → "Colecção antiga" with a cover), newest first, for the
- *     moving strip in "Sobre nós" (owner 2026-12-17).
- * PT: Capas dos catálogos anteriores (Gestão → Colecções → «Colecção antiga» com capa), da mais recente à mais antiga,
- *     para a faixa em movimento do «Sobre nós» (dona 17-12-2026).
- */
-export async function pastCatalogues(locale: Locale): Promise<{ name: string; year: number | null; imageUrl: string }[]> {
-  const rows = await loadCategories();
-  return rows
-    .filter((r) => r.kind === "collection" && r.details?.history && r.imageUrl)
-    .sort((a, b) => (b.details?.year ?? 0) - (a.details?.year ?? 0) || a.name[locale].localeCompare(b.name[locale]))
-    .map((r) => ({ name: r.name[locale], year: r.details?.year ?? null, imageUrl: r.imageUrl as string }));
-}
-
-/**
  * EN: Every active collection, newest first: the home draws a section for each (seasonal, Natal & Réveillon, Saldos).
  * PT: Todas as colecções activas, a mais recente primeiro: o Início desenha uma secção para cada uma.
  */

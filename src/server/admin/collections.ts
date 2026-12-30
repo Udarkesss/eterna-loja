@@ -9,17 +9,16 @@ import { categories, productCategories, productImages, products, productVariants
 import { AppError } from "../errors";
 import type { StaffContext } from "../staff/access";
 import { salePriceOf } from "../campaigns";
-import { readXlsx, readZip } from "../xlsx";
-import { savePublicUpload } from "../uploads";
+import { readXlsx } from "../xlsx";
 import { collectionPieceIds, fixedProductIds, putInStore, sendToWarehouse } from "./warehouse";
 
 /**
- * EN: "Gestão · Colecções" of design V3: seasonal collections (one active at a time), special editions (inside a
- *     collection) and the archive of old collections (covers only, never on the site). Activating a collection replaces
+ * EN: "Gestão · Colecções" of design V3: seasonal collections (one active at a time) and special editions (inside a
+ *     collection). The covers of past collections are kept apart (./pastCovers.ts). Activating a collection replaces
  *     the previous one in the menu, the hero button, the home "Colecção" section and its message; the previous
  *     one goes to the archive with its pieces kept. Price campaigns live in src/server/admin/campaigns.ts.
- * PT: Colecções do V3: colecções sazonais (uma activa de cada vez), edições especiais (dentro de uma colecção) e o
- *     arquivo das colecções antigas (só capas, nunca no site). Activar uma colecção substitui a anterior no menu, no
+ * PT: Colecções do V3: colecções sazonais (uma activa de cada vez), edições especiais (dentro de uma colecção).
+ *     As capas das colecções antigas ficam à parte (./pastCovers.ts). Activar uma colecção substitui a anterior no menu, no
  *     botão do hero, na secção "Colecção" e na mensagem da entrada; a anterior passa ao arquivo com as peças guardadas.
  */
 
@@ -53,7 +52,7 @@ export async function listCollectionsAdmin() {
     if (line) typeLine.set(t.id, line.slug);
     else if (accessories && parent?.parentId === accessories.id) typeLine.set(t.id, "acessorios");
   }
-  const seasonal = rows.filter((r) => isSeasonalTree(r, rows));
+  const seasonal = rows.filter((r) => isSeasonalTree(r, rows) && !r.details?.history);
   const ids = seasonal.map((r) => r.id);
   const linked = ids.length
     ? await db
@@ -82,20 +81,19 @@ export async function listCollectionsAdmin() {
       name: r.name.pt,
       // EN: A name that already says "Colecção I" (2027 calendar, still unnamed) is not repeated. PT: Sem repetir «Colecção I».
       label: d.number && !r.name.pt.startsWith(`Colecção ${d.number} `) ? `Colecção ${d.number} · ${r.name.pt}` : r.name.pt,
-      kind: d.history ? "Colecção sazonal" : d.collectionType === "special" || parent ? "Edição especial" : d.collectionType === "festive" ? "Natal & Réveillon" : d.collectionType === "sale" ? "Saldos" : "Colecção sazonal",
+      kind: d.collectionType === "special" || parent ? "Edição especial" : d.collectionType === "festive" ? "Natal & Réveillon" : d.collectionType === "sale" ? "Saldos" : "Colecção sazonal",
       inside: parent ? parent.name.pt : null,
       year: d.year ?? (d.startsOn ? Number(d.startsOn.slice(0, 4)) : null),
       dates: plannedDates(d),
       startsOn: d.startsOn ?? null,
       endsOn: d.endsOn ?? null,
-      pieces: d.history ? "só capas" : r.parentId ? `${n.total} / —` : d.collectionType === "festive" ? (d.parts ?? []).map((p) => p.ids.length).join(" / ") || "0 / 0" : d.collectionType === "sale" ? `${n.festa} / ${n.exec} / ${n.acc}` : `${n.festa} / ${n.exec}`,
+      pieces: r.parentId ? `${n.total} / —` : d.collectionType === "festive" ? (d.parts ?? []).map((p) => p.ids.length).join(" / ") || "0 / 0" : d.collectionType === "sale" ? `${n.festa} / ${n.exec} / ${n.acc}` : `${n.festa} / ${n.exec}`,
       piecesTotal: n.total,
       status: statusOf(r),
-      history: !!d.history,
       imageUrl: r.imageUrl,
     };
   });
-  return { list: list.filter((x) => !x.history), history: list.filter((x) => x.history) };
+  return list;
 }
 
 export async function getCollectionForEdit(id: string) {
@@ -168,7 +166,6 @@ export interface CollectionInput {
   buttonText: string;
   buttonLink: string;
   imageUrl: string | null;
-  history: boolean;
 }
 
 const slugify = (v: string) =>
@@ -201,7 +198,6 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
     year: input.year || undefined,
     startsOn: input.startsOn || undefined,
     endsOn: input.endsOn || undefined,
-    history: input.history || undefined,
     // EN: Natal & Réveillon and Saldos have no "Colecção II" line (the home page shows its own). PT: Sem «Colecção II».
     edition: input.collectionType === "festive" || input.collectionType === "sale" ? undefined : input.number ? { pt: `Colecção ${input.number} · ${input.year}`, en: `Collection ${input.number} · ${input.year}` } : keep.edition,
     season: seasonText(input.startsOn, input.endsOn) ?? keep.season,
@@ -221,7 +217,7 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
     message: input.message ? { pt: input.message, en: keep.message?.en ?? input.message } : undefined,
     buttonText: input.buttonText ? { pt: input.buttonText, en: keep.buttonText?.en ?? input.buttonText } : undefined,
     buttonLink: input.buttonLink || "auto",
-    status: keep.active ? "active" : (keep.status ?? (input.history ? "archived" : "draft")),
+    status: keep.active ? "active" : (keep.status ?? "draft"),
   };
   const values = {
     name: { pt: name, en: existing?.name.en && existing.name.pt === name ? existing.name.en : name },
@@ -235,7 +231,7 @@ export async function saveCollection(staff: StaffContext, input: CollectionInput
   if (existing) {
     await db.update(categories).set(values).where(eq(categories.id, existing.id));
   } else {
-    let slug = slugify(`${name}${input.history && input.year ? `-${input.year}` : ""}`);
+    let slug = slugify(name);
     const [taken] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, slug));
     if (taken) slug = `${slug}-${input.year || Date.now().toString(36)}`;
     const [row] = await db.insert(categories).values({ slug, kind: "collection", ...values }).returning({ id: categories.id });
@@ -442,52 +438,4 @@ export async function scheduleCollection(staff: StaffContext, id: string, on: bo
     .set({ details: { ...d, scheduled: on, endsAlone: false, active: false, status: "draft", keepPieces: on && !toWarehouse ? true : undefined }, updatedAt: new Date() })
     .where(eq(categories.id, id));
   await audit({ actor: actor(staff), action: on ? "Colecção agendada" : "Agendamento retirado", detail: `${row.name.pt}${on ? ` · entra a ${d.startsOn} · as peças que saem ${toWarehouse ? "vão para o armazém" : "ficam na loja"}` : ""}` });
-}
-
-/** EN: "Importar Excel + capas" of old collections. PT: Importar colecções antigas (Excel + ZIP de capas). */
-export async function importHistory(staff: StaffContext, excel: Buffer, zip: Buffer | null) {
-  const rows = readXlsx(excel);
-  const head = (rows[0] ?? []).map((h) =>
-    h
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, ""),
-  );
-  const col = (n: string) => head.findIndex((h) => h.startsWith(n));
-  const [cName, cNum, cYear, cStart, cEnd] = [col("nome"), col("numero"), col("ano"), col("inicio"), col("fim")];
-  if (cName < 0) throw new AppError("VALIDATION_ERROR", "O Excel precisa da coluna Nome (e Número, Ano, Início, Fim).", 400);
-  const covers = new Map<string, Buffer>();
-  if (zip) for (const e of readZip(zip)) if (/\.(jpe?g|png|webp)$/i.test(e.name)) covers.set(e.name.split("/").pop()!.replace(/\.[^.]+$/, "").toLowerCase(), e.data());
-  const toDate = (v: string) => {
-    if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
-    if (/^\d+(\.\d+)?$/.test(v)) return toMaputo(new Date(Math.round((Number(v) - 25569) * 86_400_000))).date; // Excel serial
-    const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
-  };
-  let created = 0;
-  for (const r of rows.slice(1)) {
-    const name = (r[cName] ?? "").trim();
-    if (!name) continue;
-    const key = name.toLowerCase();
-    const cover = covers.get(key) ?? covers.get(slugify(name));
-    let imageUrl: string | null = null;
-    if (cover) imageUrl = await savePublicUpload(new File([new Uint8Array(cover)], `${slugify(name)}.jpg`, { type: "image/jpeg" }), "content");
-    await saveCollection(staff, {
-      collectionType: "seasonal",
-      parentId: null,
-      name,
-      number: cNum >= 0 ? (r[cNum] ?? "").trim() : "",
-      year: cYear >= 0 ? Number(r[cYear]) || 0 : 0,
-      startsOn: cStart >= 0 ? toDate((r[cStart] ?? "").trim()) : null,
-      endsOn: cEnd >= 0 ? toDate((r[cEnd] ?? "").trim()) : null,
-      description: "",
-      message: "",
-      buttonText: "",
-      buttonLink: "auto",
-      imageUrl,
-      history: true,
-    });
-    created++;
-  }
-  return created;
 }

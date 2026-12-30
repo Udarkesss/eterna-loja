@@ -4,6 +4,7 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { RichText } from "@/components/ui/RichText";
 import { SiteImage } from "@/components/ui/SiteImage";
+import type { PastCover } from "@/data/pastCovers";
 import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
@@ -259,9 +260,7 @@ interface AboutData {
   socialImages: string[];
 }
 
-export type PastCatalogue = { name: string; year: number | null; imageUrl: string };
-
-export function Sobre({ data, social, catalogues = [], locale }: { data: AboutData; social: SocialLink[]; catalogues?: PastCatalogue[]; locale: Locale }) {
+export function Sobre({ data, social, pastCovers = [], locale }: { data: AboutData; social: SocialLink[]; pastCovers?: PastCover[]; locale: Locale }) {
   const instagram = social.find((s) => s.network === "instagram")?.url ?? "#";
   return (
     <section id="sobre" className={`page-x ${styles.section} ${styles.sobre}`}>
@@ -288,7 +287,7 @@ export function Sobre({ data, social, catalogues = [], locale }: { data: AboutDa
         </div>
       </div>
 
-      {/* EN: Order (owner 2026-12-13): founder, mission / vision / values, team, figures, social. PT: Ordem da dona: fundadora, missão / visão / valores, equipa, números, redes. */}
+      {/* EN: Order (owner 2026-12-13): founder, mission / vision / values, team, figures, past covers (2026-12-30), social. PT: Ordem da dona: fundadora, missão / visão / valores, equipa, números, capas antigas, redes. */}
       <div className={styles.three}>
         {data.values.map((v) => (
           <div key={v.title} className={styles.value}>
@@ -317,8 +316,6 @@ export function Sobre({ data, social, catalogues = [], locale }: { data: AboutDa
         </div>
       </figure>
 
-      {catalogues.length > 0 && <Catalogues items={catalogues} locale={locale} />}
-
       <div className={styles.three}>
         {data.figures.map((f) => (
           <div key={f.value} className={styles.figure}>
@@ -327,6 +324,8 @@ export function Sobre({ data, social, catalogues = [], locale }: { data: AboutDa
           </div>
         ))}
       </div>
+
+      {pastCovers.length > 0 && <PastCovers items={pastCovers} locale={locale} />}
 
       <div>
         <div className={styles.sectionHead}>
@@ -500,38 +499,42 @@ export function Contactos({ data, stores, contacts, locale }: { data: ContactDat
 }
 
 /**
- * EN: Past catalogues, after the team (owner 2026-12-17): their covers pass slowly and without end, like turning the
- *     pages of the house's history. The list is repeated until it is wider than the screen and drawn twice, so the
- *     strip loops by moving exactly half its width. Stops on hover; with reduced motion it becomes a plain scroll.
- * PT: Catálogos anteriores, depois da equipa (dona 17-12-2026): as capas passam devagar e sem fim, como folhear a
- *     história da casa. A lista repete-se até ser mais larga que o ecrã e é desenhada duas vezes, por isso a faixa
- *     volta ao início ao andar metade da largura. Pára com o rato por cima; com movimento reduzido passa a scroll.
+ * EN: Covers of past collections, between the figures and the social links (owner 2026-12-30); they come from Gestão →
+ *     Colecções → Capas das colecções antigas. They pass slowly and without end, like turning the pages of the house's
+ *     history: the list is repeated until it is wider than the screen and drawn twice, so the strip loops by moving
+ *     exactly half its width. Stops on hover; with reduced motion it is a plain scroll. Up to four stand still, centred.
+ * PT: Capas das colecções antigas, entre os números e as redes (dona 30-12-2026); vêm de Gestão → Colecções → Capas das
+ *     colecções antigas. Passam devagar e sem fim: a lista repete-se até ser mais larga que o ecrã e é desenhada duas
+ *     vezes, por isso a faixa volta ao início ao andar metade da largura. Pára com o rato; com movimento reduzido é um
+ *     scroll simples. Até quatro ficam paradas, ao centro.
  */
-function Catalogues({ items, locale }: { items: PastCatalogue[]; locale: Locale }) {
+function PastCovers({ items, locale }: { items: PastCover[]; locale: Locale }) {
   const dict = getDictionary(locale).home;
-  const run: PastCatalogue[] = [];
-  while (run.length < 8) run.push(...items);
-  const cover = (c: PastCatalogue, i: number, copy: boolean) => (
-    <li key={`${copy ? "b" : "a"}${i}`} className={styles.catalogue} aria-hidden={copy || i >= items.length || undefined}>
-      <div className={styles.catalogueCover}>
-        <Image src={c.imageUrl} alt={copy || i >= items.length ? "" : c.name} fill sizes="(min-width: 768px) 260px, 180px" />
+  const still = items.length <= 4;
+  const run: PastCover[] = [];
+  while (run.length < (still ? items.length : 10)) run.push(...items);
+  const cover = (x: PastCover, i: number, copy: boolean) => (
+    <li key={`${copy ? "b" : "a"}${i}`} className={styles.pastCover} aria-hidden={copy || i >= items.length || undefined}>
+      <div className={styles.pastCoverImage}>
+        <Image src={x.imageUrl} alt={copy || i >= items.length ? "" : x.name || dict.pastCoverAlt} fill sizes="(min-width: 768px) 300px, 220px" />
       </div>
-      <span className={styles.catalogueName}>{c.name}</span>
-      {c.year ? <span className={styles.small}>{c.year}</span> : null}
+      {x.name && <span className={styles.pastCoverName}>{x.name}</span>}
+      {x.period && <span className={styles.small}>{x.period}</span>}
     </li>
   );
   return (
-    <div className={styles.catalogues}>
-      <div className={styles.sectionTitles}>
-        <span className="eyebrow">{dict.cataloguesEyebrow}</span>
+    <div className={styles.pastCovers}>
+      <div className={styles.pastCoversHead}>
+        <span className="eyebrow">{dict.pastCoversEyebrow}</span>
         <h3 className={styles.title36}>
-          <RichText text={dict.cataloguesTitle} />
+          <RichText text={dict.pastCoversTitle} />
         </h3>
+        <p className={styles.muted}>{dict.pastCoversBody}</p>
       </div>
-      <div className={styles.marquee}>
-        <ul className={styles.marqueeTrack} style={{ animationDuration: `${run.length * 5}s` }}>
-          {run.map((c, i) => cover(c, i, false))}
-          {run.map((c, i) => cover(c, i, true))}
+      <div className={styles.marquee} data-still={still || undefined}>
+        <ul className={styles.marqueeTrack} style={still ? undefined : { animationDuration: `${run.length * 6}s` }}>
+          {run.map((x, i) => cover(x, i, false))}
+          {!still && run.map((x, i) => cover(x, i, true))}
         </ul>
       </div>
     </div>

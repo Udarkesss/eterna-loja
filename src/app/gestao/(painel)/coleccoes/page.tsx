@@ -2,13 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import c from "@/components/admin/AdminV3.module.css";
 import k from "@/components/admin/Collections.module.css";
-import { ImportHistory } from "@/components/admin/CollectionsForms";
 import d3 from "@/components/admin/Dashboard.module.css";
+import { PastCovers } from "@/components/admin/PastCovers";
 import { PageTop } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
+import { PAST_COVERS_KEY, type PastCover } from "@/data/pastCovers";
 import { todayMaputo } from "@/lib/time";
 import { listCampaignsAdmin } from "@/server/admin/campaigns";
 import { listCollectionsAdmin } from "@/server/admin/collections";
+import { getSetting } from "@/server/settings";
 import { requireStaffPage } from "@/server/staff/access";
 
 export const metadata = { title: "Colecções" };
@@ -25,16 +27,16 @@ const CAMP_STATE = {
 const STATE = { active: { label: "Activa", tone: "ok" }, scheduled: { label: "Agendada", tone: "warn" }, draft: { label: "Rascunho", tone: undefined }, archived: { label: "Arquivada", tone: undefined } } as const;
 
 /**
- * EN: "Gestão · Colecções" of design V3-G-Coleccoes: collections, special editions and campaigns; the archive of old
- *     collections (covers only); the planning calendar (two years).
- * PT: Colecções do V3: colecções, edições especiais e campanhas; o arquivo das colecções antigas (só capas); o calendário
+ * EN: "Gestão · Colecções" of design V3-G-Coleccoes: collections, special editions and campaigns; the covers of past
+ *     collections; the planning calendar (two years).
+ * PT: Colecções do V3: colecções, edições especiais e campanhas; as capas das colecções antigas; o calendário
  *     de planeamento (dois anos).
  */
 export default async function CollectionsPage({ searchParams }: Props) {
   await requireStaffPage("products.publish");
   const p = await searchParams;
   const view = p.vista === "activas" || p.vista === "arquivadas" ? p.vista : "todas";
-  const [{ list, history }, camps] = await Promise.all([listCollectionsAdmin(), listCampaignsAdmin()]);
+  const [list, camps, covers] = await Promise.all([listCollectionsAdmin(), listCampaignsAdmin(), getSetting<PastCover[]>(PAST_COVERS_KEY, [])]);
   // EN: In the order of the planned dates, like the calendar below (undated ones last). PT: Pela ordem das datas planeadas.
   const shown = list
     .filter((x) => view === "todas" || (view === "activas" ? x.status === "active" : x.status === "archived"))
@@ -47,7 +49,7 @@ export default async function CollectionsPage({ searchParams }: Props) {
     const [y, m, d] = date.split("-").map(Number);
     return Math.max(0, Math.min(24, (y - year) * 12 + (m - 1) + (end ? d / 30 : (d - 1) / 30)));
   };
-  const bars = [...list, ...history, ...camps.map((x) => ({ id: x.id, label: x.name, startsOn: x.startsOn, endsOn: x.endsOn, status: "draft" as const, kind: "Campanha" }))]
+  const bars = [...list, ...camps.map((x) => ({ id: x.id, label: x.name, startsOn: x.startsOn, endsOn: x.endsOn, status: "draft" as const, kind: "Campanha" }))]
     .filter((x) => x.startsOn && x.endsOn && Number(x.endsOn.slice(0, 4)) >= year && Number(x.startsOn.slice(0, 4)) <= year + 1)
     .sort((a, b) => (a.startsOn! < b.startsOn! ? -1 : 1));
 
@@ -58,9 +60,9 @@ export default async function CollectionsPage({ searchParams }: Props) {
         title="Colecções"
         actions={
           <>
-            <a href="#historico" className={`${c.btn} ${c.sm}`}>
+            <a href="#capas-antigas" className={`${c.btn} ${c.sm}`}>
               <Icon name="upload" size={15} />
-              Carregar histórico
+              Capas antigas
             </a>
             <Link href="/gestao/campanhas/nova" className={`${c.btn} ${c.sm}`}>
               <Icon name="plus" size={15} />
@@ -200,57 +202,13 @@ export default async function CollectionsPage({ searchParams }: Props) {
 
       <section className={d3.panel}>
         <div className={d3.panelHead}>
-          <h2 id="historico">Colecções antigas · arquivo (as capas passam em «Sobre nós» → Catálogos anteriores)</h2>
-          <Link href="/gestao/coleccoes/nova?antiga=1" className={`${c.btn} ${c.xs}`}>
-            <Icon name="plus" size={13} />
-            Colecção antiga
-          </Link>
+          <h2 id="capas-antigas">Capas das colecções antigas</h2>
         </div>
-        {history.length > 0 && (
-          <table className={d3.table}>
-            <thead>
-              <tr>
-                <th>Colecção</th>
-                <th>Ano</th>
-                <th>Datas</th>
-                <th>Capa</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((x) => (
-                <tr key={x.id}>
-                  <td>
-                    <span className={c.row} style={{ gap: 12 }}>
-                      <span className={k.thumb}>{x.imageUrl ? <Image src={x.imageUrl} alt="" fill sizes="48px" style={{ objectFit: "cover" }} /> : null}</span>
-                      <b style={{ fontWeight: 500 }}>{x.label}</b>
-                    </span>
-                  </td>
-                  <td>{x.year ?? "—"}</td>
-                  <td>
-                    <span className={c.small}>{x.dates}</span>
-                  </td>
-                  <td>
-                    <span className={c.st} data-tone={x.imageUrl ? "ok" : "warn"}>
-                      {x.imageUrl ? "Capa carregada" : "Sem capa"}
-                    </span>
-                  </td>
-                  <td>
-                    <Link href={`/gestao/coleccoes/${x.id}`} className={`${c.btn} ${c.xs}`}>
-                      {x.imageUrl ? "Trocar capa" : "Carregar capa"}
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
         <div className={d3.panelBody}>
-          <div className={c.note}>
-            <Icon name="info" size={16} />
-            <span className={c.small}>Importar várias de uma vez: um Excel (nome, número, ano, início, fim) e um ZIP com as capas 3:4, com o mesmo nome de ficheiro da linha do Excel.</span>
-          </div>
-          <ImportHistory />
+          <p className={c.small} style={{ marginBottom: 20 }}>
+            Passam no Início, em «Sobre nós», entre os números e «Siga a Eterna», pela ordem daqui. São carregadas só aqui: fechar uma colecção não acrescenta nenhuma capa.
+          </p>
+          <PastCovers initial={covers} />
         </div>
       </section>
 

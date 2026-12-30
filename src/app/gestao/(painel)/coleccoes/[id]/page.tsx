@@ -13,17 +13,16 @@ import { requireStaffPage } from "@/server/staff/access";
 
 export const metadata = { title: "Editar colecção" };
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ antiga?: string; activar?: string; desactivar?: string; tipo?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ activar?: string; desactivar?: string; tipo?: string }> };
 
 /**
- * EN: "Gestão · Editar colecção" of design V3-G-Colecao-Editar (also "Nova colecção" at /gestao/coleccoes/nova and an
- *     old archive collection with ?antiga=1).
- * PT: Editar colecção do V3 (também "Nova colecção" e colecção antiga com ?antiga=1).
+ * EN: "Gestão · Editar colecção" of design V3-G-Colecao-Editar (also "Nova colecção" at /gestao/coleccoes/nova).
+ * PT: Editar colecção do V3 (também "Nova colecção").
  */
 export default async function CollectionEditPage({ params, searchParams }: Props) {
   await requireStaffPage("products.publish");
   const { id } = await params;
-  const { antiga, activar, desactivar, tipo } = await searchParams;
+  const { activar, desactivar, tipo } = await searchParams;
   const isNew = id === "nova";
   if (!isNew && !/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = await getDb();
@@ -66,9 +65,8 @@ export default async function CollectionEditPage({ params, searchParams }: Props
       buttonText: "",
       buttonLink: "auto",
       imageUrl: null,
-      history: antiga === "1",
       toWarehouse: true,
-      status: antiga === "1" ? "archived" : "draft",
+      status: "draft",
     };
   } else {
     const e = await getCollectionForEdit(id).catch(() => notFound());
@@ -98,18 +96,17 @@ export default async function CollectionEditPage({ params, searchParams }: Props
       buttonText: d.buttonText?.pt ?? "",
       buttonLink: d.buttonLink ?? "auto",
       imageUrl: e.row.imageUrl,
-      history: !!d.history,
       toWarehouse: !d.keepPieces,
-      status: d.active ? "active" : d.scheduled ? "scheduled" : d.history || d.status === "archived" ? "archived" : "draft",
+      status: d.active ? "active" : d.scheduled ? "scheduled" : d.status === "archived" ? "archived" : "draft",
     };
   }
-  const [pieces, groups] = await Promise.all([data.history ? [] : collectionPieces(pieceIds), pickerGroups()]);
+  const [pieces, groups] = await Promise.all([collectionPieces(pieceIds), pickerGroups()]);
   const lineGroups = rows.filter((r) => r.slug === "roupa-de-festa" || r.slug === "roupa-executiva").map((r) => ({ id: r.id, name: r.name.pt }));
 
   return (
     <>
       <PageTop
-        crumbs={[{ href: "/gestao/coleccoes", label: "Colecções" }, { label: isNew ? (data.history ? "Colecção antiga" : "Nova colecção") : data.name }]}
+        crumbs={[{ href: "/gestao/coleccoes", label: "Colecções" }, { label: isNew ? "Nova colecção" : data.name }]}
         title={
           <>
             {isNew ? "Nova" : "Editar"} <em>colecção</em>
