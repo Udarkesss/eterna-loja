@@ -1063,7 +1063,7 @@
 }
 
 .bridalCard {
-  width: min(calc((100% - 80px) / 3), max(180px, calc((100svh - var(--header-h) - var(--bridal-text)) * 0.6)));
+  width: min(calc((100% - 80px) / 3), max(180px, calc((100svh - var(--nav-h) - var(--bridal-text)) * 0.6)));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -1924,7 +1924,7 @@
   }
 
   .bridalCard {
-    width: min(calc((100% - 48px) / 3), max(180px, calc((100svh - var(--header-h) - var(--bridal-text)) * 0.6)));
+    width: min(calc((100% - 48px) / 3), max(180px, calc((100svh - var(--nav-h) - var(--bridal-text)) * 0.6)));
   }
 
   .bridalImage {
@@ -2121,7 +2121,7 @@
   }
 
   .bridalCard {
-    width: min(260px, max(180px, calc((100svh - var(--header-h) - var(--bridal-text)) * 0.6)));
+    width: min(260px, max(180px, calc((100svh - var(--nav-h) - var(--bridal-text)) * 0.6)));
     flex-shrink: 0;
     gap: 12px;
   }
@@ -2719,6 +2719,12 @@
   .sobre > :not(.team),
   .storeGrid {
     scroll-snap-align: center;
+  }
+
+  /* EN: Centred in the space below the menu, as if it were always there (owner 2026-12-30).
+     PT: Ao centro do espaço por baixo do menu, como se ele lá estivesse sempre (dona 30-12-2026). */
+  .bridalCards {
+    scroll-margin-top: var(--nav-h);
   }
 
   .arrivals,
