@@ -36,6 +36,7 @@ export const en: Dictionary = {
     storesLine: "Glória Mall · Stores 2 and 22 · Maputo",
   },
   home: {
+    pastCoversEyebrow: "Past catalogues",
     pastCoversTitle: "Catalogues that tell *our story*",
     pastCoversBody: "Covers that marked our journey: each one holds the elegance of its time and a chapter of the story we keep writing.",
     pastCoverAlt: "Cover of a past Eterna collection",

@@ -525,6 +525,7 @@ function PastCovers({ items, locale }: { items: PastCover[]; locale: Locale }) {
   return (
     <div className={styles.pastCovers}>
       <div className={styles.pastCoversHead}>
+        <span className="eyebrow">{dict.pastCoversEyebrow}</span>
         <h3 className={styles.title36}>
           <RichText text={dict.pastCoversTitle} />
         </h3>

@@ -2723,7 +2723,8 @@
 
   /* EN: Centred in the space below the menu, as if it were always there (owner 2026-12-30).
      PT: Ao centro do espaço por baixo do menu, como se ele lá estivesse sempre (dona 30-12-2026). */
-  .bridalCards {
+  .bridalCards,
+  .pastCovers {
     scroll-margin-top: var(--nav-h);
   }
 

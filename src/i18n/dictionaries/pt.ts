@@ -39,6 +39,7 @@ export const pt = {
   },
   home: {
     playVideo: "Reproduzir vídeo",
+    pastCoversEyebrow: "Catálogos anteriores",
     pastCoversTitle: "Catálogos que contam a *nossa história*",
     pastCoversBody: "Capas que marcaram a nossa evolução: em cada uma, a elegância da sua época e um capítulo da história que continuamos a escrever.",
     pastCoverAlt: "Capa de uma colecção antiga da Eterna",
