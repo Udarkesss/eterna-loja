@@ -332,15 +332,15 @@
 .heroTitle {
   font-family: var(--font-serif);
   font-weight: 300;
-  font-size: 44px;
-  line-height: 48px;
+  font-size: 50px;
+  line-height: 54px;
   text-wrap: balance;
 }
 
 .heroText .btnLight {
-  height: 44px;
+  height: 48px;
   margin-top: 6px;
-  padding: 0 22px;
+  padding: 0 24px;
   font-size: 12px;
 }
 
@@ -483,8 +483,10 @@
   object-position: center bottom;
 }
 
+/* EN: The button on the chat's line (its centre is 62px up; owner 2026-12-30). PT: O botão na linha do chat (o centro
+       está a 62px; dona 30-12-2026). */
 .hero[data-reel] .heroText {
-  bottom: 28%;
+  bottom: 38px;
 }
 
 .band[data-reel] .bandPill {
@@ -2482,13 +2484,24 @@
     display: block;
   }
 
+  /* EN: Tablet upright: the whole video on top, then its controls and the text; no blurred strip above (owner
+         2026-12-30). PT: Tablet ao alto: o vídeo inteiro em cima, depois os comandos e o texto; sem faixa desfocada por
+         cima (dona 30-12-2026). */
+  .hero {
+    height: calc(56.25vw + 276px);
+    min-height: 0;
+  }
+
   .heroVideo {
-    top: 40%;
-    transform: translateY(-50%);
     bottom: auto;
     height: auto;
     aspect-ratio: 16 / 9;
     object-fit: contain;
+  }
+
+  .hero[data-reel] .reelNav {
+    top: calc(56.25vw + 8px);
+    bottom: auto;
   }
 
   /* EN: The bridal band keeps the video's proportion (no blurred copy to fill). PT: A faixa Noivas mantém a proporção. */
@@ -2503,6 +2516,57 @@
 
   .splitAlt {
     min-height: 460px;
+  }
+}
+
+/* ── Tablet ──
+   EN: Narrow columns get the room they need: titles on fewer lines, nothing cut, no sideways scroll (owner 2026-12-30).
+   PT: As colunas estreitas ganham espaço: títulos em menos linhas, nada cortado, sem deslizar para o lado (dona
+       30-12-2026). */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .experience {
+    padding-top: 88px;
+    padding-bottom: 88px;
+    row-gap: 40px;
+  }
+
+  .experienceTitle,
+  .experienceBody {
+    grid-column: 1 / -1;
+  }
+
+  .accText {
+    padding: 48px 32px;
+  }
+
+  .accBodyInner {
+    padding-left: 36px;
+  }
+
+  .founder {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 36px;
+    align-items: start;
+  }
+
+  .founderText .display60,
+  .founderText .display56 {
+    font-size: 42px;
+    line-height: 46px;
+  }
+
+  .quote p {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .signature {
+    flex-wrap: wrap;
+  }
+
+  .teamImage {
+    height: auto;
+    aspect-ratio: 4 / 3;
   }
 }
 
@@ -2535,8 +2599,8 @@
   }
 
   .heroTitle {
-    font-size: 36px;
-    line-height: 40px;
+    font-size: 42px;
+    line-height: 46px;
   }
 
   .slideTitle {

@@ -341,6 +341,15 @@
 .nightCta:active {
   transform: scale(0.97);
 }
+/* EN: Tablet: one line in the narrow half. PT: Tablet: uma só linha na metade estreita. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .nightCta {
+    padding: 0 18px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .nightCta:hover {
     background: var(--gold);
