@@ -778,6 +778,18 @@
   }
 }
 
+/* EN: The page comes to rest on the special edition when stopping near it (owner 2026-12-30); the grid scrolls freely.
+   PT: A página pára certa na edição especial quando se pára perto (dona 30-12-2026); a grelha desliza livre. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.special) {
+    scroll-snap-type: y proximity;
+  }
+
+  .special {
+    scroll-snap-align: center;
+  }
+}
+
 /* EN: Special edition band of design V3-Colecao. PT: Faixa da edição especial do V3. */
 .special {
   margin-top: 96px;

@@ -21,7 +21,7 @@
   background: linear-gradient(180deg, var(--natal-deep) 0%, #140a12 55%, var(--midnight) 100%);
   color: var(--on-contrast);
   padding-top: clamp(56px, 8vw, 104px);
-  overflow: hidden;
+  overflow: clip; /* EN: "hidden" would stop the page from snapping to the nights. PT: "hidden" impedia a página de encaixar nas noites. */
 }
 .fHead {
   display: flex;
@@ -144,6 +144,36 @@
   position: relative;
   height: clamp(620px, 92svh, 900px);
   isolation: isolate;
+}
+/* EN: On a computer the two nights fill the screen (owner 2026-12-30). PT: No computador as duas noites enchem o ecrã. */
+@media (min-width: 1024px) {
+  .stage {
+    height: max(620px, var(--screen-h));
+  }
+}
+/* EN: …and the page comes to rest on them, like the bridal video (snapping itself is switched on in HomeV3.module.css).
+   PT: …e a página pára certa nelas, como no vídeo Bridal (o encaixe liga-se no HomeV3.module.css). */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .festive,
+  .stage {
+    scroll-snap-align: start;
+  }
+  .trays {
+    scroll-snap-align: center;
+  }
+}
+/* EN: Phone: each night on its own; tablet: both together. PT: Telemóvel: cada noite por si; tablet: as duas juntas. */
+@media (min-width: 768px) and (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .stage {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--header-h);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .night {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--header-h);
+  }
 }
 .stage[data-focus="natal"] {
   --cut-top: 70%;

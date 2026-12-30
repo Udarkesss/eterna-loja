@@ -75,7 +75,7 @@ export function FestiveSection({
   const dates = [t.natalDate, t.newYearDate];
   const trays = accessories.map((a) => ({ ...a, products: pickAccessories(a.products) })).filter((a) => a.products.length);
   return (
-    <section id="natal-reveillon" className={styles.festive} aria-label={collection.name}>
+    <section id="natal-reveillon" data-see-through="" className={styles.festive} aria-label={collection.name}>
       <InView className={`page-x ${styles.fHead}`}>
         <span className={styles.fEyebrow}>{collection.details?.edition || t.festiveEyebrow}</span>
         <h2 className={styles.fTitle}>

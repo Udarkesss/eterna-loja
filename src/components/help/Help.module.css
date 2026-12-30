@@ -399,3 +399,17 @@
     padding: 24px 20px;
   }
 }
+
+/* EN: Computer: the page comes to rest on each part, centred (owner 2026-12-30). PT: Computador: a página pára certa em
+   cada parte, ao centro (dona 30-12-2026). */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :global(html):has(.levels) {
+    scroll-snap-type: y proximity;
+  }
+
+  .levels,
+  .steps,
+  .rules {
+    scroll-snap-align: center;
+  }
+}

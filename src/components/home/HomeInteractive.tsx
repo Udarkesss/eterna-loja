@@ -303,7 +303,7 @@ export function VideoBand({ src, srcPhone, poster, label, pill, more, draw }: { 
   const clips = fromDraw([{ video: src, videoPhone: srcPhone, poster, videoLabel: label }, ...withVideo(more)], draw);
   const reel = useReel(clips.length, true);
   return (
-    <div className={styles.band} data-reel={clips.length > 1 || undefined}>
+    <div className={styles.band} data-see-through="" data-reel={clips.length > 1 || undefined}>
       {clips.length > 1 ? (
         // EN: Subtitled videos stay still and whole: the parallax would cut the words. PT: Com legendas, sem parallax (cortava-as).
         <>

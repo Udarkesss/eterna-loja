@@ -25,3 +25,16 @@
   line-height: 1.14;
   font-weight: 300;
 }
+
+/* EN: The page comes to rest on the related pieces when stopping near them (owner 2026-12-30).
+   PT: A página pára certa nas peças relacionadas quando se pára perto (dona 30-12-2026). */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.related) {
+    scroll-snap-type: y proximity;
+  }
+
+  .related {
+    scroll-snap-align: start;
+    scroll-margin-top: calc(var(--header-h) + 24px);
+  }
+}

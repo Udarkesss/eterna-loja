@@ -313,8 +313,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, rgba(23, 19, 17, 0.62) 0%, rgba(23, 19, 17, 0.28) 38%, rgba(23, 19, 17, 0) 62%),
-    linear-gradient(90deg, rgba(23, 19, 17, 0.35) 0%, rgba(23, 19, 17, 0) 55%);
+    linear-gradient(0deg, rgba(23, 19, 17, 0.72) 0%, rgba(23, 19, 17, 0.38) 38%, rgba(23, 19, 17, 0) 62%),
+    linear-gradient(90deg, rgba(23, 19, 17, 0.42) 0%, rgba(23, 19, 17, 0) 55%);
 }
 
 .heroText {
@@ -2696,10 +2696,59 @@
     scroll-snap-type: y proximity;
   }
 
+  .hero,
   .band,
   .split,
   .splitAlt,
   .team {
+    scroll-snap-align: start;
+    scroll-margin-top: var(--header-h);
+  }
+}
+
+/* EN: Computer: the other parts of the home page also come to rest, centred on the screen (owner 2026-12-30): bridal
+       photos, experience, fitting band, each part of "Sobre nós" (the team keeps its full screen, above) and the two
+       stores in Contactos, whose photo gives way on low screens so address, hours and buttons all fit.
+   PT: Computador: as outras partes do Início também param certas, centradas no ecrã (dona 30-12-2026): fotos da
+       Bridal, experiência, faixa da prova, cada parte do «Sobre nós» (a equipa mantém o ecrã inteiro, acima) e as duas
+       lojas em Contactos, cuja foto encolhe em ecrãs baixos para caberem morada, horas e botões. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .bridalCards,
+  .experience,
+  .darkBand,
+  .sobre > :not(.team),
+  .storeGrid {
+    scroll-snap-align: center;
+  }
+
+  .arrivals,
+  .acc {
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  .storeImage {
+    height: clamp(180px, calc(100svh - 372px), 300px);
+  }
+
+  /* EN: At the bottom, on the chat's line, clear of the menu (owner 2026-12-30). PT: Em baixo, na linha do chat, longe
+     do menu (dona 30-12-2026). */
+  .band[data-reel] .bandPill {
+    top: auto;
+    bottom: 62px;
+    transform: translateY(50%);
+  }
+}
+
+/* EN: Tablet and phone: the big blocks stop just below the header. PT: Tablet e telemóvel: os blocos grandes param
+   certos por baixo do cabeçalho. */
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .acc,
+  .bridalCards,
+  .darkBand,
+  .founder,
+  .storeCard {
     scroll-snap-align: start;
     scroll-margin-top: var(--header-h);
   }

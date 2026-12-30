@@ -7,11 +7,11 @@ import { useEffect } from "react";
 export const SECTION_JUMP = "eterna:section-jump";
 
 /**
- * EN: Home page on a computer: says when the header is past the opening video (data-solid: cream) and when it steps
+ * EN: Home page on a computer: says when the header is off the videos and dark nights (data-solid: cream) and when it steps
  *     aside (data-away). Away when scrolling down or after a menu jump, so the section has the whole screen; back when
  *     scrolling up, at the top, or with the mouse at the top edge. The look is in Header.module.css; other pages and
  *     phones ignore both marks.
- * PT: Início no computador: diz quando o cabeçalho já passou o vídeo de abertura (data-solid: creme) e quando recolhe
+ * PT: Início no computador: diz quando o cabeçalho está fora dos vídeos e das noites (data-solid: creme) e quando recolhe
  *     (data-away). Recolhe ao descer ou depois de um salto do menu, para a secção ter o ecrã todo; volta ao subir, no
  *     topo, ou com o rato na borda de cima. O aspecto está no Header.module.css; as outras páginas e os telemóveis
  *     ignoram as duas marcas.
@@ -25,6 +25,17 @@ export function HeaderMotion() {
     // EN: Looked up each time: the page's content can arrive after the header. PT: Procurado de cada vez: o conteúdo
     //     da página pode chegar depois do cabeçalho.
     const heroOf = () => document.querySelector<HTMLElement>("[data-hero-full]");
+    // EN: Cream unless the bar is wholly over the opening video, another video or the Natal & Réveillon nights
+    //     (data-see-through; owner 2026-12-30): there it is see-through with light text.
+    // PT: Creme, a não ser que a barra esteja toda sobre o vídeo de abertura, outro vídeo ou as noites de Natal e
+    //     Réveillon (data-see-through; dona 30-12-2026): aí fica transparente com letras claras.
+    const isSolid = () => {
+      const h = header.offsetHeight;
+      return ![...document.querySelectorAll("[data-hero-full], [data-see-through]")].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top <= 8 && r.bottom >= h;
+      });
+    };
     let last = window.scrollY;
     let jumping = false;
     // EN: Shown only because the mouse is there. PT: À vista só porque o rato está lá.
@@ -36,11 +47,10 @@ export function HeaderMotion() {
 
     const away = (on: boolean) => header.toggleAttribute("data-away", on);
     const update = () => {
-      const hero = heroOf();
-      if (!hero) return;
+      if (!heroOf()) return;
       const y = window.scrollY;
       const h = header.offsetHeight;
-      header.toggleAttribute("data-solid", hero.getBoundingClientRect().bottom < h);
+      header.toggleAttribute("data-solid", isSolid());
       if (jumping) {
         window.clearTimeout(quiet);
         quiet = window.setTimeout(() => (jumping = false), 160);
@@ -76,8 +86,7 @@ export function HeaderMotion() {
 
     update();
     if (window.scrollY > header.offsetHeight) {
-      const hero = heroOf();
-      header.toggleAttribute("data-solid", !hero || hero.getBoundingClientRect().bottom < header.offsetHeight);
+      header.toggleAttribute("data-solid", isSolid());
       away(true);
     }
     window.addEventListener("scroll", update, { passive: true });
