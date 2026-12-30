@@ -122,35 +122,37 @@ export function FestiveSection({
         </NightStage>
       </InView>
 
-      {/* EN: The accessories of each night, under it, with the same gold frames (owner 2026-12-30).
-          PT: Os acessórios de cada noite, por baixo dela, com as mesmas molduras douradas (dona 30-12-2026). */}
-      {trays.length > 0 && (
-        <InView className={`page-x ${styles.trays}`}>
-          {trays.map((a) => (
-            <div key={a.key} className={styles.tray} data-tray={a.key}>
-              <h3 className={styles.trayName}>
-                {t.accessories} <em>{a.name}</em>
-              </h3>
-              <ul className={styles.trayList}>
-                {a.products.map((x) => (
-                  <li key={x.id}>
-                    <Link href={productHref(x.slug, locale)} className={styles.trayItem} aria-label={`${x.name} · ${x.code}`}>
-                      <Image src={x.images[0].url} alt="" fill sizes="(max-width: 767px) 22vw, 11vw" style={{ objectFit: "cover" }} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link href={festiveAccessoriesHref(collection.slug, a.key, locale)} className={styles.ulinkLight}>
-                {fill(t.seeAccessories, { name: a.name })}
-              </Link>
-            </div>
-          ))}
-        </InView>
-      )}
-      <div className={`page-x ${styles.fFoot}`}>
-        <Link href={href} className={styles.ulinkLight}>
-          {t.seeAll}
-        </Link>
+      <div className={trays.length > 0 ? styles.trayScreen : undefined}>
+        {/* EN: The accessories of each night, under it, with the same gold frames (owner 2026-12-30).
+            PT: Os acessórios de cada noite, por baixo dela, com as mesmas molduras douradas (dona 30-12-2026). */}
+        {trays.length > 0 && (
+          <InView className={`page-x ${styles.trays}`}>
+            {trays.map((a) => (
+              <div key={a.key} className={styles.tray} data-tray={a.key}>
+                <h3 className={styles.trayName}>
+                  {t.accessories} <em>{a.name}</em>
+                </h3>
+                <ul className={styles.trayList}>
+                  {a.products.map((x) => (
+                    <li key={x.id}>
+                      <Link href={productHref(x.slug, locale)} className={styles.trayItem} aria-label={`${x.name} · ${x.code}`}>
+                        <Image src={x.images[0].url} alt="" fill sizes="(max-width: 767px) 22vw, 11vw" style={{ objectFit: "cover" }} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Link href={festiveAccessoriesHref(collection.slug, a.key, locale)} className={styles.ulinkLight}>
+                  {fill(t.seeAccessories, { name: a.name })}
+                </Link>
+              </div>
+            ))}
+          </InView>
+        )}
+        <div className={`page-x ${styles.fFoot}`}>
+          <Link href={href} className={styles.ulinkLight}>
+            {t.seeAll}
+          </Link>
+        </div>
       </div>
     </section>
   );

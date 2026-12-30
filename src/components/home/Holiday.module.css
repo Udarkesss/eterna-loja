@@ -158,8 +158,8 @@
   .stage {
     scroll-snap-align: start;
   }
-  .trays {
-    scroll-snap-align: center;
+  .trayScreen {
+    scroll-snap-align: start;
   }
 }
 /* EN: Phone: each night on its own; tablet: both together. PT: Telemóvel: cada noite por si; tablet: as duas juntas. */
@@ -572,6 +572,31 @@
   .trayItem,
   .trays[data-seen] .trayItem:hover:not(:active) {
     transform: none;
+  }
+}
+
+/* EN: Computer: the accessories fill a whole screen of their own, centred below the space of the menu, which shows over
+       them (owner 2026-12-30). PT: Computador: os acessórios enchem um ecrã só deles, ao centro por baixo do espaço do
+       menu, que aparece por cima (dona 30-12-2026). */
+@media (min-width: 1024px) {
+  .trayScreen {
+    display: flex;
+    min-height: var(--screen-h);
+    flex-direction: column;
+    padding-top: var(--nav-h);
+  }
+  .trays {
+    flex: 1;
+    align-content: center;
+    gap: clamp(48px, 5vw, 96px);
+    padding-block: 16px;
+  }
+  .trays::before {
+    top: 0;
+    bottom: 0;
+  }
+  .trayScreen .fFoot {
+    padding: 16px 0 36px;
   }
 }
 
