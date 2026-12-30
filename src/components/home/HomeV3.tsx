@@ -181,7 +181,7 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
         </ol>
       </div>
 
-      <div className={styles.darkBand}>
+      <div className={styles.darkBand} data-see-through="">
         <div className={styles.darkEyebrow}>
           <span className={styles.rule} aria-hidden="true" />
           <span>{data.band.eyebrow}</span>

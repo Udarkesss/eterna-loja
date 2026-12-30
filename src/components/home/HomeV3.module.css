@@ -2715,7 +2715,6 @@
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
   .bridalCards,
   .experience,
-  .darkBand,
   .sobre > :not(.team),
   .storeGrid {
     scroll-snap-align: center;
@@ -2729,12 +2728,22 @@
   }
 
   .arrivals,
+  .darkBand,
   .acc {
     scroll-snap-align: start;
   }
 }
 
 @media (min-width: 1024px) {
+  /* EN: "Marcar prova" fills the screen; its text is centred below the space of the menu, which shows over it (owner
+         2026-12-30). PT: «Marcar prova» enche o ecrã; o texto fica ao centro por baixo do espaço do menu, que aparece por
+         cima (dona 30-12-2026). */
+  .darkBand {
+    min-height: var(--screen-h);
+    justify-content: center;
+    padding-block: calc(var(--nav-h) + 16px) 48px;
+  }
+
   .storeImage {
     height: clamp(180px, calc(100svh - 372px), 300px);
   }
