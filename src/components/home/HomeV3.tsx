@@ -8,8 +8,11 @@ import type { PastCover } from "@/data/pastCovers";
 import { whatsappLink } from "@/data/site";
 import { getDictionary } from "@/i18n";
 import { resolveHref } from "@/lib/links";
+import { findCategory, typeSlugsUnder } from "@/server/catalog";
+import { pickCutouts } from "@/server/cutouts";
 import type { CardPrice, Locale, OccasionTileDTO, ProductDTO, StoreDTO } from "@/types";
-import { AccessoriesTabs, MoreOccasions, NewArrivals, VideoBand, type AccessoryTab, type ArrivalTab, type Clip } from "./HomeInteractive";
+import { MoreOccasions, NewArrivals, VideoBand, type ArrivalTab, type Clip } from "./HomeInteractive";
+import { AccessoryStage, type AccessoryTab } from "./AccessoryStage";
 import styles from "./HomeV3.module.css";
 import type { ContactsView, SocialLink } from "@/data/contacts";
 import { SocialIcon } from "@/components/ui/SocialIcon";
@@ -208,8 +211,15 @@ export function Noivas({ data, locale }: { data: BridalData; locale: Locale }) {
 }
 
 // ── Acessórios / Modeladores ──────────────────────────────────────────
-export function Acessorios({ data }: { data: { eyebrow: string; title: string; seconds?: number; tabs: AccessoryTab[] } }) {
-  return <AccessoriesTabs eyebrow={data.eyebrow} title={data.title} tabs={data.tabs} seconds={data.seconds ?? 10} />;
+/** EN: Each word gets loose pieces of the types in the page it opens. PT: Cada palavra recebe peças soltas dos tipos da página que abre. */
+export async function Acessorios({ data, locale }: { data: { eyebrow: string; title: string; tabs: AccessoryTab[] }; locale: Locale }) {
+  const worlds = await Promise.all(
+    data.tabs.map(async (t, i) => {
+      const page = t.href.startsWith("category:") ? await findCategory(t.href.slice(9).split("?")[0], locale) : null;
+      return { ...t, pieces: page ? await pickCutouts(typeSlugsUnder(page), i % 2 ? 4 : 6, locale) : [] };
+    }),
+  );
+  return <AccessoryStage eyebrow={data.eyebrow} title={data.title} worlds={worlds} />;
 }
 
 export function Modeladores({ data, locale }: { data: { eyebrow: string; title: string; body: string; linkLabel: string; href: string; image: string; imagePhone?: string }; locale: Locale }) {

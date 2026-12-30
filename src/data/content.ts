@@ -221,7 +221,6 @@ export const homeSections: SectionSeed[] = [
     data: {
       eyebrow: L("Acessórios", "Accessories"),
       title: L("O detalhe que *completa*", "The detail that *completes*"),
-      seconds: 10,
       tabs: [
         {
           label: L("Festa", "Party"),
@@ -229,7 +228,6 @@ export const homeSections: SectionSeed[] = [
           linkLabel: L("Ver acessórios de festa", "See party accessories"),
           href: "category:acessorios-festa",
           image: V3("s-acessorios-festa"),
-          contain: false,
         },
         {
           label: L("Executivos", "Business"),
@@ -237,7 +235,6 @@ export const homeSections: SectionSeed[] = [
           linkLabel: L("Ver acessórios executivos", "See business accessories"),
           href: "category:acessorios-executivos",
           image: V3("t-carteiras"),
-          contain: true,
         },
       ],
     },

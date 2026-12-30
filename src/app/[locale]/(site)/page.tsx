@@ -172,7 +172,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     ocasioes: (d) => <Ocasioes data={d} tiles={tiles} locale={locale} />,
     novidades: (d) => <Novidades data={{ ...d, href: follow({ label: "", href: d.href }).href }} clothes={newClothes} accessories={newAccessories} bridal={newBridal} showPrice={showPrice} locale={locale} />,
     noivas: (d) => <Noivas data={{ ...d, poster: posterOf(d.video, d.poster), clips: clipsOf(d.clips), draw: Math.random() }} locale={locale} />,
-    acessorios: (d) => <Acessorios data={d} />,
+    acessorios: (d) => <Acessorios data={d} locale={locale} />,
     modeladores: (d) => <Modeladores data={d} locale={locale} />,
     sobre: (d) => <Sobre data={d} social={contacts.social} pastCovers={pastCovers} locale={locale} />,
     contactos: (d) => <Contactos data={d} stores={stores} contacts={contacts} locale={locale} />,

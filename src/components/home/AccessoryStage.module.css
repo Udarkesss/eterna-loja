@@ -1,0 +1,241 @@
+/* ── Acessórios: peças soltas à volta de duas palavras / loose pieces around two words ── */
+/* EN: --unit is the side of a square piece; wide and tall ones keep the same area. PT: --unit é o lado de uma peça
+       quadrada; as largas e as altas ficam com a mesma área. */
+.stage {
+  --unit: clamp(120px, min(13vw, 27svh), 260px);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: var(--screen-h);
+  padding: calc(var(--nav-h) + 4px) 0 20px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 40px;
+}
+
+.worlds {
+  flex: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.world {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.world + .world::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 38%;
+  bottom: 38%;
+  width: 1px;
+  background: var(--line);
+}
+
+/* EN: The blend sits on the outermost moving element: inside one, it would have only transparency to melt into.
+   PT: A mistura fica no elemento mais exterior que se mexe: lá dentro só teria transparência onde desaparecer. */
+.piece {
+  position: absolute;
+  z-index: 1;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--unit) * var(--size) * var(--root));
+  translate: -50% -50%;
+  mix-blend-mode: multiply;
+  color: var(--ink);
+  transition: opacity 260ms ease;
+}
+
+.cut {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  rotate: var(--tilt);
+  opacity: 0;
+  scale: 0.94;
+  transition: opacity 600ms ease calc(var(--i) * 60ms), scale 700ms var(--ease-out) calc(var(--i) * 60ms);
+}
+
+.cut img {
+  position: absolute;
+  max-width: none;
+  object-fit: fill;
+  /* EN: Turns the almost-white ground and the watermark on it to pure white, which multiply then hides.
+     PT: Passa o fundo quase branco e a marca de água nele a branco puro, que o multiply esconde. */
+  filter: brightness(1.09);
+}
+
+.stage[data-seen] .cut {
+  opacity: 1;
+  scale: 1;
+}
+
+.name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.word {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.word a {
+  pointer-events: auto;
+}
+
+.big {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(54px, 5.7vw, 104px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.body {
+  max-width: 300px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--muted);
+}
+
+.link {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.spare {
+  position: relative;
+  width: 150px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
+}
+
+.spare img {
+  object-fit: cover;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .worlds:has(.world:hover) .world:not(:hover) .piece {
+    opacity: 0.28;
+  }
+
+  .stage[data-seen] .piece:hover .cut {
+    scale: 1.06;
+    transition: scale 260ms var(--ease-out);
+  }
+
+  .piece:hover .name {
+    opacity: 1;
+  }
+}
+
+.piece:focus-visible .name {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-live] .cut {
+    animation: breathe 7s ease-in-out calc(var(--i) * -1.3s) infinite alternate;
+  }
+}
+
+@keyframes breathe {
+  from {
+    translate: 0 -5px;
+  }
+  to {
+    translate: 0 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cut {
+    scale: 1;
+    transition: opacity 400ms ease;
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .stage {
+    scroll-snap-align: start;
+  }
+}
+
+/* EN: Tablet and phone: the header is outside the section. PT: Tablet e telemóvel: o cabeçalho está fora da secção. */
+@media (max-width: 1023px) {
+  .stage {
+    --unit: clamp(112px, 15.5vw, 160px);
+    min-height: 0;
+    padding: 48px 0 40px;
+  }
+
+  .world {
+    min-height: 560px;
+  }
+}
+
+@media (max-width: 767px) {
+  .stage {
+    --unit: 34vw;
+    padding: 40px 0 24px;
+  }
+
+  .worlds {
+    grid-auto-flow: row;
+  }
+
+  .world {
+    min-height: 480px;
+  }
+
+  .world + .world::before {
+    left: 30%;
+    right: 30%;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+  }
+}

@@ -96,6 +96,8 @@ const LABELS: Record<string, string> = {
 
 // EN: Hero media, slides and effects are edited on their own page. PT: Media, slides e efeitos do topo têm página própria.
 const HIDDEN = new Set([
+  "seconds", // EN: old Acessórios slides. PT: antigos slides dos Acessórios.
+  "contain",
   // EN: Old text framing ("center 22%"): replaced by "Enquadrar" per device. PT: Substituído por "Enquadrar".
   "position",
   "media",
@@ -361,8 +363,8 @@ export const GROUPS: Record<string, [string, string[]][]> = {
     ["Faixa escura", ["band"]],
   ],
   acessorios: [
-    ["Título", ["eyebrow", "title", "seconds"]],
-    ["Separadores (Festa / Executivos)", ["tabs"]],
+    ["Título", ["eyebrow", "title"]],
+    ["Festa e Executivos · palavras, textos e ligações (a foto só aparece se faltarem peças em fundo branco)", ["tabs"]],
   ],
   modeladores: [
     ["Imagem", ["image"]],
