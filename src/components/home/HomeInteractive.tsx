@@ -165,7 +165,7 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
           <span className={styles.heroScrim} aria-hidden="true" />
           <div className={styles.heroText}>
             <span className={styles.eyebrowLight}>{data.videoBadge}</span>
-            <h1 className={styles.heroTitle}>
+            <h1 ref={trackTitleWidth} className={styles.heroTitle}>
               <RichText text={data.title} />
             </h1>
             {data.cta && (
@@ -181,6 +181,23 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
       <ReelNav clips={clips} reel={reel} pauseClass={styles.pause} />
     </section>
   );
+}
+
+/** EN: The hero button is as wide as the title's longest line (owner 2026-12-30). CSS cannot measure wrapped text, so the
+ *  width goes into --title-w; measured again when the size or the font changes.
+ *  PT: O botão do vídeo tem a largura da linha mais comprida do título (dona 30-12-2026). O CSS não mede texto partido
+ *  em linhas, por isso a largura vai para --title-w; mede-se de novo quando o tamanho ou a letra mudam. */
+function trackTitleWidth(title: HTMLHeadingElement | null) {
+  if (!title) return;
+  const measure = () => {
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    title.parentElement?.style.setProperty("--title-w", `${Math.round(range.getBoundingClientRect().width)}px`);
+  };
+  const observer = new ResizeObserver(measure);
+  observer.observe(title);
+  void document.fonts.ready.then(measure);
+  return () => observer.disconnect();
 }
 
 export interface HeroSlide {

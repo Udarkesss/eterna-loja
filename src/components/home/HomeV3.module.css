@@ -339,6 +339,8 @@
 
 .heroText .btnLight {
   height: 48px;
+  /* EN: Up to where the title ends (HomeInteractive.tsx). PT: Até onde o título termina (HomeInteractive.tsx). */
+  min-width: var(--title-w, 0);
   margin-top: 6px;
   padding: 0 24px;
   font-size: 12px;
