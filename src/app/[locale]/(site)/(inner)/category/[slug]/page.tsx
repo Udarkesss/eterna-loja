@@ -74,8 +74,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   // EN: A link straight to one type (?type=) opens on the tab that has it. PT: Uma ligação directa a um tipo (?type=)
   //     abre no separador que o tem.
   const group = groups.find((g) => g.key === query.grupo) ?? (withAll ? undefined : (groups.find((g) => typeof query.type === "string" && g.types.includes(query.type)) ?? groups[0]));
+  // EN: The dresses' circles are their two collections (?linha=), as the accessories' circles are their types (owner
+  //     2026-12-30). PT: Os círculos dos vestidos são as duas colecções (?linha=), como os dos acessórios são os tipos
+  //     (dona 30-12-2026).
+  const lines = group?.key === "vestidos" ? category.children.filter((c) => c.kind === "collection") : [];
+  const line = lines.find((l) => l.slug === query.linha);
   const listing = await loadListing(
-    { filter: { category: slug }, path: categoryHref(slug, locale), keep: ["grupo"], types: group?.types, settings: category.listing, defaultSort: defaultSortFor(category) },
+    { filter: { category: line?.slug ?? slug }, path: categoryHref(slug, locale), keep: ["grupo"], types: group?.types, settings: category.listing, defaultSort: defaultSortFor(category) },
     query,
     locale,
   );
@@ -96,7 +101,14 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         images: [t.imageUrl],
         current: false,
       }))
-    : listing.tiles;
+    : lines.length > 1
+      ? lines.map((l) => ({
+          href: l === line ? groupLink(group?.key) : `${groupLink(group?.key)}&linha=${l.slug}`,
+          label: l.name,
+          images: l.imageUrl ? [l.imageUrl] : [],
+          current: l === line,
+        }))
+      : listing.tiles;
 
   return (
     <>

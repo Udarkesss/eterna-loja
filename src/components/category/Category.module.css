@@ -610,7 +610,6 @@
   }
 
   .typeBar {
-    justify-content: flex-start;
     gap: 14px;
     margin: 0 -16px;
     padding: 6px 16px 2px;
