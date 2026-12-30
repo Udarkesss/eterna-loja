@@ -47,6 +47,12 @@ summary {
   select {
     font-size: 16px !important;
   }
+
+  /* EN: The hint keeps the size of the text around it. PT: A sugestão fica do tamanho do texto à volta. */
+  input::placeholder,
+  textarea::placeholder {
+    font-size: 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

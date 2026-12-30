@@ -88,6 +88,13 @@ export function CategoryToolbar({ total, types = [], defaultSort = "recommended"
     </select>
   );
 
+  // EN: Phone: a short label in the button's own letter; the real field (16px, so the iPhone does not zoom) lies
+  //     transparent on top of it. PT: Telemóvel: um nome curto com a letra do botão; o campo verdadeiro (16px, para o
+  //     iPhone não ampliar) fica transparente por cima.
+  const sortKey = params.get("sort") ?? defaultSort;
+  const sortName = (dict.catalog.sortOptions[sortKey as keyof typeof dict.catalog.sortOptions] ?? dict.catalog.sort).split(":")[0];
+  const sortShort = sortKey === "price_asc" ? `${sortName} ↑` : sortKey === "price_desc" ? `${sortName} ↓` : sortName;
+
   return (
     <>
       <div className={`page-x ${styles.toolbar}`}>
@@ -129,6 +136,7 @@ export function CategoryToolbar({ total, types = [], defaultSort = "recommended"
         </button>
         <label className={styles.phoneButton}>
           <Icon name="sort" size={18} />
+          <span aria-hidden="true">{sortShort}</span>
           {sort}
         </label>
       </div>

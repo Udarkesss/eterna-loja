@@ -559,15 +559,17 @@
   }
 
   .phoneButton .select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
     min-width: 0;
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .phoneButton:has(.select:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .phoneCount {
