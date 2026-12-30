@@ -18,3 +18,5 @@ export function resolveHref(href: string, locale: Locale): string {
 
 export const categoryHref = (slug: string, locale: Locale) => `/${locale}/category/${slug}`;
 export const productHref = (slug: string, locale: Locale) => `/${locale}/product/${slug}`;
+/** EN: Accessories of one night of Natal & Réveillon. PT: Acessórios de uma noite de Natal & Réveillon. */
+export const festiveAccessoriesHref = (slug: string, part: string, locale: Locale) => `${categoryHref(slug, locale)}/acessorios?parte=${part}`;

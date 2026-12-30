@@ -15,7 +15,7 @@ export type Query = Record<string, string | string[] | undefined>;
 
 /** EN: What a listing shows and where its links go. PT: O que uma listagem mostra e para onde vão as ligações. */
 export interface ListingSource {
-  filter: Pick<ProductFilter, "category" | "search">; // EN: a category (with sub-categories) or a search. PT: categoria ou pesquisa.
+  filter: Pick<ProductFilter, "category" | "search" | "ids">; // EN: a category (with sub-categories) or a search. PT: categoria ou pesquisa.
   path: string; // EN: page address without parameters. PT: endereço da página sem parâmetros.
   keep?: string[]; // EN: parameters the type links keep (?linha=, ?q=). PT: parâmetros mantidos nas ligações dos tipos.
   types?: string[]; // EN: only these types (one line of a collection). PT: só estes tipos (linha de uma colecção).

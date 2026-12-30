@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import { getDictionary } from "@/i18n";
-import { categoryHref, productHref } from "@/lib/links";
+import { categoryHref, festiveAccessoriesHref, productHref } from "@/lib/links";
 import type { CardPrice, CategoryDTO, Locale, ProductDTO } from "@/types";
 import { CountUp, InView, NightCount, NightStage, SaleEnds } from "./HolidayInteractive";
 import styles from "./Holiday.module.css";
@@ -47,12 +47,33 @@ function Particles({ kind, count }: { kind: "snow" | "bubbles"; count: number })
   );
 }
 
-export function FestiveSection({ collection, partProducts, locale }: { collection: CategoryDTO; partProducts: ProductDTO[][]; locale: Locale }) {
+/** EN: Four accessories, taking the types in turn (bag, fascinator…). PT: Quatro acessórios, alternando os tipos. */
+function pickAccessories(list: ProductDTO[]): ProductDTO[] {
+  const byType = new Map<string, ProductDTO[]>();
+  for (const p of list) if (p.stock > 0 && p.images.length) byType.set(p.type?.slug ?? "", [...(byType.get(p.type?.slug ?? "") ?? []), p]);
+  const groups = [...byType.values()].sort((a, b) => b.length - a.length);
+  const out: ProductDTO[] = [];
+  for (let i = 0; out.length < 4 && groups.some((g) => g[i]); i++) for (const g of groups) if (g[i] && out.length < 4) out.push(g[i]);
+  return out;
+}
+
+export function FestiveSection({
+  collection,
+  partProducts,
+  accessories,
+  locale,
+}: {
+  collection: CategoryDTO;
+  partProducts: ProductDTO[][];
+  accessories: { key: string; name: string; products: ProductDTO[] }[];
+  locale: Locale;
+}) {
   const t = getDictionary(locale).holiday;
   const parts = collection.details?.parts ?? [];
   if (parts.length < 2) return null;
   const href = categoryHref(collection.slug, locale);
   const dates = [t.natalDate, t.newYearDate];
+  const trays = accessories.map((a) => ({ ...a, products: pickAccessories(a.products) })).filter((a) => a.products.length);
   return (
     <section id="natal-reveillon" className={styles.festive} aria-label={collection.name}>
       <InView className={`page-x ${styles.fHead}`}>
@@ -100,6 +121,32 @@ export function FestiveSection({ collection, partProducts, locale }: { collectio
           <span className={styles.seam} aria-hidden="true" />
         </NightStage>
       </InView>
+
+      {/* EN: The accessories of each night, under it, with the same gold frames (owner 2026-12-30).
+          PT: Os acessórios de cada noite, por baixo dela, com as mesmas molduras douradas (dona 30-12-2026). */}
+      {trays.length > 0 && (
+        <InView className={`page-x ${styles.trays}`}>
+          {trays.map((a) => (
+            <div key={a.key} className={styles.tray} data-tray={a.key}>
+              <h3 className={styles.trayName}>
+                {t.accessories} <em>{a.name}</em>
+              </h3>
+              <ul className={styles.trayList}>
+                {a.products.map((x) => (
+                  <li key={x.id}>
+                    <Link href={productHref(x.slug, locale)} className={styles.trayItem} aria-label={`${x.name} · ${x.code}`}>
+                      <Image src={x.images[0].url} alt="" fill sizes="(max-width: 767px) 22vw, 11vw" style={{ objectFit: "cover" }} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link href={festiveAccessoriesHref(collection.slug, a.key, locale)} className={styles.ulinkLight}>
+                {fill(t.seeAccessories, { name: a.name })}
+              </Link>
+            </div>
+          ))}
+        </InView>
+      )}
       <div className={`page-x ${styles.fFoot}`}>
         <Link href={href} className={styles.ulinkLight}>
           {t.seeAll}

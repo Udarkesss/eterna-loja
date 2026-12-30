@@ -89,6 +89,24 @@ export function typeSlugsUnder(category: Pick<CategoryDTO, "children">): string[
   return category.children.flatMap((c) => (c.kind === "type" ? [c.slug, ...typeSlugsUnder(c)] : typeSlugsUnder(c)));
 }
 
+/**
+ * EN: Accessories of each night of a Natal & Réveillon collection (owner 2026-12-30): the pieces of the part whose type
+ *     is an accessory (Acessórios or Acessórios de noiva). The team adds them to the part in Gestão → Colecções.
+ * PT: Acessórios de cada noite da colecção Natal & Réveillon (dona 30-12-2026): as peças da parte cujo tipo é acessório
+ *     (Acessórios ou Acessórios de noiva). A equipa junta-as à parte em Gestão → Colecções.
+ */
+export async function festiveAccessories(collection: CategoryDTO, locale: Locale): Promise<{ key: string; name: string; products: ProductDTO[] }[]> {
+  const cats = await Promise.all(["acessorios", "acessorios-noiva"].map((s) => findCategory(s, locale)));
+  const types = [...new Set(cats.flatMap((c) => (c ? typeSlugsUnder(c) : [])))];
+  return Promise.all(
+    (collection.details?.parts ?? []).map(async (p) => ({
+      key: p.key,
+      name: p.name,
+      products: types.length && p.ids.length ? await listProducts({ category: collection.slug, ids: p.ids, types }, locale) : [],
+    })),
+  );
+}
+
 export async function getCategoryTree(locale: Locale): Promise<CategoryDTO[]> {
   const rows = await loadCategories();
   return rows.filter((r) => !r.parentId).map((r) => toCategoryDTO(r, rows, locale));

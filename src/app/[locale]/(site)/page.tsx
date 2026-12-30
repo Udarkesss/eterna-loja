@@ -15,7 +15,7 @@ import { contactsView } from "@/server/contacts";
 import { getFraming } from "@/server/framing";
 import { activeSeason } from "@/server/seasons";
 import { siteCampaign } from "@/server/campaigns";
-import { activeCollection, activeCollections, findCategory, listProducts, pastCatalogues, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
+import { activeCollection, activeCollections, festiveAccessories, findCategory, listProducts, pastCatalogues, seasonalSlugs, typeSlugsUnder } from "@/server/catalog";
 import { cardPriceVisible, getOccasionTiles, getPageSections, listStores } from "@/server/content";
 
 /**
@@ -60,8 +60,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       .filter((c) => c.details?.collectionType === "festive" || c.details?.collectionType === "sale")
       .map(async (c) => {
         if (c.details!.collectionType === "festive") {
-          const partProducts = await Promise.all(c.details!.parts.slice(0, 2).map((p) => (p.ids.length ? listProducts({ ids: p.ids.slice(0, 40) }, locale) : Promise.resolve([]))));
-          return <FestiveSection key={c.slug} collection={c} partProducts={partProducts.map((l) => l.filter((x) => x.stock > 0))} locale={locale} />;
+          const accessories = await festiveAccessories(c, locale);
+          // EN: The nights show the clothes; the accessories have their own trays. PT: As noites mostram a roupa; os
+          //     acessórios têm os seus tabuleiros.
+          const isAccessory = new Set(accessories.flatMap((a) => a.products.map((x) => x.id)));
+          const partProducts = await Promise.all(
+            c.details!.parts.slice(0, 2).map((p) => {
+              const ids = p.ids.filter((id) => !isAccessory.has(id)).slice(0, 40);
+              return ids.length ? listProducts({ ids }, locale) : Promise.resolve([]);
+            }),
+          );
+          return <FestiveSection key={c.slug} collection={c} partProducts={partProducts.map((l) => l.filter((x) => x.stock > 0))} accessories={accessories} locale={locale} />;
         }
         const [all, ...lineCats] = await Promise.all([listProducts({ category: c.slug }, locale), ...c.details!.lines.map((l) => findCategory(l, locale))]);
         const lines = lineCats

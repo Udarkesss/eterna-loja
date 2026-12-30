@@ -9,9 +9,9 @@ import { TypeBar } from "@/components/category/TypeBar";
 import { Parallax } from "@/components/home/Parallax";
 import { getDictionary } from "@/i18n";
 import { resolveLocale } from "@/i18n/params";
-import { categoryHref, resolveHref } from "@/lib/links";
+import { categoryHref, festiveAccessoriesHref, resolveHref } from "@/lib/links";
 import { formatLongDate, todayMaputo } from "@/lib/time";
-import { findCategory, typeSlugsUnder } from "@/server/catalog";
+import { festiveAccessories, findCategory, typeSlugsUnder } from "@/server/catalog";
 import { getOccasionTiles } from "@/server/content";
 import type { CategoryDTO, Locale } from "@/types";
 
@@ -95,10 +95,16 @@ async function CollectionPage({ category, query, locale }: { category: CategoryD
     : (await Promise.all(category.details!.lines.map((s) => findCategory(s, locale)))).filter((c): c is CategoryDTO => !!c);
   const current = lines.find((l) => l.slug === (parts.length ? query.parte : query.linha)) ?? lines[0];
   const part = parts.find((p) => p.key === current?.slug);
+  // EN: The accessories have their own page, so the night shows its clothes. PT: Os acessórios têm página própria; a noite
+  //     mostra a roupa.
+  const accessories = parts.length ? (await festiveAccessories(category, locale)).filter((a) => a.products.length) : [];
+  const isAccessory = new Set(accessories.flatMap((a) => a.products.map((p) => p.id)));
+  const clothes = part?.ids.filter((id) => !isAccessory.has(id)) ?? [];
+  const accessoriesOf = accessories.find((a) => a.key === part?.key) ?? accessories[0];
   const lineTypes = !parts.length && current?.children ? typeSlugsUnder({ children: current.children }) : undefined;
   const listing = await loadListing(
     {
-      filter: { category: category.slug, ...(part?.ids.length ? { ids: part.ids } : {}) },
+      filter: { category: category.slug, ...(part?.ids.length ? { ids: clothes } : {}) },
       path: categoryHref(category.slug, locale),
       keep: [parts.length ? "parte" : "linha"],
       types: lineTypes,
@@ -144,6 +150,11 @@ async function CollectionPage({ category, query, locale }: { category: CategoryD
                 {l.name}
               </Link>
             ))}
+            {accessoriesOf && (
+              <Link href={festiveAccessoriesHref(category.slug, accessoriesOf.key, locale)} className={styles.line}>
+                {dict.holiday.accessories}
+              </Link>
+            )}
           </nav>
         )}
         <TypeBar tiles={listing.tiles} label={dict.catalog.types} />

@@ -431,6 +431,111 @@
     transform: translate3d(0, -860px, 0) scale(1.08);
   }
 }
+/* EN: Accessories of each night: two trays under the two nights, split by a thin gold line that goes on from the seam.
+   PT: Acessórios de cada noite: dois tabuleiros por baixo das duas noites, com um fio dourado que continua a costura. */
+.trays {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(48px, 9vw, 144px);
+  padding-top: clamp(40px, 5vw, 72px);
+  padding-bottom: clamp(20px, 3vw, 36px);
+}
+.trays::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: clamp(20px, 3vw, 36px);
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--gold) 25%, var(--gold) 70%, transparent);
+  opacity: 0.45;
+}
+.tray {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+  min-width: 0;
+}
+.tray:nth-child(2) {
+  align-items: flex-end;
+  text-align: right;
+}
+.trayName {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 300;
+  font-size: clamp(26px, 2.6vw, 38px);
+  line-height: 1.15;
+}
+.trayName em {
+  color: var(--champagne);
+}
+.trayList {
+  list-style: none;
+  margin: 0;
+  padding: 3px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+}
+.trayItem {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  background: #f1e6d2;
+  isolation: isolate;
+  overflow: hidden;
+  outline: 1px solid rgba(217, 184, 120, 0.45);
+  outline-offset: 3px;
+  opacity: 0;
+  transform: translateY(14px);
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  transition:
+    opacity 500ms var(--ease-out),
+    transform 600ms var(--ease-out),
+    outline-color 200ms ease;
+}
+/* EN: White photo backgrounds take the champagne tone, so they do not glare on the dark section.
+   PT: O fundo branco das fotos fica com o tom champanhe, para não brilhar demais na secção escura. */
+.trayItem img {
+  mix-blend-mode: multiply;
+}
+.trayList li:nth-child(2) .trayItem {
+  transition-delay: 60ms;
+}
+.trayList li:nth-child(3) .trayItem {
+  transition-delay: 130ms;
+}
+.trayList li:nth-child(4) .trayItem {
+  transition-delay: 210ms;
+}
+.trays[data-seen] .trayItem {
+  opacity: 1;
+  transform: none;
+}
+.trays[data-seen] .trayItem:active {
+  transform: scale(0.97);
+  transition: transform 140ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .trays[data-seen] .trayItem:hover:not(:active) {
+    outline-color: var(--gold);
+    transform: translateY(-3px);
+    transition-duration: 200ms;
+    transition-delay: 0ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trayItem,
+  .trays[data-seen] .trayItem:hover:not(:active) {
+    transform: none;
+  }
+}
+
 .fFoot {
   display: flex;
   justify-content: center;
@@ -485,6 +590,18 @@
   .stage[data-focus] [data-side] .nightText {
     opacity: 1;
     transform: none;
+  }
+  .trays {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .trays::before {
+    display: none;
+  }
+  .tray,
+  .tray:nth-child(2) {
+    align-items: flex-start;
+    text-align: left;
   }
 }
 
