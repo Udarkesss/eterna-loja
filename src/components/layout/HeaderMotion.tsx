@@ -29,12 +29,18 @@ export function HeaderMotion() {
     //     (data-see-through; owner 2026-12-30): there it is see-through with light text.
     // PT: Creme, a não ser que a barra esteja toda sobre o vídeo de abertura, outro vídeo ou as noites de Natal e
     //     Réveillon (data-see-through; dona 30-12-2026): aí fica transparente com letras claras.
+    // EN: Two of them in a row count as one, so the bar does not turn cream while crossing from one to the next; the
+    //     second may still be sliding in (data-reveal), hence the slack.
+    // PT: Duas seguidas contam como uma só, para a barra não ficar creme ao passar de uma para a outra; a segunda pode
+    //     ainda estar a entrar (data-reveal), daí a folga.
     const isSolid = () => {
       const h = header.offsetHeight;
-      return ![...document.querySelectorAll("[data-hero-full], [data-see-through]")].some((el) => {
+      let covered = 0;
+      for (const el of document.querySelectorAll("[data-hero-full], [data-see-through]")) {
         const r = el.getBoundingClientRect();
-        return r.top <= 8 && r.bottom >= h;
-      });
+        if (r.bottom > covered && r.top <= covered + (covered ? 40 : 8)) covered = r.bottom;
+      }
+      return covered < h;
     };
     let last = window.scrollY;
     let jumping = false;
