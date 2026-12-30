@@ -28,9 +28,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * EN: Tabs of the two pages that gather everything (?grupo=, owner 2026-12-30): Acessórios = Festa, Executivos and Noiva;
- *     Noivas = Vestidos and Acessórios. Other pages have none.
+ *     Noivas = Vestidos and Acessórios, with no "Tudo": it opens on the dresses. Other pages have none.
  * PT: Separadores das duas páginas que juntam tudo (?grupo=, dona 30-12-2026): Acessórios = Festa, Executivos e Noiva;
- *     Noivas = Vestidos e Acessórios. As outras páginas não têm.
+ *     Noivas = Vestidos e Acessórios, sem «Tudo»: abre nos vestidos. As outras páginas não têm.
  */
 async function groupsOf(slug: string, locale: Locale): Promise<{ key: string; name: string; types: string[] }[]> {
   if (slug !== "acessorios" && slug !== "noivas") return [];
@@ -70,7 +70,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (category.kind === "collection" && (category.details?.lines.length || category.details?.parts.length)) return <CollectionPage category={category} query={query} locale={locale} />;
   const dict = getDictionary(locale);
   const groups = await groupsOf(slug, locale);
-  const group = groups.find((g) => g.key === query.grupo);
+  const withAll = slug !== "noivas";
+  // EN: A link straight to one type (?type=) opens on the tab that has it. PT: Uma ligação directa a um tipo (?type=)
+  //     abre no separador que o tem.
+  const group = groups.find((g) => g.key === query.grupo) ?? (withAll ? undefined : (groups.find((g) => typeof query.type === "string" && g.types.includes(query.type)) ?? groups[0]));
   const listing = await loadListing(
     { filter: { category: slug }, path: categoryHref(slug, locale), keep: ["grupo"], types: group?.types, settings: category.listing, defaultSort: defaultSortFor(category) },
     query,
@@ -105,7 +108,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         </div>
         {groups.length > 0 && (
           <nav aria-label={dict.catalog.groups.label} className={styles.lines}>
-            {[{ key: undefined, name: dict.catalog.groups.all }, ...groups].map((g) => (
+            {[...(withAll ? [{ key: undefined, name: dict.catalog.groups.all }] : []), ...groups].map((g) => (
               <Link key={g.key ?? "all"} href={groupLink(g.key)} className={styles.line} aria-current={g.key === group?.key ? "page" : undefined} scroll={false}>
                 {g.name}
               </Link>
