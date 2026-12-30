@@ -173,6 +173,7 @@ export const en: Dictionary = {
     showReserved: "Show reserved pieces",
     collections: "Collections",
     lines: "Collection lines",
+    groups: { label: "Show", all: "All", party: "Party", business: "Business", bridal: "Bridal", dresses: "Dresses", accessories: "Accessories" },
     filterButton: "Filter",
     seeResults: { one: "See 1 piece", other: "See {count} pieces" },
     helpTitle: "Can't find what you're looking for?",

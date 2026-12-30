@@ -281,7 +281,10 @@ async function queryProducts(where: SQL | undefined, sort: ProductSort = "recomm
   // EN: Piece types under Acessórios (any depth). PT: Tipos de peça debaixo de Acessórios (a qualquer nível).
   const cats = await storedCategories();
   const accRoot = cats.find((c) => c.slug === "acessorios");
-  const accTypes = new Set(accRoot ? withDescendants(accRoot.id, cats) : []);
+  // EN: They get square photos, except the bridal ones worn by the model (veils, capes, belts): upright, whole.
+  // PT: Ficam com foto quadrada, menos os de noiva vestidos pela modelo (véus, capas, cintos): ao alto, inteiros.
+  const upright = new Set(cats.filter((c) => ["veus-noiva", "capas-noiva", "cintos-noiva"].includes(c.slug)).map((c) => c.id));
+  const accTypes = new Set(accRoot ? withDescendants(accRoot.id, cats).filter((id) => !upright.has(id)) : []);
   return rows.map((r) => {
     const best = priceOf(r);
     const accessory = !!r.typeId && accTypes.has(r.typeId);
@@ -331,7 +334,7 @@ export function toProductDTO(row: ProductRow, locale: Locale): ProductDTO {
  * PT: Listas da loja, da cache do catálogo. O checkout e a gestão usam listProductsLive (sempre a base).
  * EN: Change the number in the key when the list rules change. PT: Mudar o número da chave quando mudam as regras.
  */
-const storedProducts = unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products-2"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
+const storedProducts = unstable_cache((filter: ProductFilter, locale: Locale) => listProductsLive(filter, locale), ["catalog-products-4"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
 export const listProducts = cache(async (filter: ProductFilter, locale: Locale) => {
   // EN: A staff preview never reads or fills the customers' cache. PT: A pré-visualização nunca lê nem enche a cache das clientes.
   const preview = await currentPreview();
@@ -521,7 +524,7 @@ export async function searchSuggestions(search: string, locale: Locale): Promise
 }
 
 /** EN: Slugs are lower-case codes; "8G1L7" and "8g1l7" find the same product. PT: O mesmo produto nos dois casos. */
-const storedProduct = unstable_cache((slug: string, locale: Locale) => findProductLive(slug, locale), ["catalog-product"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
+const storedProduct = unstable_cache((slug: string, locale: Locale) => findProductLive(slug, locale), ["catalog-product-3"], { tags: [CATALOG_TAG], revalidate: CATALOG_SECONDS });
 export const findProduct = cache(async (slug: string, locale: Locale) => {
   const preview = await currentPreview();
   return preview ? findProductLive(slug, locale, preview) : storedProduct(slug, locale);

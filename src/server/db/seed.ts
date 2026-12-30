@@ -552,6 +552,22 @@ const DATA_MIGRATIONS: { name: string; run: (db: Database) => Promise<void> }[] 
       }
     },
   },
+  {
+    // EN: "See all accessories" shows the bridal ones too (owner 2026-12-30): every bridal accessory type appears in Noivas
+    //     and in Acessórios. Types the team set to "only Acessórios" stay; each can be changed in Gestão → Tipos de peça.
+    // PT: «Ver tudo em acessórios» mostra também os de noiva (dona 30-12-2026): todos os tipos de acessório de noiva
+    //     aparecem em Noivas e em Acessórios. Os «só Acessórios» ficam; muda-se em Gestão → Tipos de peça.
+    name: "acessorios-de-noiva-nos-dois",
+    run: async (db) => {
+      const [parent] = await db.select().from(categories).where(eq(categories.slug, "acessorios-noiva"));
+      if (!parent) return;
+      const types = await db.select().from(categories).where(eq(categories.parentId, parent.id));
+      for (const t of types) {
+        if (t.kind !== "type" || t.details?.showIn === "acessorios" || t.details?.showIn === "both") continue;
+        await db.update(categories).set({ details: { ...(t.details ?? {}), showIn: "both" }, updatedAt: new Date() }).where(eq(categories.id, t.id));
+      }
+    },
+  },
 ];
 
 /** EN: How many data versions exist (development re-checks it on each request). PT: Quantas versões de dados existem. */

@@ -27,6 +27,35 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
+ * EN: Tabs of the two pages that gather everything (?grupo=, owner 2026-12-30): Acessórios = Festa, Executivos and Noiva;
+ *     Noivas = Vestidos and Acessórios. Other pages have none.
+ * PT: Separadores das duas páginas que juntam tudo (?grupo=, dona 30-12-2026): Acessórios = Festa, Executivos e Noiva;
+ *     Noivas = Vestidos e Acessórios. As outras páginas não têm.
+ */
+async function groupsOf(slug: string, locale: Locale): Promise<{ key: string; name: string; types: string[] }[]> {
+  if (slug !== "acessorios" && slug !== "noivas") return [];
+  const names = getDictionary(locale).catalog.groups;
+  const [party, business, bridal] = await Promise.all(
+    ["acessorios-festa", "acessorios-executivos", "acessorios-noiva"].map(async (s) => {
+      const c = await findCategory(s, locale);
+      return c ? typeSlugsUnder(c) : [];
+    }),
+  );
+  const groups =
+    slug === "acessorios"
+      ? [
+          { key: "festa", name: names.party, types: party },
+          { key: "executivos", name: names.business, types: business },
+          { key: "noiva", name: names.bridal, types: bridal },
+        ]
+      : [
+          { key: "vestidos", name: names.dresses, types: ["vestidos-de-noiva"] },
+          { key: "acessorios", name: names.accessories, types: [...bridal, ...party, ...business] },
+        ];
+  return groups.filter((g) => g.types.length);
+}
+
+/**
  * EN: Category page of design V3 ("Loja · Categoria com barra de tipos"): title, circular type bar, filters
  *     bar, side filters and a 3-column grid. A collection with lines (Essenza) uses the collection page instead.
  * PT: Página de categoria do V3: título, barra de tipos em círculo, barra de filtros, filtros laterais e
@@ -40,7 +69,19 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!category) notFound();
   if (category.kind === "collection" && (category.details?.lines.length || category.details?.parts.length)) return <CollectionPage category={category} query={query} locale={locale} />;
   const dict = getDictionary(locale);
-  const listing = await loadListing({ filter: { category: slug }, path: categoryHref(slug, locale), settings: category.listing, defaultSort: defaultSortFor(category) }, query, locale);
+  const groups = await groupsOf(slug, locale);
+  const group = groups.find((g) => g.key === query.grupo);
+  const listing = await loadListing(
+    { filter: { category: slug }, path: categoryHref(slug, locale), keep: ["grupo"], types: group?.types, settings: category.listing, defaultSort: defaultSortFor(category) },
+    query,
+    locale,
+  );
+  const groupLink = (key?: string) => {
+    const q = new URLSearchParams();
+    if (key) q.set("grupo", key);
+    if (typeof query.sort === "string") q.set("sort", query.sort);
+    return `${categoryHref(slug, locale)}${q.size ? `?${q}` : ""}`;
+  };
   const shown = { color: true, price: true, types: true, ...(category.listing?.filters ?? {}) };
   // EN: The Occasions page shows the same occasions as the home page (Gestão → Conteúdo → Ocasiões), not piece types
   //     (owner 2026-11-23). PT: A página Ocasiões mostra as mesmas ocasiões do Início, não os tipos de peça (dona 23-11-2026).
@@ -62,6 +103,15 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <h1 className={styles.title}>{category.name}</h1>
           {category.description && <p className={styles.description}>{category.description}</p>}
         </div>
+        {groups.length > 0 && (
+          <nav aria-label={dict.catalog.groups.label} className={styles.lines}>
+            {[{ key: undefined, name: dict.catalog.groups.all }, ...groups].map((g) => (
+              <Link key={g.key ?? "all"} href={groupLink(g.key)} className={styles.line} aria-current={g.key === group?.key ? "page" : undefined} scroll={false}>
+                {g.name}
+              </Link>
+            ))}
+          </nav>
+        )}
         {(occasions.length > 0 || shown.types) && <TypeBar tiles={tiles} label={occasions.length ? category.name : dict.catalog.types} />}
       </section>
 

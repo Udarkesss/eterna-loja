@@ -176,6 +176,7 @@ export const pt = {
     showReserved: "Mostrar peças reservadas",
     collections: "Colecções",
     lines: "Linhas da colecção",
+    groups: { label: "Mostrar", all: "Tudo", party: "Festa", business: "Executivos", bridal: "Noiva", dresses: "Vestidos", accessories: "Acessórios" },
     filterButton: "Filtrar",
     seeResults: { one: "Ver 1 peça", other: "Ver {count} peças" },
     helpTitle: "Não encontra o que procura?",
