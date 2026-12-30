@@ -86,9 +86,21 @@ function ReelVideos({ clips, reel, loop = true, className }: { clips: Clip[]; re
   ));
 }
 
-function ReelNav({ clips, reel }: { clips: Clip[]; reel: ReturnType<typeof useReel> }) {
+/**
+ * EN: Video controls. One video: only pause. Several: dashes in the middle at the bottom, under the subtitles, with pause
+ *     beside them (owner 2026-12-30).
+ * PT: Comandos do vídeo. Um vídeo: só a pausa. Vários: traços ao meio em baixo, por baixo das legendas, com a pausa ao
+ *     lado (dona 30-12-2026).
+ */
+function ReelNav({ clips, reel, pauseClass }: { clips: Clip[]; reel: ReturnType<typeof useReel>; pauseClass: string }) {
   const h = useI18n().dict.home;
-  if (clips.length < 2) return null;
+  const { playing, setPlaying } = reel;
+  const pause = (
+    <button type="button" className={clips.length < 2 ? pauseClass : styles.reelPause} aria-label={playing ? h.pauseVideo : h.playVideo} onClick={() => setPlaying(!playing)}>
+      <Icon name={playing ? "pause" : "play"} size={16} />
+    </button>
+  );
+  if (clips.length < 2) return pause;
   return (
     <div className={styles.reelNav}>
       <button type="button" className={styles.reelArrow} aria-label={h.prevSlide} onClick={() => reel.go(reel.current - 1)}>
@@ -100,6 +112,7 @@ function ReelNav({ clips, reel }: { clips: Clip[]; reel: ReturnType<typeof useRe
       <button type="button" className={styles.reelArrow} aria-label={h.nextSlide} onClick={() => reel.go(reel.current + 1)}>
         <Icon name="chevronRight" size={16} />
       </button>
+      {pause}
     </div>
   );
 }
@@ -140,10 +153,9 @@ export interface HeroV3Data {
  *     Etiqueta + frase + botão em baixo à esquerda ("com frase") ou só a cápsula da etiqueta.
  */
 export function HeroV3({ data }: { data: HeroV3Data }) {
-  const { dict, locale } = useI18n();
+  const { locale } = useI18n();
   const clips = fromDraw([{ video: data.videoDesktop, videoPhone: data.videoMobile, poster: data.poster, videoLabel: data.videoLabel }, ...withVideo(data.clips)], data.draw);
   const reel = useReel(clips.length, data.autoplay !== false);
-  const { playing, setPlaying } = reel;
   return (
     <section className={styles.hero} data-reel={clips.length > 1 || undefined} aria-label={clips[reel.current].videoLabel}>
       <Image src={clips[reel.current].poster || data.poster} alt="" fill sizes="100vw" className={styles.heroBlur} aria-hidden="true" />
@@ -166,10 +178,7 @@ export function HeroV3({ data }: { data: HeroV3Data }) {
       ) : (
         <span className={styles.heroPill}>{data.videoBadge}</span>
       )}
-      <ReelNav clips={clips} reel={reel} />
-      <button type="button" className={styles.pause} aria-label={playing ? dict.home.pauseVideo : dict.home.playVideo} onClick={() => setPlaying(!playing)}>
-        <Icon name={playing ? "pause" : "play"} size={18} />
-      </button>
+      <ReelNav clips={clips} reel={reel} pauseClass={styles.pause} />
     </section>
   );
 }
@@ -274,10 +283,8 @@ export function HeroSlides({ slides, auto, seconds }: { slides: HeroSlide[]; aut
 
 /** EN: Bridal video band (parallax), pill and pause. PT: Faixa em vídeo da Bridal, cápsula e pausa. */
 export function VideoBand({ src, srcPhone, poster, label, pill, more, draw }: { src: string; srcPhone?: string; poster: string; label: string; pill: string; more?: Clip[]; draw?: number }) {
-  const { dict } = useI18n();
   const clips = fromDraw([{ video: src, videoPhone: srcPhone, poster, videoLabel: label }, ...withVideo(more)], draw);
   const reel = useReel(clips.length, true);
-  const { playing, setPlaying } = reel;
   return (
     <div className={styles.band} data-reel={clips.length > 1 || undefined}>
       {clips.length > 1 ? (
@@ -292,10 +299,7 @@ export function VideoBand({ src, srcPhone, poster, label, pill, more, draw }: { 
         </div>
       )}
       <span className={styles.bandPill}>{pill}</span>
-      <ReelNav clips={clips} reel={reel} />
-      <button type="button" className={styles.bandPause} aria-label={playing ? dict.home.pauseVideo : dict.home.playVideo} onClick={() => setPlaying(!playing)}>
-        <Icon name={playing ? "pause" : "play"} size={16} />
-      </button>
+      <ReelNav clips={clips} reel={reel} pauseClass={styles.bandPause} />
     </div>
   );
 }

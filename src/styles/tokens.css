@@ -112,7 +112,6 @@
 @media (min-width: 1024px) {
   :root:has([data-hero-full]) {
     --header-h: 0px;
-    --over-nav: var(--nav-h);
   }
 }
 

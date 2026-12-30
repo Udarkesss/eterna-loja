@@ -116,6 +116,25 @@
   }
 }
 
+/* EN: Computer: no rules in the header, cream or see-through (owner 2026-12-30), and its two ends line up with the page
+       margin (PT and the bag sit in wider touch areas).
+   PT: Computador: cabeçalho sem linhas, creme ou transparente (dona 30-12-2026), e as duas pontas alinhadas com a
+       margem da página (o PT e o saco estão dentro de áreas de toque mais largas). */
+@media (min-width: 1024px) {
+  .header,
+  .nav {
+    border-color: transparent;
+  }
+
+  .start {
+    margin-left: -11px;
+  }
+
+  .top > :last-child {
+    margin-right: -11px;
+  }
+}
+
 /* EN: Home page on a computer: over the opening video the header is see-through with light text (a soft shade keeps it
        readable); past the video it is cream again. It slides away when scrolling down and comes back when scrolling up
        (HeaderMotion.tsx sets data-solid / data-away).
@@ -127,8 +146,7 @@
     transition:
       top var(--dur-ui) var(--ease-out),
       transform var(--dur-ui) var(--ease-out),
-      background-color var(--dur-fast) ease,
-      border-color var(--dur-fast) ease;
+      background-color var(--dur-fast) ease;
   }
 
   :global(:root):has(:global([data-hero-full])) .header::before {
@@ -149,7 +167,6 @@
     --ink: #fff;
     --ink-muted: rgba(255, 255, 255, 0.82);
     --accent-ink: #f0d9ae;
-    --line: rgba(255, 255, 255, 0.22);
     --contrast: #fff;
     --on-contrast: #2b2320;
     --focus: #fff;

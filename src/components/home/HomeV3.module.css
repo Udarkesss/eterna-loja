@@ -321,22 +321,27 @@
   position: absolute;
   left: var(--page-x);
   bottom: 80px;
-  max-width: 680px;
+  max-width: 480px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   color: var(--on-contrast);
 }
 
+/* EN: Small enough to leave the video in view (owner 2026-12-30). PT: Pequeno o bastante para se ver o vídeo (dona 30-12-2026). */
 .heroTitle {
   font-family: var(--font-serif);
   font-weight: 300;
-  font-size: 68px;
-  line-height: 72px;
+  font-size: 44px;
+  line-height: 48px;
+  text-wrap: balance;
 }
 
 .heroText .btnLight {
-  margin-top: 10px;
+  height: 44px;
+  margin-top: 6px;
+  padding: 0 22px;
+  font-size: 12px;
 }
 
 .heroPill,
@@ -434,14 +439,15 @@
   transition: opacity 1.8s ease-in-out;
 }
 
-/* EN: With several videos the controls and the label go to the top and the phrase goes up: the bottom belongs to the
-       videos' subtitles. PT: Com vários vídeos, os controlos e a etiqueta passam para cima e a frase sobe: a parte de
-       baixo é das legendas dos vídeos. */
+/* EN: With several videos: dashes in the middle of the bottom edge, in the strip the subtitles leave free, and pause
+       beside them (owner 2026-12-30). The label goes to the top. PT: Com vários vídeos: traços ao meio, junto ao fundo,
+       na faixa que as legendas deixam livre, e a pausa ao lado (dona 30-12-2026). A etiqueta passa para cima. */
 .reelNav {
   position: absolute;
-  right: calc(var(--page-x) + 44px);
-  top: 24px;
-  height: 44px;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  height: 28px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -449,19 +455,27 @@
   color: #fff;
 }
 
-.hero[data-reel] .pause,
-.band[data-reel] .bandPause {
-  top: 24px;
-  bottom: auto;
-  width: 44px;
-  height: 44px;
+/* EN: Outside the group's width, so the dashes stay exactly centred. PT: Fora da largura do grupo, para os traços
+       ficarem mesmo ao centro. */
+.reelPause {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* EN: The header comes down over the hero while the announcement bar shows. PT: O cabeçalho desce com a faixa de avisos. */
-.hero[data-reel] .reelNav,
-.hero[data-reel] .pause {
-  top: calc(var(--reel-top, 24px) + var(--over-nav, 0px) + var(--ann-offset, 0px));
-  transition: top var(--dur-ui) var(--ease-out), opacity 250ms ease;
+.reelPause svg {
+  width: 11px;
+  height: 11px;
 }
 
 .hero[data-reel] .heroVideo,
@@ -470,7 +484,7 @@
 }
 
 .hero[data-reel] .heroText {
-  bottom: 23%;
+  bottom: 28%;
 }
 
 .band[data-reel] .bandPill {
@@ -487,7 +501,7 @@
 }
 
 .reelArrow {
-  width: 36px;
+  width: 28px;
   height: 100%;
   padding: 0;
   border: 0;
@@ -1993,7 +2007,9 @@
 
   .heroText .btnLight {
     align-self: stretch;
+    height: 52px;
     margin-top: 4px;
+    font-size: 13px;
   }
 
   .heroPill {
@@ -2007,31 +2023,29 @@
     bottom: auto;
   }
 
-  .reelNav {
-    right: 60px;
-    top: 16px;
+  /* EN: Phones: right under the video. PT: Telemóvel: mesmo por baixo do vídeo. */
+  .hero[data-reel] .reelNav {
+    top: calc(40% + 28.125vw + 8px);
+    bottom: auto;
   }
 
-  .hero[data-reel] {
-    --reel-top: 16px;
-  }
-
-  .band[data-reel] .bandPause {
-    top: 16px;
+  .band[data-reel] .reelNav {
+    top: calc(56.25vw + 28px);
+    bottom: auto;
   }
 
   .hero[data-reel] .heroText {
     bottom: 28px;
   }
 
-  /* EN: Bridal on phones: the whole video (subtitles included) between the controls and the label.
-     PT: Bridal no telemóvel: o vídeo inteiro (com legendas) entre os controlos e a etiqueta. */
+  /* EN: Bridal on phones: the whole video (subtitles included), then the controls and the label.
+     PT: Bridal no telemóvel: o vídeo inteiro (com legendas), depois os controlos e a etiqueta. */
   .band[data-reel] {
-    height: calc(56.25vw + 150px);
+    height: calc(56.25vw + 124px);
   }
 
   .band[data-reel] .bandVideo {
-    top: 76px;
+    top: 20px;
     bottom: auto;
     height: 56.25vw;
     object-fit: contain;
@@ -2520,7 +2534,11 @@
     line-height: 36px;
   }
 
-  .heroTitle,
+  .heroTitle {
+    font-size: 36px;
+    line-height: 40px;
+  }
+
   .slideTitle {
     font-size: 52px;
     line-height: 56px;
